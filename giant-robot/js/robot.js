@@ -182,6 +182,46 @@ function touched(x,y){
   return {body:!!hit};
 }
 
+// --- All turn: everything follows the finger in 3D ---
+// head and body turn to face the touched spot, the robot stays where it is
+function faceTo(x,y){
+  aim(x,y);
+  const c = middle(), front = c.z+6;
+  const t = ray.ray.at((front-ray.ray.origin.z)/ray.ray.direction.z,new THREE.Vector3()).sub(c);
+  const yaw = Math.atan2(t.x,t.z), pitch = clamp(-Math.atan2(t.y,Math.hypot(t.x,t.z)),-0.5,0.5);
+  robot.quaternion.setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ'));
+  head.rotation.set(0,0,0);
+  robot.position.copy(c.sub(off())); place();
+}
+// chest: sideways follows the finger, up goes back, down comes front
+function carry(dx,dy){
+  camera.updateMatrixWorld();
+  const wantX = clamp(middle().project(camera).x + dx/innerWidth*2,-1,1);
+  robot.position.z = clamp(robot.position.z + dy/innerHeight*24,-14,6); place();
+  camera.updateMatrixWorld();
+  const c = middle(), depth = -c.clone().applyMatrix4(camera.matrixWorldInverse).z;
+  robot.position.x += (wantX-c.project(camera).x)*depth*Math.tan(camera.fov*Math.PI/360)*camera.aspect;
+  keepOnScreen();
+}
+// an arm or leg points at the finger. Finger on the part's joint: reaches to the front;
+// further out: flat, towards the finger; very far (over 2.5 limb lengths): swings to the back
+function pointPart(l,x,y){
+  camera.updateMatrixWorld(); robot.updateMatrixWorld();
+  const joint = l.getWorldPosition(new THREE.Vector3());
+  const toPx = v=>{ const n = v.clone().project(camera); return new THREE.Vector2((n.x+1)/2*innerWidth,(1-n.y)/2*innerHeight); };
+  const at = toPx(joint), side = Math.sign(l.position.x) || 1;
+  const rest = l.userData.limb==='arm' ? new THREE.Vector3(side*1.27,-2.27,0) : new THREE.Vector3(side*0.27,-3.73,0);
+  const reach = Math.max(20,at.distanceTo(toPx(joint.clone().add(new THREE.Vector3(0,rest.length()*size,0)))));
+  const sx = x-at.x, sy = at.y-y, far = Math.hypot(sx,sy);
+  if(l.userData.limb==='head'){
+    l.rotation.set(clamp(-Math.atan2(sy,reach),-0.6,0.6), clamp(Math.atan2(sx,reach)-Math.atan2(2*(robot.quaternion.x*robot.quaternion.z+robot.quaternion.w*robot.quaternion.y),1-2*(robot.quaternion.x**2+robot.quaternion.y**2)),-1.4,1.4), 0);
+    return;
+  }
+  const n = far/reach, a = Math.min((Math.min(n,1)+Math.max(0,n-2.5))*Math.PI/2,Math.PI*0.83), k = far ? Math.sin(a)/far : 0;
+  const dir = new THREE.Vector3(sx*k,sy*k,Math.cos(a)).applyQuaternion(robot.quaternion.clone().invert());
+  l.quaternion.setFromUnitVectors(rest.normalize(),dir.normalize());
+}
+
 el.onpointerdown = e=>{
   if(drag) return;
   openMenu(false); tipOff();
@@ -191,6 +231,7 @@ el.onpointerdown = e=>{
     if(goal && (limb || body)) stopWalk();        // touch the robot to stop it
     else if(!limb && !body){ drag.lead = true; walkTo(e.clientX,e.clientY); }
   }
+  if(mode==='all' && !limb && !body){ drag.lead = true; faceTo(e.clientX,e.clientY); }
   el.setPointerCapture(e.pointerId);
 };
 el.onpointermove = e=>{
@@ -201,16 +242,13 @@ el.onpointermove = e=>{
     if(drag.lead && Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>12) walkTo(drag.x,drag.y);
   } else if(mode==='turn'){ // a slide across the whole screen is one full turn
     turn(dx/innerWidth*Math.PI*2, dy/innerHeight*Math.PI*2);
-  } else if(mode==='move' || (mode==='all' && drag.body)){
+  } else if(mode==='move'){
     const from = onWall(drag.x-dx,drag.y-dy), to = onWall(drag.x,drag.y);
     if(from && to){ robot.position.add(to.sub(from)); keepOnScreen(); }
-  } else if(mode==='all' && l){
-    const k = l.userData.limb, r = l.rotation;
-    if(k==='head'){ r.y = clamp(r.y+dx*0.01,-1.2,1.2); r.x = clamp(r.x+dy*0.01,-0.5,0.5); }
-    else {
-      const max = k==='arm'?3:0.9;
-      r.z = clamp(r.z+dx*0.01,-max,max); r.x = clamp(r.x+dy*0.01,-max,max);
-    }
+  } else if(mode==='all'){
+    if(drag.lead) faceTo(drag.x,drag.y);
+    else if(drag.body) carry(dx,dy);
+    else if(l && Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>8) pointPart(l,drag.x,drag.y);
   }
 };
 el.onpointerup = el.onpointercancel = e=>{ if(drag && e.pointerId===drag.id) drag = null; };
@@ -278,8 +316,8 @@ function step(t){
   const m = Math.min(d,0.07); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
   robot.rotation.set(0,Math.atan2(dx,dz),0); // face and body towards the ring
   const swing = Math.sin(t*0.008)*0.5;
-  limbs.filter(l=>l.userData.limb==='leg').forEach((l,i)=>l.rotation.x = i?swing:-swing);
-  arms.forEach((a,i)=>a.rotation.x = i?-swing:swing);
+  limbs.filter(l=>l.userData.limb==='leg').forEach((l,i)=>l.rotation.set(i?swing:-swing,0,0));
+  arms.forEach((a,i)=>a.rotation.set(i?-swing:swing,0,0));
   place();
 }
 const palette = ['#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5'];

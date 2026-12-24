@@ -1,6 +1,6 @@
 {
- "name": "SaNa 3D Animations",
- "short_name": "SaNa 3D",
+ "name": "SaNa-3d-Animations",
+ "short_name": "SaNa-3d",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
