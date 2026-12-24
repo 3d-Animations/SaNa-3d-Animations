@@ -22,9 +22,13 @@ One play mode: what your finger does decides what the robot does.
 | Tap the robot while it walks | Stops |
 | Slide its body | Moves anywhere |
 | Slide its head, an arm or a leg | That part follows your finger |
-| Slide the empty space | Spins around |
+| Slide the empty space | Spins around (flat friends flip) |
+| Drag a picture from the top row onto the land | A friend joins the play |
+| Tap a friend | A rectangle appears: pull a corner or pinch to resize |
+| Tap outside the rectangle | Sets the size and place |
+| Drag a friend back up to the row | It goes home |
 
-At the top: **How to Play**, **Demo** (shows every function), **New** (start again), **Color** and **Settings** (walk speed, size, colors, your own background picture).
+At the top: **How to Play**, **Demo** (shows every function), **New** (start again), **Color** and **Settings** (walk speed, size, colors, Meadow or House background, your own picture).
 The **square** button hides the controls. Press it again to bring them back.
 
 ## Install on your device

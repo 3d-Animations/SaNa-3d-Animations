@@ -16,7 +16,7 @@
 <header id="top">
 <div id="head">
 <a class="round" href="../index.html#book" aria-label="Back to book">&#127968;</a>
-<span class="face">&#128053;</span>
+<img class="face" src="../assets/puppy.png" alt="">
 <div id="brand"><b>SaNa</b><small>LITTLE HANDS &middot; PLAY</small></div>
 <button id="update">&#8635; Update</button>
 <div class="drop"><button id="howbtn" aria-expanded="false" aria-controls="how">How to Play &#9662;</button>
@@ -25,34 +25,47 @@
 <li>&#128721; Tap the robot: it stops</li>
 <li>&#9995; Slide its body: move it anywhere</li>
 <li>&#128170; Slide its head, arm or leg: move that part</li>
-<li>&#128260; Slide the empty space: spin it</li>
+<li>&#128260; Slide the empty space: spin or flip</li>
+<li>&#128101; Drag a friend from the top row onto the land</li>
+<li>&#9635; Tap a friend: pull a corner to resize, tap outside to set</li>
+<li>&#11014; Drag a friend back to the row to send it home</li>
 </ul></div>
 <h1>Kids Robot Exploring</h1>
 <button id="full" aria-label="Full screen" aria-pressed="false"><span></span></button>
 </div>
 <div id="bubble">
-<button id="sana" aria-label="Show or hide SaNa's tips">&#128053;<small>SaNa</small></button>
-<div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128070; Tap a spot and I walk there. &#9995; Slide my body to move me anywhere. &#128170; Slide my head, arm or leg to move it. &#128260; Slide the empty space to spin me around. &#128721; Tap me to stop walking. &#9881;&#65039; Open the gear for colors and walk speed.</span></div></div>
+<button id="sana" aria-label="Show or hide SaNa's tips"><img src="../assets/puppy.png" alt=""><small>SaNa</small></button>
+<div id="friends" aria-label="Friends: drag one onto the land">
+<button id="pick-robot" aria-label="Red robot" aria-pressed="false"><img src="assets/friends/robot-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-tin" aria-label="Tin robot" aria-pressed="false"><img src="assets/friends/tin-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-tan" aria-label="Big robot" aria-pressed="false"><img src="assets/friends/tan-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-cat" aria-label="Robot cat" aria-pressed="false"><img src="assets/friends/cat-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-tiger" aria-label="Robot tiger" aria-pressed="false"><img src="assets/friends/tiger-thumb.webp" alt="" draggable="false"></button>
+</div>
 <button id="demo">&#128070; Demo</button>
 <button id="new">&#8634; New</button>
 </div>
+<div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128070; Tap a spot and I walk there. &#9995; Slide my body to move me anywhere. &#128170; Slide my head, arm or leg to move it. &#128260; Slide the empty space to spin me around. &#128721; Tap me to stop walking. &#128101; Drag a friend from the top row. &#9635; Tap a friend, pull a corner to resize, tap outside to set. &#9881;&#65039; Open the gear for colors and walk speed.</span></div></div>
 <div id="tools">
-<div id="colorrow"><button id="dot" aria-label="Change robot color" style="background:#c81418"></button> Color</div>
+<div id="colorrow"><button id="dot" aria-label="Change robot color" style="background:#c81418"></button> Color <button id="smaller" aria-label="Smaller">&#8722;</button><button id="bigger" aria-label="Bigger">+</button></div>
 <div class="drop"><button id="menu" aria-expanded="false" aria-controls="panel">Settings &#9662;</button>
 <div id="panel" hidden>
 <label>Body <input type="color" id="body" value="#c81418"></label>
 <label>Silver <input type="color" id="silver" value="#b9c4d6"></label>
 <label>Joints <input type="color" id="joint" value="#ffffff"></label>
 <label>Walk speed: slow <input type="range" id="speed" min="1.5" max="9" step="0.3" value="4.2"> fast</label>
-<label>Size <input type="range" id="size" min="0.3" max="1" step="0.05" value="0.7"></label>
+<label>Size <input type="range" id="size" min="0.2" max="1.2" step="0.05" value="0.7"></label>
 <label>My picture <input type="file" id="file" accept="image/*"></label>
-<div><button id="home">Home picture</button><button id="reset">Reset robot</button></div>
+<div class="scenes">Background <button id="meadow">Meadow</button><button id="house">House</button></div>
+<div><button id="reset">Reset robot</button></div>
 </div></div>
 <button id="install">Install app</button>
 </div>
 </header>
+<div id="frame" hidden><i></i><i></i><i></i><i></i></div>
 <div id="tip" role="status" hidden></div>
 <script src="js/three.min.js"></script>
+<script src="js/friends-data.js"></script>
 <script src="js/robot.js"></script>
 <script src="js/install.js"></script>
 </body>

@@ -45,3 +45,25 @@ body.full #full{opacity:.45}
 #bubble.demoing #words{white-space:normal;text-align:center;font-weight:bold}
 #bubble.demoing #words span{animation:none;padding:0}
 @media (max-width:600px){#bubble{flex-wrap:wrap;justify-content:flex-end}#say{flex:1 1 calc(100% - 70px)}}
+.face{width:44px;height:44px;flex:none}
+#sana{padding:0}
+#sana img{display:block;width:34px;height:34px;margin:0 auto}
+.scenes{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#friends{flex:1;min-width:0;display:flex;justify-content:center;gap:8px}
+#friends button{width:54px;height:54px;padding:2px;background:#fff8e6;border-radius:14px;touch-action:none;flex:0 1 54px;min-width:0;-webkit-touch-callout:none;user-select:none}
+#friends button[aria-pressed=true]{background:#cdeed7;border-color:#1f6b4f;border-width:3px}
+#friends img{display:block;width:100%;height:100%;object-fit:contain;border-radius:10px;pointer-events:none}
+#say{position:relative;z-index:1;max-width:min(760px,calc(100% - 20px));margin:4px auto 0;font-size:16px;padding:3px 12px;pointer-events:none}
+#say.quiet{display:none}
+#say.demoing #words{white-space:normal;text-align:center;font-weight:bold}
+#say.demoing #words span{animation:none;padding:0}
+#smaller,#bigger{width:38px;height:38px;padding:0;font-size:24px;line-height:1;flex:none;background:#fff}
+#ghost{position:fixed;z-index:6;width:96px;height:96px;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none;filter:drop-shadow(0 4px 6px #0006)}
+#frame{position:fixed;border:3px dashed #fff;border-radius:10px;box-shadow:0 0 0 2px #1f6b4f;pointer-events:none;box-sizing:border-box}
+#frame i{position:absolute;width:40px;height:40px;margin:-20px;pointer-events:auto;touch-action:none;cursor:nwse-resize}
+#frame i::after{content:"";position:absolute;inset:11px;background:#ffe45c;border:3px solid #1f6b4f;border-radius:50%}
+#frame i:nth-child(1){left:0;top:0}#frame i:nth-child(2){left:100%;top:0;cursor:nesw-resize}#frame i:nth-child(3){left:0;top:100%;cursor:nesw-resize}#frame i:nth-child(4){left:100%;top:100%}
+@media (max-width:600px){#friends{flex:1 1 calc(100% - 70px)}#friends button{width:46px;height:46px}}
+@media (max-height:500px){#friends button{width:40px;height:40px}}
+#install{white-space:nowrap}
+@media (max-width:600px){#tools{gap:5px;padding-left:6px;padding-right:6px}#tools button{font-size:14px;padding:6px 8px}#tools #dot,#tools #smaller,#tools #bigger{width:34px;height:34px;padding:0}#tools #smaller,#tools #bigger{font-size:22px}}
