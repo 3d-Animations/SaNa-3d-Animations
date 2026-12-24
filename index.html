@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SaNa 3D Animations</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#8fd3ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SaNa 3D Animations">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-192.png">
+<style>
+body{margin:0;min-height:100vh;background:#8fd3ff;font-family:"Comic Sans MS","Trebuchet MS",sans-serif;color:#1b1450;text-align:center;padding:16px;box-sizing:border-box}
+main{max-width:900px;margin:auto;background:#fff3d6;border-radius:24px;border-left:18px solid #ff9f1c;padding:20px;box-shadow:0 8px 24px #0004}
+h1{margin:4px 0 16px}
+main[hidden]{display:none}
+.mascot{width:180px;max-width:60%;border-radius:50%}
+ul{display:inline-block;text-align:left;margin:0;padding:0;list-style:none;line-height:1.9}
+#play{font-size:24px;background:#2fbf5b;color:#fff;margin-right:8px}
+.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.game{background:#fff;border-radius:18px;padding:8px;text-decoration:none;color:inherit;font-size:20px;box-shadow:0 3px 10px #0003}
+.game img{display:block;width:100%;aspect-ratio:10/7;object-fit:cover;border-radius:12px;margin-bottom:8px}
+.soon{display:grid;place-items:center;min-height:180px;border:3px dashed #ff9f1c;background:none;box-shadow:none}
+button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;border-radius:30px;background:#ffe45c;color:#1b1450;cursor:pointer}
+#install[hidden],#tip[hidden]{display:none}
+#tip{position:fixed;left:12px;right:12px;top:12px;max-width:420px;margin:auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 6px 20px #0004}
+</style>
+</head>
+<body>
+<main id="welcome">
+<h1>Welcome to SaNa 3D Animations</h1>
+<img class="mascot" src="assets/icon-512.png" alt="The giant robot">
+<h2>Hello, little explorer!</h2>
+<ul>
+<li>&#9728;&#65039; Keep the screen brightness low.</li>
+<li>&#9200; Play for a short time, then rest your eyes.</li>
+<li>&#128106; Play together with a grown-up.</li>
+</ul>
+<p>Grown-ups: tap <b>Install app</b> to put the book on your home screen. After one visit online it also opens without internet.</p>
+<button id="play">&#9654; Tap to play</button>
+<button id="install">Install app</button>
+<p id="ready" role="status">Preparing offline play&#8230;</p>
+</main>
+<main id="book" hidden>
+<h1>SaNa 3D Animations</h1>
+<div class="pages">
+<a class="game" href="giant-robot/index.html"><img src="assets/cover-robot.jpg" alt="">Giant Robot</a>
+<!-- next game: copy the line above and change the folder, picture and name -->
+<div class="game soon">More games soon</div>
+</div>
+<button id="back">&#8592; Welcome page</button>
+</main>
+<div id="tip" role="status" hidden></div>
+<script src="giant-robot/js/install.js"></script>
+<script>
+// welcome first; "#book" opens the game pages directly
+function show(){
+  const book = location.hash==='#book';
+  document.getElementById('welcome').hidden = book; document.getElementById('book').hidden = !book;
+  document.getElementById('tip').hidden = true; scrollTo(0,0);
+}
+document.getElementById('play').onclick = ()=>location.hash = 'book';
+document.getElementById('back').onclick = ()=>location.hash = '';
+addEventListener('hashchange',show); show();
+const ready = document.getElementById('ready');
+if('serviceWorker' in navigator && location.protocol.startsWith('http'))
+  navigator.serviceWorker.ready.then(()=>ready.textContent = 'Ready for offline play');
+else ready.hidden = true;
+</script>
+</body>
+</html>
