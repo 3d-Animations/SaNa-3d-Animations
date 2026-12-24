@@ -14,17 +14,17 @@ More games soon.
 
 ## How to play Giant Robot
 
-Tap the **gear** to choose what your finger does.
+One play mode: what your finger does decides what the robot does.
 
-| Button | What happens |
+| You do | The robot does |
 |---|---|
-| **Move** (on at start) | Slide to put the robot anywhere |
-| **Walk** | Touch a spot and the robot walks there. Touch the robot to stop |
-| **3D turn** | Slide to turn the whole robot |
-| **All turn** | Touch the screen and the robot turns to face that spot. Slide from the chest to move it: up goes back, down comes front. Slide from the head, an arm or a leg and that part follows your finger |
-| **Color** | Change the robot's color |
-| **Settings** | Colors, size, your own background picture, reset |
+| Tap a spot | Walks there |
+| Tap the robot while it walks | Stops |
+| Slide its body | Moves anywhere |
+| Slide its head, an arm or a leg | That part follows your finger |
+| Slide the empty space | Spins around |
 
+At the top: **How to Play**, **Demo** (shows every function), **New** (start again), **Color** and **Settings** (walk speed, size, colors, your own background picture).
 The **square** button hides the controls. Press it again to bring them back.
 
 ## Install on your device

@@ -125,8 +125,7 @@ shade.rotation.x = -Math.PI/2; shade.receiveShadow = true; scene.add(shade);
 
 // kids' controls
 const $ = id=>document.getElementById(id), el = renderer.domElement;
-const NAMES = {move:'Move', walk:'Walk', turn:'3D turn', all:'All turn'};
-let size = 0.7, mode = 'move', drag = null;
+let size = 0.7, speed = 4.2, drag = null; // speed: steps of the floor per second
 // from the feet to the middle of the robot, following its tilt
 const off = ()=>new THREE.Vector3(0,5*size,0).applyQuaternion(robot.quaternion);
 const middle = ()=>off().add(robot.position);
@@ -174,35 +173,25 @@ function keepOnScreen(){
   n.x = clamp(n.x,-1,1); n.y = clamp(n.y,-1,1);
   robot.position.add(n.unproject(camera).sub(mid)); place();
 }
-// what is under the finger: an arm, a leg, the head, the chest (body) or nothing
-function touched(x,y){
+// what is under the finger: an arm, a leg, the head, the body or nothing
+function hitAt(x,y){
   aim(x,y); robot.updateMatrixWorld();
   const hit = ray.intersectObject(robot,true)[0];
   for(let o = hit && hit.object; o; o = o.parent) if(o.userData.limb) return {limb:o};
   return {body:!!hit};
 }
+// little fingers: a near miss still counts
+function touched(x,y){
+  let found = hitAt(x,y);
+  if(found.limb || found.body) return found;
+  for(let i=0;i<8;i++){
+    const h = hitAt(x+Math.cos(i*Math.PI/4)*18, y+Math.sin(i*Math.PI/4)*18);
+    if(h.limb) return h;
+    if(h.body) found = h;
+  }
+  return found;
+}
 
-// --- All turn: everything follows the finger in 3D ---
-// head and body turn to face the touched spot, the robot stays where it is
-function faceTo(x,y){
-  aim(x,y);
-  const c = middle(), front = c.z+6;
-  const t = ray.ray.at((front-ray.ray.origin.z)/ray.ray.direction.z,new THREE.Vector3()).sub(c);
-  const yaw = Math.atan2(t.x,t.z), pitch = clamp(-Math.atan2(t.y,Math.hypot(t.x,t.z)),-0.5,0.5);
-  robot.quaternion.setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ'));
-  head.rotation.set(0,0,0);
-  robot.position.copy(c.sub(off())); place();
-}
-// chest: sideways follows the finger, up goes back, down comes front
-function carry(dx,dy){
-  camera.updateMatrixWorld();
-  const wantX = clamp(middle().project(camera).x + dx/innerWidth*2,-1,1);
-  robot.position.z = clamp(robot.position.z + dy/innerHeight*24,-14,6); place();
-  camera.updateMatrixWorld();
-  const c = middle(), depth = -c.clone().applyMatrix4(camera.matrixWorldInverse).z;
-  robot.position.x += (wantX-c.project(camera).x)*depth*Math.tan(camera.fov*Math.PI/360)*camera.aspect;
-  keepOnScreen();
-}
 // an arm or leg points at the finger. Finger on the part's joint: reaches to the front;
 // further out: flat, towards the finger; very far (over 2.5 limb lengths): swings to the back
 function pointPart(l,x,y){
@@ -222,55 +211,123 @@ function pointPart(l,x,y){
   l.quaternion.setFromUnitVectors(rest.normalize(),dir.normalize());
 }
 
+// one play mode: what the finger does decides the action
 el.onpointerdown = e=>{
   if(drag) return;
-  openMenu(false); tipOff();
+  const closing = !$('panel').hidden || !$('how').hidden;
+  closeMenus(); tipOff(); $('bubble').classList.add('quiet');
   const {limb=null, body=false} = touched(e.clientX,e.clientY);
-  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, limb, body, lead:false};
-  if(mode==='walk'){
-    if(goal && (limb || body)) stopWalk();        // touch the robot to stop it
-    else if(!limb && !body){ drag.lead = true; walkTo(e.clientX,e.clientY); }
-  }
-  if(mode==='all' && !limb && !body){ drag.lead = true; faceTo(e.clientX,e.clientY); }
+  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, limb, body, moved:false, closing};
+  if(limb || body) stopWalk(); // touch the robot to stop it
   el.setPointerCapture(e.pointerId);
 };
 el.onpointermove = e=>{
   if(!drag || e.pointerId!==drag.id) return;
-  const dx = e.clientX-drag.x, dy = e.clientY-drag.y, l = drag.limb;
+  if(!drag.moved){
+    if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<=14) return; // still a tap
+    drag.moved = true; stopWalk();
+  }
+  const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
   drag.x = e.clientX; drag.y = e.clientY;
-  if(mode==='walk'){
-    if(drag.lead && Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>12) walkTo(drag.x,drag.y);
-  } else if(mode==='turn'){ // a slide across the whole screen is one full turn
-    turn(dx/innerWidth*Math.PI*2, dy/innerHeight*Math.PI*2);
-  } else if(mode==='move'){
+  if(drag.body){ // slide the body: carry the robot anywhere
     const from = onWall(drag.x-dx,drag.y-dy), to = onWall(drag.x,drag.y);
     if(from && to){ robot.position.add(to.sub(from)); keepOnScreen(); }
-  } else if(mode==='all'){
-    if(drag.lead) faceTo(drag.x,drag.y);
-    else if(drag.body) carry(dx,dy);
-    else if(l && Math.hypot(drag.x-drag.sx,drag.y-drag.sy)>8) pointPart(l,drag.x,drag.y);
-  }
+  } else if(drag.limb) pointPart(drag.limb,drag.x,drag.y);
+  else turn(dx/innerWidth*Math.PI*2, dy/innerHeight*Math.PI*2); // slide the empty space: spin
 };
-el.onpointerup = el.onpointercancel = e=>{ if(drag && e.pointerId===drag.id) drag = null; };
+el.onpointerup = e=>{
+  if(!drag || e.pointerId!==drag.id) return;
+  if(!drag.moved && !drag.limb && !drag.body && !drag.closing) walkTo(drag.sx,drag.sy);
+  drag = null;
+};
+el.onpointercancel = ()=>drag = null;
+$('sana').onclick = ()=>$('bubble').classList.toggle('quiet');
 
-function setMode(m){
-  stopWalk(); mode = mode===m ? '' : m;
-  for(const k in NAMES){
-    $(k).setAttribute('aria-pressed',k===mode);
-    $(k).textContent = NAMES[k]+(k===mode?' ON':'');
-  }
-  $('now').textContent = mode ? NAMES[mode]+' ON' : '';
-}
-for(const k in NAMES) $(k).onclick = ()=>{ setMode(k); openMenu(false); };
-function openMenu(open){ $('bar').hidden = !open; $('gear').setAttribute('aria-expanded',open); }
+// the two drop-downs: How to Play and Settings
+function drop(btn,list,open){ $(list).hidden = !open; $(btn).setAttribute('aria-expanded',open); }
+function closeMenus(){ drop('howbtn','how',false); drop('menu','panel',false); }
 function tipOff(){ if($('tip')) $('tip').hidden = true; }
-$('gear').onclick = ()=>{ tipOff(); openMenu($('bar').hidden); };
-$('menu').onclick = ()=>{ const p = $('panel'); p.hidden = !p.hidden; $('menu').setAttribute('aria-expanded',!p.hidden); };
+[['howbtn','how'],['menu','panel']].forEach(([btn,list])=>$(btn).onclick = ()=>{
+  const open = $(list).hidden; closeMenus(); tipOff(); drop(btn,list,open);
+});
+$('update').onclick = ()=>location.reload(); // fetches the newest version when online
+
+// Demo: shows every function, with a finger where the child would touch. Any touch ends it
+const finger = document.createElement('div');
+finger.id = 'finger'; finger.textContent = '\u{1F446}'; finger.hidden = true; document.body.append(finger);
+const words = document.querySelector('#words span'), allTips = words.textContent;
+function screenOf(v){
+  camera.updateMatrixWorld(); const n = v.clone().project(camera);
+  return [(n.x+1)/2*innerWidth,(1-n.y)/2*innerHeight];
+}
+const onRobot = (o,x,y,z)=>{ robot.updateMatrixWorld(); return screenOf(o.localToWorld(new THREE.Vector3(x,y,z))); };
+const onButton = id=>{ const r = $(id).getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; };
+function point([x,y]){ finger.hidden = false; finger.style.left = x+'px'; finger.style.top = y+'px'; }
+const wave = k=>Math.sin(k*Math.PI); // 0 -> 1 -> 0
+const chest = ()=>onRobot(robot,0,6,0.8);
+// each step: words, seconds, what happens (k runs from 0 to 1)
+const STEPS = [
+  ['\u{1F446} Tap a spot and I walk there', 4, k=>{
+    if(!demo.once){ demo.once = true; walkTo(innerWidth*0.72,innerHeight*0.9); }
+    point([innerWidth*0.72,innerHeight*0.9]); }],
+  ['\u{1F6D1} Tap me and I stop', 3, k=>{
+    if(!demo.once){ demo.once = true; walkTo(innerWidth*0.25,innerHeight*0.9); }
+    if(k<0.4) finger.hidden = true; else { stopWalk(); point(chest()); } }],
+  ['\u270B Slide my body to move me anywhere', 4, k=>{
+    if(!demo.once){ demo.once = true; robot.rotation.set(0,0,0); demo.from = robot.position.clone(); }
+    robot.position.set(demo.from.x+3*wave(k), demo.from.y+1*wave(k), demo.from.z); place(); point(chest()); }],
+  ['\u{1F4AA} Slide my arm to move it', 3, k=>{
+    arms[1].rotation.set(0,0,2.3*wave(k)); point(onRobot(arms[1],1.27,-2.27,0)); }],
+  ['\u{1F642} Slide my head to turn it', 3, k=>{
+    head.rotation.set(0,Math.sin(k*Math.PI*2),0); point(onRobot(head,Math.sin(k*Math.PI*2),1,1)); }],
+  ['\u{1F9B5} Slide my leg to kick', 3, k=>{
+    const leg = limbs.filter(l=>l.userData.limb==='leg')[1];
+    leg.rotation.set(-0.8*wave(k),0,0.5*wave(k)); point(onRobot(leg,0.27,-3.73,0.3)); }],
+  ['\u{1F504} Slide the empty space to spin me', 3, k=>{
+    turn((k-demo.last)*Math.PI*2,0); point([innerWidth*(0.12+0.25*k),innerHeight*0.6]); }],
+  ['\u{1F3A8} Tap the color dot for a new color', 3, k=>{
+    const n = Math.floor(k*3.99);
+    paint(palette[(palette.indexOf(demo.color)+n)%palette.length]); point(onButton('dot')); }],
+  ['\u2699\uFE0F Settings has walk speed and size', 3, ()=>point(onButton('menu'))],
+  ['\u21BA Tap New to start again', 3, ()=>point(onButton('new'))],
+];
+let demo = null;
+function showStep(n){
+  demo.step = n; demo.time = 0; demo.last = 0; demo.once = false;
+  words.textContent = STEPS[n][0];
+}
+function playDemo(dt){
+  const [,seconds,act] = STEPS[demo.step];
+  demo.time += dt;
+  const k = Math.min(1,demo.time/seconds);
+  act(k); if(!demo) return;
+  demo.last = k;
+  if(k<1) return;
+  if(demo.step===STEPS.length-1){ stopDemo(); return; }
+  stopWalk(); limbs.forEach(l=>l.rotation.set(0,0,0));
+  showStep(demo.step+1);
+}
+function stopDemo(){
+  if(!demo) return;
+  paint(demo.color); demo = null;
+  finger.hidden = true; words.textContent = allTips;
+  $('bubble').classList.remove('demoing'); $('demo').setAttribute('aria-pressed',false);
+  $('demo').innerHTML = '&#128070; Demo'; resetRobot();
+}
+$('demo').onclick = ()=>{
+  if(demo){ stopDemo(); return; }
+  closeMenus(); tipOff(); resetRobot();
+  demo = {color:$('body').value}; showStep(0);
+  $('bubble').classList.remove('quiet'); $('bubble').classList.add('demoing');
+  $('demo').setAttribute('aria-pressed',true); $('demo').textContent = 'Stop demo';
+};
+// touching anything else ends the demo first
+document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stopDemo(); },true);
 
 // full screen: only the play area and the small square
 function setFull(on){
   document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on);
-  openMenu(false); tipOff();
+  closeMenus(); tipOff();
 }
 $('full').onclick = ()=>{
   const on = !document.body.classList.contains('full'), root = document.documentElement;
@@ -285,11 +342,13 @@ $('full').onclick = ()=>{
 
 $('body').oninput = e=>paint(e.target.value);
 [['silver',steel],['joint',dark]].forEach(([id,m])=>$(id).oninput = e=>m.color.set(e.target.value));
+$('speed').oninput = e=>speed = +e.target.value;
 $('size').oninput = e=>{ size = +e.target.value; place(); };
-$('reset').onclick = ()=>{
+function resetRobot(){
   stopWalk(); robot.rotation.set(0,0,0); robot.position.set(0,0,0);
   limbs.forEach(l=>l.rotation.set(0,0,0)); place();
-};
+}
+$('reset').onclick = $('new').onclick = ()=>{ stopDemo(); resetRobot(); };
 
 // Walk: touch a point and the robot turns to it and walks there
 let goal = null;
@@ -310,12 +369,14 @@ function stopWalk(){
   goal = null; ring.visible = false;
   limbs.forEach(l=>{ if(l.userData.limb!=='head') l.rotation.set(0,0,0); });
 }
-function step(t){
+let stride = 0;
+function step(dt){
   const p = robot.position, dx = goal.x-p.x, dy = goal.y-p.y, dz = goal.z-p.z, d = Math.hypot(dx,dy,dz);
   if(d<0.1){ stopWalk(); return; }
-  const m = Math.min(d,0.07); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
+  const m = Math.min(d,speed*dt); // same speed on every screen
+  stride += dt*8*Math.max(0.6,speed/4.2); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
   robot.rotation.set(0,Math.atan2(dx,dz),0); // face and body towards the ring
-  const swing = Math.sin(t*0.008)*0.5;
+  const swing = Math.sin(stride)*0.5;
   limbs.filter(l=>l.userData.limb==='leg').forEach((l,i)=>l.rotation.set(i?swing:-swing,0,0));
   arms.forEach((a,i)=>a.rotation.set(i?-swing:swing,0,0));
   place();
@@ -344,8 +405,11 @@ function resize(){
 }
 addEventListener('resize',resize); resize(); place();
 
+let last = 0;
 renderer.setAnimationLoop(t=>{
-  if(goal) step(t);
+  const dt = Math.min(0.1,(t-last)/1000); last = t;
+  if(goal) step(dt);
+  if(demo) playDemo(dt);
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));
   renderer.render(scene,camera);
 });

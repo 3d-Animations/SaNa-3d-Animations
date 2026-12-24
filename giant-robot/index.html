@@ -13,29 +13,44 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<div id="top">
-<button id="gear" aria-label="Menu" aria-expanded="false" aria-controls="bar">&#9881;</button>
+<header id="top">
+<div id="head">
+<a class="round" href="../index.html#book" aria-label="Back to book">&#127968;</a>
+<span class="face">&#128053;</span>
+<div id="brand"><b>SaNa</b><small>LITTLE HANDS &middot; PLAY</small></div>
+<button id="update">&#8635; Update</button>
+<div class="drop"><button id="howbtn" aria-expanded="false" aria-controls="how">How to Play &#9662;</button>
+<ul id="how" hidden>
+<li>&#128070; Tap a spot: the robot walks there</li>
+<li>&#128721; Tap the robot: it stops</li>
+<li>&#9995; Slide its body: move it anywhere</li>
+<li>&#128170; Slide its head, arm or leg: move that part</li>
+<li>&#128260; Slide the empty space: spin it</li>
+</ul></div>
+<h1>Kids Robot Exploring</h1>
 <button id="full" aria-label="Full screen" aria-pressed="false"><span></span></button>
-<b id="now">Move ON</b>
 </div>
-<div id="bar" hidden>
-<button id="move" aria-pressed="true">Move ON</button>
-<button id="walk" aria-pressed="false">Walk</button>
-<button id="turn" aria-pressed="false">3D turn</button>
-<button id="all" aria-pressed="false">All turn</button>
+<div id="bubble">
+<button id="sana" aria-label="Show or hide SaNa's tips">&#128053;<small>SaNa</small></button>
+<div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128070; Tap a spot and I walk there. &#9995; Slide my body to move me anywhere. &#128170; Slide my head, arm or leg to move it. &#128260; Slide the empty space to spin me around. &#128721; Tap me to stop walking. &#9881;&#65039; Open the gear for colors and walk speed.</span></div></div>
+<button id="demo">&#128070; Demo</button>
+<button id="new">&#8634; New</button>
+</div>
+<div id="tools">
 <div id="colorrow"><button id="dot" aria-label="Change robot color" style="background:#c81418"></button> Color</div>
-<button id="menu" aria-expanded="false" aria-controls="panel">Settings</button>
+<div class="drop"><button id="menu" aria-expanded="false" aria-controls="panel">Settings &#9662;</button>
 <div id="panel" hidden>
 <label>Body <input type="color" id="body" value="#c81418"></label>
 <label>Silver <input type="color" id="silver" value="#b9c4d6"></label>
 <label>Joints <input type="color" id="joint" value="#ffffff"></label>
+<label>Walk speed: slow <input type="range" id="speed" min="1.5" max="9" step="0.3" value="4.2"> fast</label>
 <label>Size <input type="range" id="size" min="0.3" max="1" step="0.05" value="0.7"></label>
 <label>My picture <input type="file" id="file" accept="image/*"></label>
 <div><button id="home">Home picture</button><button id="reset">Reset robot</button></div>
-</div>
-<a id="book" href="../index.html#book">&#128214; Back to book</a>
+</div></div>
 <button id="install">Install app</button>
 </div>
+</header>
 <div id="tip" role="status" hidden></div>
 <script src="js/three.min.js"></script>
 <script src="js/robot.js"></script>
