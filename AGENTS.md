@@ -53,3 +53,4 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.04: own walking style, loud step sounds and voice for each character.
 - V-0.05: robot puppy app icon; selection rectangle hides after 3 seconds.
 - V-0.06: welcome page has Uninstall steps and new update instructions.
+- V-0.07: welcome page explains "App update available" on PC and laptop.
