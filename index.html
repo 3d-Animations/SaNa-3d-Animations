@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SaNa-3d-Animations</title>
 <!-- share card: written by release.py from books.js -->
-<meta name="description" content="Tap puppy → Open in browser → Install. Tap to play offline. Games: Giant Robot Spin.">
+<meta name="description" content="Games: Giant Robot Spin. Open in browser → Install → Play offline.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="SaNa-3d-Animations">
-<meta property="og:description" content="Tap puppy → Open in browser → Install. Tap to play offline. Games: Giant Robot Spin.">
+<meta property="og:description" content="Games: Giant Robot Spin. Open in browser → Install → Play offline.">
 <meta property="og:url" content="https://3d-animations.github.io/SaNa-3d-Animations/">
-<meta property="og:image" content="https://3d-animations.github.io/SaNa-3d-Animations/assets/share-puppy.jpg">
+<meta property="og:image" content="https://3d-animations.github.io/SaNa-3d-Animations/assets/share-robot.jpg">
 <meta property="og:image:width" content="1024">
 <meta property="og:image:height" content="1024">
 <meta name="twitter:card" content="summary_large_image">
@@ -69,7 +69,7 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <button id="send" hidden>Send link</button>
 <button id="sendqr" hidden>Send with QR</button>
 <a id="wa" target="_blank" rel="noopener">WhatsApp</a>
-<button id="copy">Copy message</button>
+<button id="copy">Copy link</button>
 <a id="saveqr" href="assets/share-qr.png" download="SaNa-3d-QR.png">Save QR</a>
 <span id="link"></span>
 </div>
@@ -153,13 +153,10 @@ uninstall.onclick = ()=>{
 
 // share the app's address
 const appLink = new URL('./',location.href).href, shares = document.getElementById('shares');
-// the message lists every game in books.js
-const invite = ['Whenever you are free, open the SaNa app and send us your feedback. \u{1F43E}',
-  '', 'Games inside:', ...BOOKS.map(g=>g.emoji+' '+g.name+': '+g.about), '',
-  'Tap the puppy \u2192 Open in browser \u2192 Install \u2192 Tap to play. Works offline.'].join('\n');
+// only the link is sent: its picture card (written by release.py from books.js) names the games
 // the version on the end makes WhatsApp fetch a fresh picture card after each release
 const shareLink = appLink+'?share=v'+APP.version.replace('.','');
-document.getElementById('wa').href = 'https://wa.me/?text='+encodeURIComponent(invite+'\n'+shareLink);
+document.getElementById('wa').href = 'https://wa.me/?text='+encodeURIComponent(shareLink);
 const send = document.getElementById('send'), sendqr = document.getElementById('sendqr');
 document.getElementById('link').textContent = shareLink;
 send.hidden = !navigator.share; // phones: the usual share sheet
@@ -173,10 +170,10 @@ document.getElementById('share').onclick = ()=>{
   shares.hidden = !shares.hidden;
   if(!shares.hidden){ if(!qrFile) loadQr().catch(()=>{}); shares.scrollIntoView({block:'nearest',behavior:'smooth'}); }
 };
-send.onclick = ()=>navigator.share({title:'SaNa-3d-Animations', text:invite, url:shareLink}).catch(()=>{});
-sendqr.onclick = ()=>navigator.share({files:[qrFile], text:invite+'\n'+shareLink}).catch(()=>{});
+send.onclick = ()=>navigator.share({title:'SaNa-3d-Animations', url:shareLink}).catch(()=>{});
+sendqr.onclick = ()=>navigator.share({files:[qrFile], text:shareLink}).catch(()=>{});
 document.getElementById('copy').onclick = async e=>{
-  try{ await navigator.clipboard.writeText(invite+'\n'+shareLink); e.target.textContent = '\u2714 Copied'; }
+  try{ await navigator.clipboard.writeText(shareLink); e.target.textContent = '\u2714 Copied'; }
   catch(x){ document.getElementById('link').textContent = shareLink; }
 };
 

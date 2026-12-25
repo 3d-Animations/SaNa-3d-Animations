@@ -55,11 +55,11 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.06: welcome page has Uninstall steps and new update instructions.
 - V-0.07: welcome page explains "App update available" on PC and laptop.
 
-## Share message (every new game book)
-- Add the game to `books.js` (emoji, name, one short line). The share message and the WhatsApp card are built from it.
-- Then run `release.py`; do not hand edit the share card tags in `index.html`.
-- Keep the card like SaNaToddler's: big puppy picture (`assets/share-puppy.jpg`), title, short steps, link.
+## Sharing (every new game book)
+- Add the game to `books.js` (emoji, name, one short line), then run `release.py`. The WhatsApp card names every game.
+- Send only the link. No long message above it (owner's choice, V-0.09).
+- Card and welcome page use this app's robot puppy logo, never the SaNaToddler logo.
 - Share panel also has a QR code (`assets/share-qr.png`, opens the app's address). Make a new one only if the address changes.
-- Check the share message after each release that adds or renames a game.
 
 - V-0.08: share sends a message listing the games, with a puppy picture card, link and QR code.
+- V-0.09: share sends only the link; card and welcome picture use the robot puppy logo.
