@@ -25,7 +25,7 @@ One play mode: what your finger does decides what the robot does.
 | Slide the empty space | Spins around |
 | Drag a picture from the top row onto the land | A friend joins the play |
 | Tap a friend | A rectangle appears: pull a corner or pinch to resize |
-| Tap outside the rectangle | Sets the size and place |
+| Tap outside the rectangle, or wait 3 seconds | Sets the size and place |
 | Drag a friend back up to the row | It goes home |
 | Tap a chosen friend again | It says hello with a sound and stars |
 | Drag a ↻ corner round in a circle | Turns it like a wheel |

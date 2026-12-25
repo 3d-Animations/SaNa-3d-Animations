@@ -31,7 +31,8 @@ Read this before changing anything. The owner writes short messages in simple En
 - One play mode: tap ground to walk (tap the character to stop), slide body to move, slide head/arm/leg to move it,
   slide empty space to turn all the way round.
 - Characters are dragged from the top row; several share one land; each has its own size, speed and colour.
-- Tap a character: rectangle with corner handles to resize; tap outside to set.
+- Tap a character: rectangle with corner handles to resize; tap outside to set, or it hides after 3 seconds without a touch.
+- Home screen icon is the owner's robot puppy (assets/app-*.png).
 - Two corners of the rectangle resize, the two marked corners turn the character like a wheel.
 - Roam button: everyone, or only the chosen one, walks about by itself; holding a character makes it wait.
 - Characters are real three.js 3D models, not flat pictures.
@@ -50,3 +51,4 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.02: this instructions file; versioned zip and folder. No change to play.
 - V-0.03: Roam (everyone or one); turn corners on the selection rectangle; Share on the welcome page.
 - V-0.04: own walking style, loud step sounds and voice for each character.
+- V-0.05: robot puppy app icon; selection rectangle hides after 3 seconds.

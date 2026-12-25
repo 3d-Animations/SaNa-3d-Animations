@@ -698,7 +698,13 @@ $('roamstop').onclick = ()=>setRoam(null);
 
 // the rectangle round the chosen one: pull a corner to resize, touch outside to set
 const frame = $('frame');
-function setPicked(on){ picked = on; if(!on) frame.hidden = true; }
+function setPicked(on){ picked = on; active = performance.now(); if(!on) frame.hidden = true; }
+// the rectangle goes away by itself after 3 seconds with no touch (size and turn stay as set)
+let active = 0; const holding = new Set();
+const busy = e=>{ active = performance.now(); if(e.type==='pointerdown') holding.add(e.pointerId); else if(e.type!=='pointermove' && e.type!=='wheel') holding.delete(e.pointerId); };
+['pointerdown','pointerup','pointercancel','wheel'].forEach(n=>addEventListener(n,busy,true));
+addEventListener('pointermove',e=>{ if(holding.has(e.pointerId)) busy(e); },true); // a resting mouse is not a touch
+addEventListener('blur',()=>holding.clear());
 const corner = new THREE.Vector3(), bounds = new THREE.Box3();
 function screenBox(a){
   camera.updateMatrixWorld(); a.obj.updateMatrixWorld(true); bounds.setFromObject(a.obj);
@@ -710,6 +716,7 @@ function screenBox(a){
   return {l,t,r,b};
 }
 function drawFrame(){
+  if(picked && !holding.size && performance.now()-active>3000) setPicked(false);
   frame.hidden = !(picked && cur.on && !demo) || document.body.classList.contains('full');
   if(frame.hidden) return;
   const box = screenBox(cur), in_ = (v,size)=>clamp(v,22,size-22); // corners stay where a finger can reach them
