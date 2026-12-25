@@ -32,6 +32,9 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 .box ol{margin:4px 0;padding-left:22px;line-height:1.7}
 .box p{margin:8px 0}
 #ready{font-weight:bold}
+.box ul{margin:4px 0;padding-left:20px;line-height:1.6}
+#remove[hidden]{display:none}
+#uninstall{background:#fff;border:2px solid #0002;font-size:16px}
 #shares{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 #shares[hidden]{display:none}
 #shares a{background:#25d366;color:#06311a;font-weight:bold;border-radius:20px;padding:10px 16px;text-decoration:none}
@@ -56,12 +59,31 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <li><b>Play with a parent or guardian.</b></li>
 </ol>
 </div>
+<div class="box" id="news">
+<h3>&#128260; Getting a new update</h3>
+<ol>
+<li>Open SaNa with good internet.</li>
+<li>Wait while the circle on <b>Update app</b> counts to 100%.</li>
+<li>Here, the new version starts by itself. In the game, tap <b>New version</b> when you are ready.</li>
+<li>Check the number beside <b>Live</b> at the top. If it has not changed, tap <b>Update app</b>, or close SaNa and open it again.</li>
+</ol>
+</div>
 <div class="box" id="guide">
 <p><b>First install and updates:</b> use strong Wi-Fi or mobile data and wait for &ldquo;Ready for offline play&rdquo;. Open SaNa online when you can for automatic updates, or tap <b>Update app</b>.</p>
 <p><b>Offline play:</b> when internet is weak or missing, switch off Wi-Fi and mobile data, or turn on <b>Airplane Mode</b>.</p>
 </div>
 <button id="play">&#9654; Tap to play</button>
 <button id="install">Install app</button>
+<button id="uninstall" aria-expanded="false" aria-controls="remove">&#128465;&#65039; Uninstall</button>
+<div class="box" id="remove" hidden>
+<h3>How to uninstall</h3>
+<ul>
+<li><b>Android:</b> press and hold the SaNa-3d icon, then tap <b>Uninstall</b>.</li>
+<li><b>iPhone or iPad:</b> press and hold the icon, then tap <b>Remove App</b> or <b>Delete Bookmark</b>.</li>
+<li><b>Computer (Chrome or Edge):</b> open the app, tap the <b>&#8942;</b> or <b>&#8943;</b> menu at the top, then choose <b>Uninstall</b>. In Edge it may be under <b>App settings</b>.</li>
+</ul>
+<p>Uninstalling, or clearing the app data, may delete your saved background pictures. To only update, you do not need to uninstall.</p>
+</div>
 <p id="ready" role="status">Preparing offline play&#8230;</p>
 <p class="little">Grown-ups: tap <b>Install app</b> to put the book on your home screen.</p>
 </main>
@@ -88,6 +110,14 @@ function show(){
 document.getElementById('play').onclick = ()=>location.hash = 'book';
 document.getElementById('back').onclick = ()=>location.hash = '';
 addEventListener('hashchange',show); show();
+// the app cannot remove itself, so show how
+const remove = document.getElementById('remove'), uninstall = document.getElementById('uninstall');
+uninstall.onclick = ()=>{
+  remove.hidden = !remove.hidden;
+  uninstall.setAttribute('aria-expanded',!remove.hidden);
+  if(!remove.hidden) remove.scrollIntoView({block:'nearest',behavior:'smooth'});
+};
+
 // share the app's address
 const appLink = new URL('./',location.href).href, shares = document.getElementById('shares');
 const invite = 'Play SaNa-3d-Animations: 3D robot friends for little hands';
@@ -109,7 +139,7 @@ const listen = document.getElementById('listen');
 if(!window.speechSynthesis) listen.hidden = true;
 listen.onclick = ()=>{
   if(speechSynthesis.speaking){ speechSynthesis.cancel(); return; }
-  const words = ['Hello, little explorer!',...document.querySelectorAll('#health h3, #health li, #guide p')].map(e=>e.textContent||e);
+  const words = ['Hello, little explorer!',...document.querySelectorAll('#health h3, #health li, #news h3, #news li, #guide p')].map(e=>e.textContent||e);
   const voice = new SpeechSynthesisUtterance(words.join('. ').replace(/\p{Extended_Pictographic}|\uFE0F/gu,''));
   voice.lang = 'en-US'; voice.rate = 0.9; speechSynthesis.speak(voice);
 };

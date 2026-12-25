@@ -38,7 +38,7 @@ Read this before changing anything. The owner writes short messages in simple En
 - Characters are real three.js 3D models, not flat pictures.
 - Settings has walk speed and size. Demo shows kids all functions. New starts again.
 - Background drop-down beside the home button (not in Settings). Remember the choice. Own pictures are saved in the app.
-- Welcome page: health tips, install and offline instructions, Listen button, Share button.
+- Welcome page: health tips, install and offline instructions, Listen button, Share button, Uninstall steps, how to get a new update.
 - Each character walks in its own way, with its own step sound and spoken lines (one voice at a time).
 - Make it lively and friendly: sounds (with off button), stars, gentle movement.
 
@@ -52,3 +52,4 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.03: Roam (everyone or one); turn corners on the selection rectangle; Share on the welcome page.
 - V-0.04: own walking style, loud step sounds and voice for each character.
 - V-0.05: robot puppy app icon; selection rectangle hides after 3 seconds.
+- V-0.06: welcome page has Uninstall steps and new update instructions.
