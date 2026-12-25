@@ -54,3 +54,12 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.05: robot puppy app icon; selection rectangle hides after 3 seconds.
 - V-0.06: welcome page has Uninstall steps and new update instructions.
 - V-0.07: welcome page explains "App update available" on PC and laptop.
+
+## Share message (every new game book)
+- Add the game to `books.js` (emoji, name, one short line). The share message and the WhatsApp card are built from it.
+- Then run `release.py`; do not hand edit the share card tags in `index.html`.
+- Keep the card like SaNaToddler's: big puppy picture (`assets/share-puppy.jpg`), title, short steps, link.
+- Share panel also has a QR code (`assets/share-qr.png`, opens the app's address). Make a new one only if the address changes.
+- Check the share message after each release that adds or renames a game.
+
+- V-0.08: share sends a message listing the games, with a puppy picture card, link and QR code.

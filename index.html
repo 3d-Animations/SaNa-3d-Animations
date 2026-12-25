@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SaNa-3d-Animations</title>
+<!-- share card: written by release.py from books.js -->
+<meta name="description" content="Tap puppy → Open in browser → Install. Tap to play offline. Games: Giant Robot Spin.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="SaNa-3d-Animations">
+<meta property="og:description" content="Tap puppy → Open in browser → Install. Tap to play offline. Games: Giant Robot Spin.">
+<meta property="og:url" content="https://3d-animations.github.io/SaNa-3d-Animations/">
+<meta property="og:image" content="https://3d-animations.github.io/SaNa-3d-Animations/assets/share-puppy.jpg">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="1024">
+<meta name="twitter:card" content="summary_large_image">
+<!-- /share card -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#8fd3ff">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -35,8 +46,13 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 .box ul{margin:4px 0;padding-left:20px;line-height:1.6}
 #remove[hidden]{display:none}
 #uninstall{background:#fff;border:2px solid #0002;font-size:16px}
-#shares{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
+#shares{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
 #shares[hidden]{display:none}
+#qr{width:min(240px,70vw);border-radius:14px;border:2px solid #0002}
+#shares p{flex-basis:100%;margin:0;text-align:center}
+#shares button[hidden]{display:none}
+#saveqr{background:#fff!important;border:2px solid #0002}
+#link{flex-basis:100%;text-align:center}
 #shares a{background:#25d366;color:#06311a;font-weight:bold;border-radius:20px;padding:10px 16px;text-decoration:none}
 #shares button{margin:0;font-size:15px;padding:8px 14px}
 #link{font-size:13px;word-break:break-all;user-select:all}
@@ -47,7 +63,16 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <body>
 <main id="welcome">
 <div class="bar"><span class="livev" role="status"></span><button class="upd" data-label="↻ Update app"><i class="ring"></i><span class="lbl">↻ Update app</span></button><button id="listen">&#128266; Listen</button><button id="share">&#128228; Share</button></div>
-<div id="shares" hidden><a id="wa" target="_blank" rel="noopener">WhatsApp</a><button id="copy">Copy link</button><span id="link"></span></div>
+<div id="shares" hidden>
+<img id="qr" src="assets/share-qr.png" alt="QR code that opens SaNa-3d-Animations">
+<p>Scan with a phone camera to open the app.</p>
+<button id="send" hidden>Send link</button>
+<button id="sendqr" hidden>Send with QR</button>
+<a id="wa" target="_blank" rel="noopener">WhatsApp</a>
+<button id="copy">Copy message</button>
+<a id="saveqr" href="assets/share-qr.png" download="SaNa-3d-QR.png">Save QR</a>
+<span id="link"></span>
+</div>
 <h1>Welcome to SaNa-3d-Animations</h1>
 <img class="mascot" src="assets/puppy.png" alt="SaNa the puppy">
 <h2>Hello, little explorer!</h2>
@@ -104,6 +129,7 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <button id="back">&#8592; Welcome page</button>
 </main>
 <div id="tip" role="status" hidden></div>
+<script src="books.js"></script>
 <script src="version.js"></script>
 <script src="giant-robot/js/install.js"></script>
 <script src="app.js"></script>
@@ -127,18 +153,31 @@ uninstall.onclick = ()=>{
 
 // share the app's address
 const appLink = new URL('./',location.href).href, shares = document.getElementById('shares');
-const invite = 'Play SaNa-3d-Animations: 3D robot friends for little hands';
-document.getElementById('wa').href = 'https://wa.me/?text='+encodeURIComponent(invite+' '+appLink);
-document.getElementById('share').onclick = async ()=>{
-  if(navigator.share){ // phones: the usual share sheet
-    try{ await navigator.share({title:'SaNa-3d-Animations', text:invite, url:appLink}); return; }
-    catch(e){ if(e.name==='AbortError') return; }
-  }
-  shares.hidden = !shares.hidden;
+// the message lists every game in books.js
+const invite = ['Whenever you are free, open the SaNa app and send us your feedback. \u{1F43E}',
+  '', 'Games inside:', ...BOOKS.map(g=>g.emoji+' '+g.name+': '+g.about), '',
+  'Tap the puppy \u2192 Open in browser \u2192 Install \u2192 Tap to play. Works offline.'].join('\n');
+// the version on the end makes WhatsApp fetch a fresh picture card after each release
+const shareLink = appLink+'?share=v'+APP.version.replace('.','');
+document.getElementById('wa').href = 'https://wa.me/?text='+encodeURIComponent(invite+'\n'+shareLink);
+const send = document.getElementById('send'), sendqr = document.getElementById('sendqr');
+document.getElementById('link').textContent = shareLink;
+send.hidden = !navigator.share; // phones: the usual share sheet
+let qrFile = null; // loaded early, because sharing must start right from the tap
+const loadQr = async ()=>{
+  const blob = await (await fetch('assets/share-qr.png')).blob();
+  const file = new File([blob],'SaNa-3d-QR.png',{type:'image/png'});
+  if(navigator.canShare && navigator.canShare({files:[file]})){ qrFile = file; sendqr.hidden = false; }
 };
+document.getElementById('share').onclick = ()=>{
+  shares.hidden = !shares.hidden;
+  if(!shares.hidden){ if(!qrFile) loadQr().catch(()=>{}); shares.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+};
+send.onclick = ()=>navigator.share({title:'SaNa-3d-Animations', text:invite, url:shareLink}).catch(()=>{});
+sendqr.onclick = ()=>navigator.share({files:[qrFile], text:invite+'\n'+shareLink}).catch(()=>{});
 document.getElementById('copy').onclick = async e=>{
-  try{ await navigator.clipboard.writeText(appLink); e.target.textContent = '\u2714 Copied'; }
-  catch(x){ document.getElementById('link').textContent = appLink; }
+  try{ await navigator.clipboard.writeText(invite+'\n'+shareLink); e.target.textContent = '\u2714 Copied'; }
+  catch(x){ document.getElementById('link').textContent = shareLink; }
 };
 
 // read the welcome words aloud
