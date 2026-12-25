@@ -259,7 +259,7 @@ el.onpointerdown = e=>{
     drag = null; return;
   }
   if(drag || pinch) return;
-  const closing = !$('panel').hidden || !$('how').hidden || !$('bgs').hidden;
+  const closing = !$('panel').hidden || !$('how').hidden || !$('bgs').hidden || !$('roams').hidden;
   closeMenus(); tipOff(); $('say').classList.add('quiet');
   const {actor=null, limb=null} = touched(e.clientX,e.clientY), body = !!actor && !limb;
   const setting = picked && !actor; // a touch outside the rectangle sets it
@@ -301,9 +301,9 @@ $('sana').onclick = ()=>$('say').classList.toggle('quiet');
 
 // the two drop-downs: How to Play and Settings
 function drop(btn,list,open){ $(list).hidden = !open; $(btn).setAttribute('aria-expanded',open); }
-function closeMenus(){ drop('howbtn','how',false); drop('menu','panel',false); drop('bgbtn','bgs',false); }
+function closeMenus(){ drop('howbtn','how',false); drop('menu','panel',false); drop('bgbtn','bgs',false); drop('roambtn','roams',false); }
 function tipOff(){ if($('tip')) $('tip').hidden = true; }
-[['howbtn','how'],['menu','panel'],['bgbtn','bgs']].forEach(([btn,list])=>$(btn).onclick = ()=>{
+[['howbtn','how'],['menu','panel'],['bgbtn','bgs'],['roambtn','roams']].forEach(([btn,list])=>$(btn).onclick = ()=>{
   const open = $(list).hidden; closeMenus(); tipOff(); drop(btn,list,open);
 });
 
@@ -376,7 +376,7 @@ function stopDemo(){
 }
 $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
-  closeMenus(); tipOff(); setPicked(false);
+  closeMenus(); tipOff(); setPicked(false); setRoam(null);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
   hero.on = true; hero.obj.visible = hero.blob.visible = true; select(hero); marks(); resetRobot();
   demo = {color:'#'+body.color.getHexString()}; showStep(0);
@@ -421,10 +421,10 @@ function resetRobot(){
   cur.obj.rotation.set(0,cur.turned||0,0); cur.obj.position.set(0,0,0);
   place();
 }
-$('reset').onclick = ()=>{ stopDemo(); resetRobot(); };
+$('reset').onclick = ()=>{ stopDemo(); cur.roam = false; resetRobot(); roamMarks(); };
 // New: friends go home to the row, the robot starts again
 $('new').onclick = ()=>{
-  stopDemo(); actors.slice(1).forEach(a=>leave(a));
+  stopDemo(); setRoam(null); actors.slice(1).forEach(a=>leave(a));
   hero.on = true; hero.obj.visible = hero.blob.visible = true;
   select(hero); setPicked(false); setSize(0.7); marks(); resetRobot();
 };
@@ -441,8 +441,8 @@ function groundAt(x,y){
 }
 function walkTo(x,y,a=cur){
   if(a.hello){ endHello(a); a.hello = 0; }
-  upright(a); sound(a.name); rest(a); a.goal = groundAt(x,y);
-  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = true;
+  upright(a); if(!a.roam) sound(a.name); rest(a); a.goal = groundAt(x,y);
+  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !a.roam;
 }
 function stopWalk(a=cur){
   if(!a.goal) return;
@@ -547,15 +547,15 @@ function select(a){
   cur = a; $('speed').value = a.speed; $('size').value = a.size;
   $('dot').style.background = a===hero ? '#'+body.color.getHexString() : swatch(a);
 }
-function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); }
+function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); roamMarks(); }
 function enter(a,x,y){
-  stopWalk(a); rest(a); a.on = true; a.obj.visible = a.blob.visible = true;
+  stopWalk(a); rest(a); a.roam = actors.filter(o=>o.on).every(o=>o.roam) && actors.some(o=>o.on); a.on = true; a.obj.visible = a.blob.visible = true;
   a.obj.rotation.set(0,a.turned||0,0); a.obj.position.copy(groundAt(x,y)); place(a);
   select(a); setPicked(true); marks(); sayHello(a);
 }
 function leave(a){
   stopWalk(a); rest(a);
-  if(a!==hero){ a.size = startSize(); tint(a,0); } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
+  if(a!==hero){ a.size = startSize(); tint(a,0); } a.on = false; a.roam = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
   marks();
 }
@@ -593,6 +593,39 @@ document.querySelectorAll('#friends button').forEach(btn=>{
   btn.onclick = e=>{ if(!e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
 });
 
+function wheel(angle){
+  const c = middle();
+  cur.obj.rotateOnWorldAxis(camera.getWorldDirection(facing).negate(),angle);
+  cur.obj.position.copy(c.sub(off())); place();
+}
+
+// Roam: friends walk about the land by themselves
+function roam(a,dt){
+  if(!a.roam || !a.on || a.goal || a.hello || demo) return;
+  if((picked && a===cur) || (drag && a===cur) || pinch) return; // it waits while the child holds it
+  a.pause = (a.pause ?? Math.random())-dt;
+  if(a.pause>0) return;
+  a.pause = 0.5+Math.random()*2.5;
+  walkTo(innerWidth*(0.08+Math.random()*0.84), innerHeight*(0.62+Math.random()*0.33), a);
+}
+function setRoam(who){ // 'all', 'one' or nobody
+  actors.forEach(a=>{
+    const go = who==='all' || (who==='one' && a===cur);
+    if(a.roam && !go) stopWalk(a);
+    a.roam = go; a.pause = go ? Math.random() : undefined;
+  });
+  if(who) setPicked(false);
+  closeMenus(); roamMarks();
+}
+function roamMarks(){
+  const some = actors.some(a=>a.roam && a.on);
+  $('roambtn').classList.toggle('going',some);
+  $('roambtn').querySelector('span').textContent = some ? 'Roaming' : 'Roam';
+}
+$('roamall').onclick = ()=>setRoam('all');
+$('roamone').onclick = ()=>setRoam('one');
+$('roamstop').onclick = ()=>setRoam(null);
+
 // the rectangle round the chosen one: pull a corner to resize, touch outside to set
 const frame = $('frame');
 function setPicked(on){ picked = on; if(!on) frame.hidden = true; }
@@ -609,17 +642,27 @@ function screenBox(a){
 function drawFrame(){
   frame.hidden = !(picked && cur.on && !demo) || document.body.classList.contains('full');
   if(frame.hidden) return;
-  const {l,t,r,b} = screenBox(cur);
+  const box = screenBox(cur), in_ = (v,size)=>clamp(v,22,size-22); // corners stay where a finger can reach them
+  const l = in_(box.l,innerWidth), r = in_(box.r,innerWidth), top = $('top').getBoundingClientRect().bottom+22,
+    t = clamp(box.t,top,innerHeight-60), b = clamp(box.b,t+44,innerHeight-22);
   Object.assign(frame.style,{left:l+'px', top:t+'px', width:(r-l)+'px', height:(b-t)+'px'});
 }
 frame.querySelectorAll('i').forEach(h=>{
   let grip = null;
   h.onpointerdown = e=>{
     const {l,t,r,b} = screenBox(cur), x = (l+r)/2, y = (t+b)/2;
-    stopWalk(); h.setPointerCapture(e.pointerId);
-    grip = {id:e.pointerId, x, y, from:Math.max(20,Math.hypot(e.clientX-x,e.clientY-y)), size:cur.size};
+    stopWalk(); if(cur.hello){ endHello(cur); cur.hello = 0; } h.setPointerCapture(e.pointerId);
+    grip = {id:e.pointerId, x, y, from:Math.max(20,Math.hypot(e.clientX-x,e.clientY-y)), size:cur.size,
+      angle:Math.atan2(e.clientY-y,e.clientX-x)};
   };
-  h.onpointermove = e=>{ if(grip && e.pointerId===grip.id) setSize(grip.size*Math.hypot(e.clientX-grip.x,e.clientY-grip.y)/grip.from); };
+  h.onpointermove = e=>{
+    if(!grip || e.pointerId!==grip.id) return;
+    const dx = e.clientX-grip.x, dy = e.clientY-grip.y;
+    if(!h.classList.contains('spin')){ setSize(grip.size*Math.hypot(dx,dy)/grip.from); return; }
+    // turn like a wheel, following the finger round the middle
+    const angle = Math.atan2(dy,dx), by = angle-grip.angle;
+    grip.angle = angle; wheel(-Math.atan2(Math.sin(by),Math.cos(by)));
+  };
   h.onpointerup = h.onpointercancel = ()=>grip = null;
 });
 
@@ -730,7 +773,7 @@ addEventListener('resize',resize); resize(); place(); marks();
 let last = 0;
 renderer.setAnimationLoop(t=>{
   const dt = Math.min(0.1,(t-last)/1000); last = t;
-  actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); });
+  actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); else roam(a,dt); });
   actors.forEach(a=>{
     if(a.spinner) a.spinner.rotation.z += dt*(a.goal?9:2);
     if(!a.on) return;

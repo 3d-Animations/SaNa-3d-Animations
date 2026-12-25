@@ -35,6 +35,8 @@
 <li>&#9995; Slide its body: move it anywhere</li>
 <li>&#128170; Slide its head, arm or leg: move that part</li>
 <li>&#11088; Tap a chosen friend again: it says hello</li>
+<li>&#8635; Drag a &#8635; corner round in a circle: turn it like a wheel</li>
+<li>&#128694; Roam: friends walk about by themselves</li>
 <li>&#128260; Slide the empty space: spin it all the way round</li>
 <li>&#128101; Drag a friend from the top row onto the land</li>
 <li>&#9635; Tap a friend: pull a corner to resize, tap outside to set</li>
@@ -71,11 +73,17 @@
 <label>Size <input type="range" id="size" min="0.2" max="1.2" step="0.05" value="0.7"></label>
 <div><button id="reset">Reset robot</button></div>
 </div></div>
+<div class="drop"><button id="roambtn" aria-expanded="false" aria-controls="roams">&#128694; <span>Roam</span></button>
+<div id="roams" hidden>
+<button id="roamall">&#128106; Everyone roams</button>
+<button id="roamone">&#128100; Only the chosen one</button>
+<button id="roamstop">&#9209; Stop roaming</button>
+</div></div>
 <button id="sound" aria-label="Sound is on">&#128266;</button>
 <button id="install">Install app</button>
 </div>
 </header>
-<div id="frame" hidden><i></i><i></i><i></i><i></i></div>
+<div id="frame" hidden><i></i><i class="spin"></i><i class="spin"></i><i></i></div>
 <div id="tip" role="status" hidden></div>
 <script src="../version.js"></script>
 <script src="js/three.min.js"></script>

@@ -32,10 +32,12 @@ Read this before changing anything. The owner writes short messages in simple En
   slide empty space to turn all the way round.
 - Characters are dragged from the top row; several share one land; each has its own size, speed and colour.
 - Tap a character: rectangle with corner handles to resize; tap outside to set.
+- Two corners of the rectangle resize, the two marked corners turn the character like a wheel.
+- Roam button: everyone, or only the chosen one, walks about by itself; holding a character makes it wait.
 - Characters are real three.js 3D models, not flat pictures.
 - Settings has walk speed and size. Demo shows kids all functions. New starts again.
 - Background drop-down beside the home button (not in Settings). Remember the choice. Own pictures are saved in the app.
-- Welcome page: health tips, install and offline instructions, Listen button.
+- Welcome page: health tips, install and offline instructions, Listen button, Share button.
 - Make it lively and friendly: sounds (with off button), stars, gentle movement.
 
 ## Content rules
@@ -45,3 +47,4 @@ Read this before changing anything. The owner writes short messages in simple En
 ## Versions
 - V-0.01: versions, Live/Offline, auto update, welcome instructions, background drop-down with saved pictures.
 - V-0.02: this instructions file; versioned zip and folder. No change to play.
+- V-0.03: Roam (everyone or one); turn corners on the selection rectangle; Share on the welcome page.

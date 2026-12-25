@@ -62,6 +62,12 @@ body.full #full{opacity:.45}
 #frame{position:fixed;border:3px dashed #fff;border-radius:10px;box-shadow:0 0 0 2px #1f6b4f;pointer-events:none;box-sizing:border-box}
 #frame i{position:absolute;width:40px;height:40px;margin:-20px;pointer-events:auto;touch-action:none;cursor:nwse-resize}
 #frame i::after{content:"";position:absolute;inset:11px;background:#ffe45c;border:3px solid #1f6b4f;border-radius:50%}
+#frame i.spin::after{content:"\21BB";inset:5px;display:grid;place-items:center;font:bold 20px/1 sans-serif;font-style:normal;color:#fff;background:#1f6b4f;border-color:#fff}
+#frame i.spin{cursor:grab}
+#roambtn{white-space:nowrap}
+#roambtn.going{background:#1f6b4f;color:#fff}
+#roams{position:absolute;top:calc(100% + 8px);right:0;display:grid;gap:8px;width:max-content;background:#fff;border-radius:16px;padding:10px;box-shadow:0 6px 20px #0005;text-align:left}
+@media (max-width:600px){#roambtn span{display:none}}
 #frame i:nth-child(1){left:0;top:0}#frame i:nth-child(2){left:100%;top:0;cursor:nesw-resize}#frame i:nth-child(3){left:0;top:100%;cursor:nesw-resize}#frame i:nth-child(4){left:100%;top:100%}
 @media (max-width:600px){#friends{flex:1 1 calc(100% - 70px)}#friends button{width:46px;height:46px}}
 @media (max-height:500px){#friends button{width:40px;height:40px}}
@@ -89,3 +95,5 @@ body.full #full{opacity:.45}
 #mine img{display:block;width:100%;height:100%;object-fit:cover;border-radius:9px}
 #mine .pic[aria-pressed=true]{border:3px solid #1f6b4f}
 #mine .bin{position:absolute;top:-6px;right:-6px;width:24px;height:24px;padding:0;border-radius:50%;font-size:12px;background:#fff}
+#frame{z-index:1}
+#top{z-index:5}
