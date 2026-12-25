@@ -25,7 +25,8 @@
 <li>&#128721; Tap the robot: it stops</li>
 <li>&#9995; Slide its body: move it anywhere</li>
 <li>&#128170; Slide its head, arm or leg: move that part</li>
-<li>&#128260; Slide the empty space: spin or flip</li>
+<li>&#11088; Tap a chosen friend again: it says hello</li>
+<li>&#128260; Slide the empty space: spin it all the way round</li>
 <li>&#128101; Drag a friend from the top row onto the land</li>
 <li>&#9635; Tap a friend: pull a corner to resize, tap outside to set</li>
 <li>&#11014; Drag a friend back to the row to send it home</li>
@@ -41,6 +42,10 @@
 <button id="pick-tan" aria-label="Big robot" aria-pressed="false"><img src="assets/friends/tan-thumb.webp" alt="" draggable="false"></button>
 <button id="pick-cat" aria-label="Robot cat" aria-pressed="false"><img src="assets/friends/cat-thumb.webp" alt="" draggable="false"></button>
 <button id="pick-tiger" aria-label="Robot tiger" aria-pressed="false"><img src="assets/friends/tiger-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-sky" aria-label="Sky Sana" aria-pressed="false"><img src="assets/friends/sky-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-bolt" aria-label="Bolt Bot" aria-pressed="false"><img src="assets/friends/bolt-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-night" aria-label="Night Tiger" aria-pressed="false"><img src="assets/friends/night-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-vine" aria-label="Vine Hero" aria-pressed="false"><img src="assets/friends/vine-thumb.webp" alt="" draggable="false"></button>
 </div>
 <button id="demo">&#128070; Demo</button>
 <button id="new">&#8634; New</button>
@@ -59,13 +64,14 @@
 <div class="scenes">Background <button id="meadow">Meadow</button><button id="house">House</button></div>
 <div><button id="reset">Reset robot</button></div>
 </div></div>
+<button id="sound" aria-label="Sound is on">&#128266;</button>
 <button id="install">Install app</button>
 </div>
 </header>
 <div id="frame" hidden><i></i><i></i><i></i><i></i></div>
 <div id="tip" role="status" hidden></div>
 <script src="js/three.min.js"></script>
-<script src="js/friends-data.js"></script>
+<script src="js/friends.js"></script>
 <script src="js/robot.js"></script>
 <script src="js/install.js"></script>
 </body>

@@ -1,14 +1,27 @@
 const renderer = new THREE.WebGLRenderer({antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50,1,0.1,200);
 
-scene.add(new THREE.HemisphereLight(0xffffff,0x7a9a60,0.85));
-const sun = new THREE.DirectionalLight(0xfff2d0,0.8);
+scene.add(new THREE.HemisphereLight(0xffffff,0x7a9a60,0.8));
+// a blue sky and green grass all round, for the shiny parts to reflect
+{
+  const c = document.createElement('canvas'); c.width = 8; c.height = 128;
+  const g = c.getContext('2d'), sky = g.createLinearGradient(0,0,0,128);
+  [[0,'#5aa9ee'],[0.45,'#eaf6ff'],[0.52,'#8cc45a'],[1,'#3f6b2a']].forEach(([at,col])=>sky.addColorStop(at,col));
+  g.fillStyle = sky; g.fillRect(0,0,8,128);
+  const map = new THREE.CanvasTexture(c); map.mapping = THREE.EquirectangularReflectionMapping;
+  if(THREE.SRGBColorSpace) map.colorSpace = THREE.SRGBColorSpace;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromEquirectangular(map).texture; pmrem.dispose(); map.dispose();
+}
+const sun = new THREE.DirectionalLight(0xfff2d0,0.95);
 sun.position.set(6,14,9); sun.castShadow = true;
-Object.assign(sun.shadow.camera,{left:-10,right:10,top:14,bottom:-4});
+Object.assign(sun.shadow.camera,{left:-20,right:20,top:18,bottom:-8});
+sun.shadow.mapSize.set(2048,2048); sun.shadow.radius = 4;
 scene.add(sun);
 
 const mat = c => new THREE.MeshStandardMaterial({color:c,metalness:0.25,roughness:0.35});
@@ -127,7 +140,7 @@ shade.rotation.x = -Math.PI/2; shade.receiveShadow = true; scene.add(shade);
 const $ = id=>document.getElementById(id), el = renderer.domElement;
 let drag = null;
 // every character on the land has its own place, size, speed, colour and walk
-const hero = {name:'robot', obj:robot, limbs, mid:5, size:0.7, speed:4.2, on:true, goal:null, stride:0, hello:0, flat:false}; // speed: steps of the floor per second
+const hero = {name:'robot', obj:robot, limbs, mid:5, size:0.7, speed:4.2, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
 const actors = [hero];
 let cur = hero, picked = false; // cur: the one the child plays with; picked: its rectangle is showing
 // from the feet to the middle of a character, following its tilt
@@ -151,22 +164,16 @@ hero.blob = newBlob(); hero.ring = newRing(0xffe45c);
 function place(a=cur){
   a.obj.scale.setScalar(a.size);
   const c = middle(a), y = c.y-a.mid*a.size;
-  if(a===hero) shade.position.set(c.x,y,c.z);
   a.blob.position.set(c.x,y,c.z); a.blob.scale.set(6.5*a.size,1.5*a.size,1);
 }
-// turn the chosen one around its own middle (a flat picture flips like a card)
+// turn the chosen one around its own middle
 const UP = new THREE.Vector3(0,1,0), ACROSS = new THREE.Vector3(1,0,0);
-function face(a){
-  const c = Math.cos(a.spin); a.inner.scale.x = Math.abs(c)<0.08 ? (c<0?-0.08:0.08) : c;
-}
 function turn(yaw,pitch){
-  if(cur.flat){ cur.spin += yaw; face(cur); return; }
   const c = middle();
   cur.obj.rotateOnWorldAxis(UP,yaw); cur.obj.rotateOnWorldAxis(ACROSS,pitch);
   cur.obj.position.copy(c.sub(off())); place();
 }
 function upright(a=cur){
-  if(a.flat) return;
   const c = middle(a), f = new THREE.Vector3(0,0,1).applyQuaternion(a.obj.quaternion), heading = Math.atan2(f.x,f.z);
   a.obj.rotation.set(0,heading,0); a.obj.position.copy(c.sub(off(a))); place(a);
 }
@@ -196,7 +203,6 @@ function hitAt(x,y){
   const onLand = actors.filter(a=>a.on && a.obj.visible);
   onLand.forEach(a=>a.obj.updateMatrixWorld(true));
   for(const hit of ray.intersectObjects(onLand.map(a=>a.obj),true)){
-    if(hit.object.userData.solid && !hit.object.userData.solid(hit.uv)) continue; // see-through corner of a picture
     let limb = null, actor = null;
     for(let o = hit.object; o; o = o.parent){
       if(!limb && o.userData.limb) limb = o;
@@ -225,22 +231,18 @@ function pointPart(l,x,y){
   const joint = l.getWorldPosition(new THREE.Vector3());
   const toPx = v=>{ const n = v.clone().project(camera); return new THREE.Vector2((n.x+1)/2*innerWidth,(1-n.y)/2*innerHeight); };
   const at = toPx(joint);
-  if(cur.flat){
-    const dx = (x-at.x)*Math.sign(cur.inner.scale.x), dy = at.y-y;
-    if(l.userData.limb==='head') l.rotation.z = clamp(-dx/220,-0.55,0.55);
-    else { const t = Math.atan2(dy,dx)-l.userData.rest; l.rotation.z = Math.atan2(Math.sin(t),Math.cos(t)); }
-    return;
-  }
-  const side = Math.sign(l.position.x) || 1;
-  const rest = l.userData.limb==='arm' ? new THREE.Vector3(side*1.27,-2.27,0) : new THREE.Vector3(side*0.27,-3.73,0);
+  // where the tip of the part is when nothing moves it
+  const rest = l.userData.rest ? l.userData.rest.clone()
+             : l.userData.limb==='arm' ? new THREE.Vector3(Math.sign(l.position.x)*1.27,-2.27,0)
+             : new THREE.Vector3(Math.sign(l.position.x)*0.27,-3.73,0);
   const reach = Math.max(20,at.distanceTo(toPx(joint.clone().add(new THREE.Vector3(0,rest.length()*cur.size,0)))));
   const sx = x-at.x, sy = at.y-y, far = Math.hypot(sx,sy);
   if(l.userData.limb==='head'){
-    l.rotation.set(clamp(-Math.atan2(sy,reach),-0.6,0.6), clamp(Math.atan2(sx,reach)-Math.atan2(2*(robot.quaternion.x*robot.quaternion.z+robot.quaternion.w*robot.quaternion.y),1-2*(robot.quaternion.x**2+robot.quaternion.y**2)),-1.4,1.4), 0);
+    l.rotation.set(clamp(-Math.atan2(sy,reach),-0.6,0.6), clamp(Math.atan2(sx,reach)-Math.atan2(2*(cur.obj.quaternion.x*cur.obj.quaternion.z+cur.obj.quaternion.w*cur.obj.quaternion.y),1-2*(cur.obj.quaternion.x**2+cur.obj.quaternion.y**2)),-1.4,1.4), 0);
     return;
   }
   const n = far/reach, a = Math.min((Math.min(n,1)+Math.max(0,n-2.5))*Math.PI/2,Math.PI*0.83), k = far ? Math.sin(a)/far : 0;
-  const dir = new THREE.Vector3(sx*k,sy*k,Math.cos(a)).applyQuaternion(robot.quaternion.clone().invert());
+  const dir = new THREE.Vector3(sx*k,sy*k,Math.cos(a)).applyQuaternion(cur.obj.quaternion.clone().invert());
   l.quaternion.setFromUnitVectors(rest.normalize(),dir.normalize());
 }
 
@@ -413,12 +415,11 @@ $('smaller').onclick = ()=>{ if(cur.on){ setPicked(true); setSize(cur.size/1.18)
 $('bigger').onclick = ()=>{ if(cur.on){ setPicked(true); setSize(cur.size*1.18); } };
 function rest(a){
   a.limbs.forEach(l=>{ l.rotation.set(0,0,0); if(l.userData.base) l.position.copy(l.userData.base); });
-  if(a.flat){ a.inner.position.y = 0; a.inner.rotation.z = 0; }
+  if(a.inner) a.inner.position.y = 0;
 }
 function resetRobot(){
   stopWalk(); rest(cur); cur.hello = 0;
-  cur.obj.rotation.set(0,0,0); cur.obj.position.set(0,0,0);
-  if(cur.flat){ cur.spin = 0; face(cur); }
+  cur.obj.rotation.set(0,cur.turned||0,0); cur.obj.position.set(0,0,0);
   place();
 }
 $('reset').onclick = ()=>{ stopDemo(); resetRobot(); };
@@ -440,7 +441,8 @@ function groundAt(x,y){
   return {x:clamp(ray.ray.origin.x+ray.ray.direction.x*t,-half,half), y:0, z};
 }
 function walkTo(x,y,a=cur){
-  upright(a); a.hello = 0; rest(a); a.goal = groundAt(x,y);
+  if(a.hello){ endHello(a); a.hello = 0; }
+  upright(a); sound(a.name); rest(a); a.goal = groundAt(x,y);
   a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = true;
 }
 function stopWalk(a=cur){
@@ -454,82 +456,107 @@ function step(a,dt){
   if(d<0.1){ stopWalk(a); return; }
   const m = Math.min(d,a.speed*dt); // same speed on every screen
   a.stride += dt*8*Math.max(0.6,a.speed/4.2); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
+  a.obj.rotation.set(0,Math.atan2(dx,dz),0); // face and body towards the ring
   const swing = Math.sin(a.stride)*0.5;
-  const legs = a.limbs.filter(l=>l.userData.limb==='leg'), hands = a.limbs.filter(l=>l.userData.limb==='arm');
-  if(!a.flat){
-    a.obj.rotation.set(0,Math.atan2(dx,dz),0); // face and body towards the ring
-    legs.forEach((l,i)=>l.rotation.set(i?swing:-swing,0,0));
-    hands.forEach((h,i)=>h.rotation.set(i?-swing:swing,0,0));
-  } else {
-    if(a.faces && Math.abs(dx)>0.3){ a.spin = dx*a.faces>0 ? 0 : Math.PI; face(a); }
-    legs.forEach((l,i)=>l.position.y = l.userData.base.y+Math.max(0,i?swing:-swing)*1.1);
-    hands.forEach(h=>h.rotation.z = swing*0.35);
-    a.inner.position.y = Math.abs(Math.sin(a.stride))*(legs.length?0.25:0.9);
-    a.inner.rotation.z = Math.sin(a.stride)*(legs.length?0.03:0.07);
-  }
+  let legs = 0, hands = 0;
+  a.limbs.forEach(l=>{
+    const kind = l.userData.limb;
+    if(kind==='leg'){ const ph = l.userData.phase ?? legs*Math.PI; l.rotation.set(-Math.sin(a.stride+ph)*0.5,0,0); legs++; }
+    else if(kind==='arm'){ l.rotation.set(hands ? -swing : swing,0,0); hands++; }
+    else if(kind==='tail') l.rotation.set(0,0,swing*0.5);
+    else if(kind==='wing') l.rotation.set(0,l.userData.side*swing*1.4,0);
+  });
+  if(a.inner) a.inner.position.y = Math.abs(Math.sin(a.stride))*0.18;
   place(a);
 }
-// hello: a hop and a wave
-function sayHello(a){ stopWalk(a); rest(a); a.hello = 1.4; }
+// friendly sounds, made on the spot: [from, to, start, length] in hertz and seconds
+const VOICES = {
+  robot:['square',[[520,780,0,.12],[780,1040,.14,.16]]], tin:['square',[[300,300,0,.1],[420,420,.14,.1],[300,600,.28,.18]]],
+  tan:['sawtooth',[[140,200,0,.22],[220,160,.24,.26]]], cat:['triangle',[[650,1000,0,.18],[1000,520,.18,.34]]],
+  tiger:['sawtooth',[[170,120,0,.3],[130,80,.26,.35]]], sky:['sine',[[660,660,0,.14],[880,880,.13,.14],[1320,1320,.26,.3]]],
+  bolt:['sine',[[220,440,0,.14],[440,330,.16,.14],[330,660,.32,.2]]], night:['sawtooth',[[220,160,0,.24],[180,120,.22,.3]]],
+  vine:['triangle',[[520,520,0,.14],[660,660,.14,.14],[590,590,.28,.14],[780,780,.42,.24]]],
+};
+let audio = null, soundOn = true;
+try{ soundOn = localStorage.getItem('robotSound')!=='off'; }catch(e){}
+function sound(name){
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!soundOn || demo || !Ctx) return;
+  audio = audio || new Ctx(); if(audio.state==='suspended') audio.resume();
+  const [wave,notes] = VOICES[name] || VOICES.robot;
+  notes.forEach(([from,to,at,long])=>{
+    const t = audio.currentTime+at, o = audio.createOscillator(), v = audio.createGain();
+    o.type = wave; o.frequency.setValueAtTime(from,t); o.frequency.exponentialRampToValueAtTime(to,t+long);
+    v.gain.setValueAtTime(0.0001,t); v.gain.exponentialRampToValueAtTime(wave==='sine'||wave==='triangle'?0.16:0.07,t+0.03);
+    v.gain.exponentialRampToValueAtTime(0.0001,t+long);
+    o.connect(v); v.connect(audio.destination); o.start(t); o.stop(t+long+0.02);
+  });
+}
+function soundButton(){ $('sound').textContent = soundOn ? '\u{1F50A}' : '\u{1F507}'; $('sound').setAttribute('aria-label',soundOn?'Sound is on':'Sound is off'); }
+$('sound').onclick = ()=>{ soundOn = !soundOn; keep('robotSound',soundOn?'on':'off'); soundButton(); sound('robot'); };
+soundButton();
+// little stars and hearts that pop out
+function stars(a){
+  const [x,y] = screenOf(middle(a));
+  for(let i=0;i<8;i++){
+    const e = document.createElement('span'); e.className = 'pop'; e.textContent = ['\u2B50','\u2728','\u{1F49B}','\u{1F31F}'][i%4];
+    const way = i*Math.PI/4;
+    e.style.left = x+'px'; e.style.top = y+'px';
+    e.style.setProperty('--x',Math.cos(way)*110+'px'); e.style.setProperty('--y',Math.sin(way)*110+'px');
+    document.body.append(e); setTimeout(()=>e.remove(),900);
+  }
+}
+// hello: a hop and a wave; every second time a jump all the way round
+function sayHello(a){
+  stopWalk(a); if(a.hello) endHello(a); else rest(a);
+  a.hello = 1.4; a.hellos = (a.hellos||0)+1; a.from = a.hellos%2 ? null : a.obj.rotation.y;
+  sound(a.name); stars(a);
+}
+function endHello(a){ if(a.from!=null){ a.obj.rotation.y = a.from; a.from = null; place(a); } rest(a); }
 function greet(a,dt){
   a.hello = Math.max(0,a.hello-dt);
-  if(!a.hello){ rest(a); return; }
-  const k = 1-a.hello/1.4, up = Math.abs(Math.sin(k*Math.PI*2)), hand = a.limbs.filter(l=>l.userData.limb==='arm')[1];
-  if(a.flat) a.inner.position.y = up*(hand?0.8:2);
-  if(hand) hand.rotation.z = Math.sin(k*Math.PI)*(2+Math.sin(k*Math.PI*8)*0.35);
+  if(!a.hello){ endHello(a); return; }
+  const k = 1-a.hello/1.4, hands = a.limbs.filter(l=>l.userData.limb==='arm');
+  const lift = Math.sin(k*Math.PI), shake = Math.sin(k*Math.PI*8);
+  if(a.inner) a.inner.position.y = Math.abs(Math.sin(k*Math.PI*2))*(a.from!=null?2:0.9);
+  if(a.from!=null){ a.obj.rotation.y = a.from+k*Math.PI*2; }
+  if(hands[1]) hands[1].rotation.z = lift*(2+shake*0.35);
+  else { // the cat waves a front paw and its tail
+    a.limbs.filter(l=>l.userData.limb==='leg')[1].rotation.x = -lift*(1.1+shake*0.25);
+  }
+  a.limbs.filter(l=>l.userData.limb==='tail').forEach(t=>t.rotation.z = shake*0.4*lift);
 }
 
-// friends: flat pictures that live on the same land
+// friends: 3D models from friends.js that live on the same land
+const startSize = ()=>innerWidth<600 ? 0.4 : 0.55; // smaller on a phone, so they all fit
 function friend(name){
-  const f = FRIENDS[name], u = f.H/f.h, obj = new THREE.Group(), inner = new THREE.Group();
-  obj.add(inner); scene.add(obj);
-  const a = {name, obj, inner, limbs:[], mid:f.H/2, size:0.55, speed:4.2, on:false, goal:null, stride:0, hello:0,
-    flat:true, spin:0, faces:{cat:-1,tiger:1}[name]||0, mats:[], tint:0, blob:newBlob(), ring:newRing(0xffe45c)};
-  f.parts.forEach(p=>{
-    const [l,t,r,b] = p.box, w = r-l, h = b-t;
-    const mt = new THREE.MeshBasicMaterial({alphaTest:0.5, side:THREE.DoubleSide, visible:false});
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w*u,h*u),mt);
-    const img = new Image();
-    img.onload = ()=>{
-      const map = new THREE.Texture(img); map.needsUpdate = true;
-      if(THREE.SRGBColorSpace) map.colorSpace = THREE.SRGBColorSpace;
-      mt.map = map; mt.visible = true; mt.needsUpdate = true;
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const g = c.getContext('2d'); g.drawImage(img,0,0);
-      try{
-        const px = g.getImageData(0,0,w,h).data;
-        mesh.userData.solid = uv=>px[(Math.min(h-1,Math.floor((1-uv.y)*h))*w+Math.min(w-1,Math.floor(uv.x*w)))*4+3]>60;
-      }catch(e){}
-    };
-    img.src = 'assets/friends/'+p.f;
-    a.mats.push(mt);
-    const at = (x,y)=>new THREE.Vector2((x-f.w/2)*u,(f.h-y)*u), mid = at(l+w/2,t+h/2);
-    const z = {head:0.12, arm:0.08, leg:-0.05}[p.limb] || 0;
-    if(!p.limb){ mesh.position.set(mid.x,mid.y,0); inner.add(mesh); return; }
-    const pivot = new THREE.Group(), j = at(...p.joint), tip = at(...p.tip);
-    pivot.position.set(j.x,j.y,z); mesh.position.set(mid.x-j.x,mid.y-j.y,0);
-    pivot.add(mesh); inner.add(pivot);
-    pivot.userData = {limb:p.limb, rest:Math.atan2(tip.y-j.y,tip.x-j.x), base:pivot.position.clone()};
-    a.limbs.push(pivot);
-  });
-  obj.visible = a.blob.visible = false; actors.push(a); return a;
+  const model = FRIENDS[name](), obj = new THREE.Group();
+  obj.add(model.inner); scene.add(obj);
+  const mats = model.paint;
+  actors.push({name, obj, ...model, own:mats.map(m=>m.color.getHex()), size:startSize(), speed:4.2, on:false, goal:null, stride:0, hello:0,
+    tint:0, blob:newBlob(), ring:newRing(0xffe45c)});
+  obj.visible = false; actors[actors.length-1].blob.visible = false;
 }
 Object.keys(FRIENDS).forEach(friend);
+// colour 0 is the friend's own
+const tints = [null,'#c81418','#2f8cff','#39c46a','#b45cff','#ff6fb5'];
+function tint(a,i){ a.tint = i; a.paint.forEach((m,n)=>m.color.set(tints[i] || a.own[n])); }
+const swatch = a=>'#'+a.paint[0].color.getHexString();
 
 const byName = n=>actors.find(a=>a.name===n);
 function select(a){
   cur = a; $('speed').value = a.speed; $('size').value = a.size;
-  $('dot').style.background = a.flat ? swatch(a.tint) : '#'+body.color.getHexString();
+  $('dot').style.background = a===hero ? '#'+body.color.getHexString() : swatch(a);
 }
 function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); }
 function enter(a,x,y){
   stopWalk(a); rest(a); a.on = true; a.obj.visible = a.blob.visible = true;
-  a.obj.rotation.set(0,0,0); a.obj.position.copy(groundAt(x,y)); place(a);
+  a.obj.rotation.set(0,a.turned||0,0); a.obj.position.copy(groundAt(x,y)); place(a);
   select(a); setPicked(true); marks(); sayHello(a);
 }
 function leave(a){
   stopWalk(a); rest(a);
-  if(a.flat){ a.size = 0.55; a.spin = 0; face(a); a.tint = 0; a.mats.forEach(m=>m.color.set(tints[0])); } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
+  if(a!==hero){ a.size = startSize(); tint(a,0); } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
   marks();
 }
@@ -561,7 +588,7 @@ document.querySelectorAll('#friends button').forEach(btn=>{
     done();
     if(dragged){ if(!overRow(x,y)) enter(a,x,y); }
     else if(a.on){ select(a); setPicked(true); sayHello(a); }
-    else { const i = actors.indexOf(a); enter(a,innerWidth*[0.5,0.18,0.82,0.3,0.72][i],innerHeight*[0.86,0.85,0.85,0.95,0.95][i]); }
+    else { const i = actors.indexOf(a); enter(a,innerWidth*[0.5,0.18,0.82,0.3,0.72,0.1,0.9,0.4,0.62][i],innerHeight*[0.86,0.85,0.85,0.95,0.95,0.93,0.93,0.82,0.82][i]); }
   };
   btn.onpointercancel = done;
   btn.onclick = e=>{ if(!e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
@@ -598,13 +625,10 @@ frame.querySelectorAll('i').forEach(h=>{
 });
 
 const palette = ['#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5'];
-const tints = ['#ffffff','#ff8a8a','#8fc2ff','#8fe8a8','#ffd27a','#d3a2ff'];
-const swatch = i=>i ? tints[i] : 'conic-gradient(#ff6b6b,#ffd93d,#6bcb77,#4d96ff,#b45cff,#ff6b6b)'; // rainbow: its own colours
-function paint(c){ body.color.set(c); $('body').value = c; if(!cur.flat) $('dot').style.background = c; }
+function paint(c){ body.color.set(c); $('body').value = c; if(cur===hero) $('dot').style.background = c; }
 $('dot').onclick = ()=>{
-  if(!cur.flat){ paint(palette[(palette.indexOf($('body').value)+1)%palette.length]); return; }
-  cur.tint = (cur.tint+1)%tints.length; cur.mats.forEach(m=>m.color.set(tints[cur.tint]));
-  $('dot').style.background = swatch(cur.tint);
+  if(cur===hero){ paint(palette[(palette.indexOf($('body').value)+1)%palette.length]); return; }
+  tint(cur,(cur.tint+1)%tints.length); $('dot').style.background = swatch(cur);
 };
 
 // background: meadow (first choice), house, or a picture from this device
@@ -643,6 +667,15 @@ let last = 0;
 renderer.setAnimationLoop(t=>{
   const dt = Math.min(0.1,(t-last)/1000); last = t;
   actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); });
+  actors.forEach(a=>{
+    if(a.spinner) a.spinner.rotation.z += dt*(a.goal?9:2);
+    if(!a.on) return;
+    // breathing, and tails that sway
+    a.phase = a.phase ?? Math.random()*6;
+    a.obj.scale.y = a.size*(1+Math.sin(t*0.0025+a.phase)*0.012);
+    if(!a.goal && !a.hello) a.limbs.forEach(l=>{ if(l.userData.limb==='tail' && !(drag && drag.limb===l)) l.rotation.y = Math.sin(t*0.002+a.phase)*0.3; });
+    if(a.on && !a.goal) a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.y = l.userData.side*Math.sin(t*0.004)*0.25; });
+  });
   if(demo) playDemo(dt);
   drawFrame();
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));

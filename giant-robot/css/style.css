@@ -67,3 +67,8 @@ body.full #full{opacity:.45}
 @media (max-height:500px){#friends button{width:40px;height:40px}}
 #install{white-space:nowrap}
 @media (max-width:600px){#tools{gap:5px;padding-left:6px;padding-right:6px}#tools button{font-size:14px;padding:6px 8px}#tools #dot,#tools #smaller,#tools #bigger{width:34px;height:34px;padding:0}#tools #smaller,#tools #bigger{font-size:22px}}
+#friends{flex-wrap:wrap}
+@media (max-width:600px){#friends{gap:5px}#friends button{width:40px;height:40px;flex-basis:40px}}
+.pop{position:fixed;z-index:4;font-size:28px;pointer-events:none;transform:translate(-50%,-50%);animation:pop .9s ease-out forwards}
+@keyframes pop{to{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(1.6) rotate(60deg);opacity:0}}
+@media (max-width:600px){#friends{order:-1;flex:1 1 100%;gap:4px}#friends button{width:36px;height:36px;flex:0 1 36px;padding:1px}}
