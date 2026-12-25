@@ -1,10 +1,39 @@
-// keeps a copy so the installed book also opens without internet
-const CACHE = 'sana-book-6', FILES = ["./", "index.html", "manifest.webmanifest", "assets/cover-robot.jpg", "assets/icon-180.png", "assets/icon-192.png", "assets/icon-512.png", "giant-robot/assets/background.png", "giant-robot/assets/icon-180.png", "giant-robot/assets/icon-192.png", "giant-robot/assets/icon-512.png", "giant-robot/css/style.css", "giant-robot/js/install.js", "giant-robot/js/robot.js", "giant-robot/js/three.min.js", "giant-robot/index.html", "assets/space-sky.jpg", "assets/puppy.png", "giant-robot/assets/meadow.webp", "giant-robot/js/friends.js", "giant-robot/assets/friends/sky-thumb.webp", "giant-robot/assets/friends/bolt-thumb.webp", "giant-robot/assets/friends/night-thumb.webp", "giant-robot/assets/friends/vine-thumb.webp", "giant-robot/assets/friends/cat-thumb.webp", "giant-robot/assets/friends/robot-thumb.webp", "giant-robot/assets/friends/tan-thumb.webp", "giant-robot/assets/friends/tiger-thumb.webp", "giant-robot/assets/friends/tin-thumb.webp"];
-self.addEventListener('install',e=>{ self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))); });
+// Keeps the whole book on the device. version.js says which files belong to this version;
+// only new or changed files are downloaded, the rest stay in the cache.
+importScripts('version.js');
+const STORE = 'sana-files', root = new URL('./',self.location).href;
+const wanted = new Map(APP.files.map(([path,hash,size])=>[path,{url:root+path+'?h='+hash, size}]));
+wanted.set('version.js',{url:root+'version.js?h='+APP.version, size:1});
+
+async function tell(percent){
+  (await clients.matchAll({includeUncontrolled:true,type:'window'})).forEach(c=>c.postMessage({percent,version:APP.version}));
+}
+self.addEventListener('install',e=>e.waitUntil((async()=>{
+  const cache = await caches.open(STORE), need = [];
+  for(const item of wanted.values()) if(!await cache.match(item.url)) need.push(item);
+  const total = need.reduce((n,i)=>n+i.size,0); let done = 0;
+  await tell(0);
+  for(const item of need){ // one at a time: kinder to a weak connection
+    const answer = await fetch(item.url,{cache:'reload'});
+    if(!answer.ok) throw new Error('could not get '+item.url); // tried again later; saved files are kept
+    await cache.put(item.url,answer);
+    done += item.size; await tell(Math.round(done/total*100));
+  }
+  await tell(100);
+})()));
+self.addEventListener('message',e=>{ if(e.data==='apply') self.skipWaiting(); });
+self.addEventListener('activate',e=>e.waitUntil((async()=>{
+  const cache = await caches.open(STORE), keep = new Set([...wanted.values()].map(i=>i.url));
+  for(const request of await cache.keys()) if(!keep.has(request.url)) await cache.delete(request);
+  for(const name of await caches.keys()) if(name.startsWith('sana-book-')) await caches.delete(name);
+  await clients.claim();
+})()));
+// saved copy first: quick, and the same with no internet or weak internet
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET') return;
-  e.respondWith(fetch(e.request).then(r=>{
-    if(r.ok){ const copy = r.clone(); caches.open(CACHE).then(c=>c.put(e.request,copy)); }
-    return r;
-  }).catch(()=>caches.match(e.request,{ignoreSearch:true})));
+  const url = new URL(e.request.url);
+  if(e.request.method!=='GET' || !url.href.startsWith(root) || url.searchParams.has('ping')) return;
+  let path = url.pathname.slice(new URL(root).pathname.length);
+  if(!path || path.endsWith('/')) path += 'index.html';
+  const item = wanted.get(decodeURIComponent(path));
+  if(item) e.respondWith(caches.open(STORE).then(c=>c.match(item.url)).then(saved=>saved || fetch(e.request)));
 });

@@ -1,0 +1,47 @@
+# Standing instructions for SaNa-3d-Animations
+
+Read this before changing anything. The owner writes short messages in simple English.
+
+## Project
+- A book of 3D play games for young children, played by touch or mouse.
+- Repository: https://github.com/3d-Animations/SaNa-3d-Animations
+- Live app: https://3d-animations.github.io/SaNa-3d-Animations/ (GitHub Pages, branch main, root)
+- The owner uploads by hand: Add file > Upload files. No direct push.
+- Look and style follow the owner's SaNaToddler app: https://github.com/SaNaToddler
+
+## How to work
+- Big or unclear change: first say what you understood, and wait for a yes. Small clear change: just do it.
+- Reply in short, plain English. Give upload steps with each release.
+- Test in a browser at computer and phone size. Say what was not tested.
+- Keep existing functions unless the owner asks to remove them.
+
+## Every release
+1. Change the files. Run `python3 release.py` (next version: 0.01, 0.02, ...). It rewrites version.js.
+2. Add a line under "Versions" below, then zip with one top folder carrying the number:
+   zip `SaNa-3d-V-x.xx.zip` containing folder `SaNa-3d-V-x.xx/`
+3. Each release is a new zip. Never reuse an old zip name, so nothing is overwritten.
+4. The owner opens the version folder and uploads what is inside it (not the folder itself).
+
+## Updates and offline (keep working)
+- Show "Live V-x.xx" online, "Offline V-x.xx" when the site does not answer in 3 seconds.
+- Play from the saved copy. Download only changed files. Keep the cache and saved pictures.
+- Show download percentage as a circle in the middle of the Update button. Never restart during play.
+
+## Play
+- One play mode: tap ground to walk (tap the character to stop), slide body to move, slide head/arm/leg to move it,
+  slide empty space to turn all the way round.
+- Characters are dragged from the top row; several share one land; each has its own size, speed and colour.
+- Tap a character: rectangle with corner handles to resize; tap outside to set.
+- Characters are real three.js 3D models, not flat pictures.
+- Settings has walk speed and size. Demo shows kids all functions. New starts again.
+- Background drop-down beside the home button (not in Settings). Remember the choice. Own pictures are saved in the app.
+- Welcome page: health tips, install and offline instructions, Listen button.
+- Make it lively and friendly: sounds (with off button), stars, gentle movement.
+
+## Content rules
+- Our own characters only. No Marvel, DC or other owned characters, pictures or look-alikes.
+- No photos of real children in this public app without the owner confirming the parents agree.
+
+## Versions
+- V-0.01: versions, Live/Offline, auto update, welcome instructions, background drop-down with saved pictures.
+- V-0.02: this instructions file; versioned zip and folder. No change to play.

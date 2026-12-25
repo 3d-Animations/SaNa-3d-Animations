@@ -259,7 +259,7 @@ el.onpointerdown = e=>{
     drag = null; return;
   }
   if(drag || pinch) return;
-  const closing = !$('panel').hidden || !$('how').hidden;
+  const closing = !$('panel').hidden || !$('how').hidden || !$('bgs').hidden;
   closeMenus(); tipOff(); $('say').classList.add('quiet');
   const {actor=null, limb=null} = touched(e.clientX,e.clientY), body = !!actor && !limb;
   const setting = picked && !actor; // a touch outside the rectangle sets it
@@ -301,12 +301,11 @@ $('sana').onclick = ()=>$('say').classList.toggle('quiet');
 
 // the two drop-downs: How to Play and Settings
 function drop(btn,list,open){ $(list).hidden = !open; $(btn).setAttribute('aria-expanded',open); }
-function closeMenus(){ drop('howbtn','how',false); drop('menu','panel',false); }
+function closeMenus(){ drop('howbtn','how',false); drop('menu','panel',false); drop('bgbtn','bgs',false); }
 function tipOff(){ if($('tip')) $('tip').hidden = true; }
-[['howbtn','how'],['menu','panel']].forEach(([btn,list])=>$(btn).onclick = ()=>{
+[['howbtn','how'],['menu','panel'],['bgbtn','bgs']].forEach(([btn,list])=>$(btn).onclick = ()=>{
   const open = $(list).hidden; closeMenus(); tipOff(); drop(btn,list,open);
 });
-$('update').onclick = ()=>location.reload(); // fetches the newest version when online
 
 // Demo: shows every function, with a finger where the child would touch. Any touch ends it
 const finger = document.createElement('div');
@@ -632,27 +631,92 @@ $('dot').onclick = ()=>{
 };
 
 // background: meadow (first choice), house, or a picture from this device
-const SCENES = {meadow:'assets/meadow.webp', house:'assets/background.png'};
+const SCENES = {meadow:'assets/meadow.webp', house:'assets/background.png', space:'../assets/space-sky.jpg'};
 let farZ = -9; // how far back the robot can walk on this picture
 function setBg(src){ document.body.style.backgroundImage = `url("${src}")`; }
 function keep(key,value){ try{ value===null ? localStorage.removeItem(key) : localStorage.setItem(key,value); }catch(e){} }
 function scenePick(name){
   setBg(SCENES[name]); farZ = name==='meadow' ? -9 : -2;
-  ['meadow','house'].forEach(n=>$(n).setAttribute('aria-pressed',n===name));
+  Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name));
 }
 function ownPicture(src){
   setBg(src); farZ = -2;
-  ['meadow','house'].forEach(n=>$(n).setAttribute('aria-pressed',false));
+  Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',false));
 }
-let scene0 = 'meadow', own = null;
-try{ scene0 = localStorage.getItem('robotScene')==='house' ? 'house' : 'meadow'; own = localStorage.getItem('robotBg'); }catch(e){}
-own ? ownPicture(own) : scenePick(scene0);
-['meadow','house'].forEach(n=>$(n).onclick = ()=>{ scenePick(n); keep('robotBg',null); keep('robotScene',n); });
+function read(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
+
+// my pictures: saved inside the app (they stay through updates) and listed in the Background menu
+let pictures = [], chosen = null; // pictures: [{id, src}]
+const vault = new Promise(done=>{
+  try{
+    const open = indexedDB.open('sana-pictures',1);
+    open.onupgradeneeded = ()=>open.result.createObjectStore('pictures',{keyPath:'id'});
+    open.onsuccess = ()=>done(open.result); open.onerror = ()=>done(null);
+  }catch(e){ done(null); }
+});
+async function store(mode,work){ // false: this device would not save it
+  const db = await vault; if(!db) return false;
+  return new Promise(done=>{
+    try{
+      const t = db.transaction('pictures',mode), r = work(t.objectStore('pictures'));
+      t.oncomplete = ()=>done(r.result===undefined ? true : r.result); t.onerror = t.onabort = ()=>done(false);
+    }catch(e){ done(false); }
+  });
+}
+function mark(){
+  document.querySelectorAll('#mine .pic').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===chosen));
+}
+function usePicture(p){ chosen = p.id; ownPicture(p.src); mark(); keep('robotScene','pic:'+p.id); }
+function listPictures(){
+  $('mine').textContent = '';
+  pictures.forEach((p,n)=>{
+    const item = document.createElement('div'), pick = document.createElement('button'), bin = document.createElement('button'), img = document.createElement('img');
+    pick.className = 'pic'; pick.dataset.id = p.id; pick.setAttribute('aria-label','My picture '+(n+1));
+    img.src = p.src; img.alt = ''; pick.append(img);
+    bin.className = 'bin'; bin.textContent = '\u2715'; bin.setAttribute('aria-label','Delete my picture '+(n+1));
+    pick.onclick = ()=>{ usePicture(p); closeMenus(); };
+    bin.onclick = async ()=>{
+      if(!confirm('Delete this picture?')) return;
+      await store('readwrite',s=>s.delete(p.id));
+      pictures = pictures.filter(o=>o!==p); listPictures();
+      if(chosen===p.id){ chosen = null; scenePick('meadow'); keep('robotScene','meadow'); }
+    };
+    item.append(pick,bin); $('mine').append(item);
+  });
+  mark();
+}
+async function addPicture(src){
+  const p = {id:Date.now(), src};
+  const saved = await store('readwrite',s=>s.put(p));
+  pictures.push(p); listPictures(); usePicture(p);
+  if(!saved) alert('This device could not save the picture. It stays only until you close the app.');
+}
+
+const kept = read('robotScene');
+scenePick(SCENES[kept] ? kept : 'meadow');
+(async()=>{
+  pictures = await store('readonly',s=>s.getAll()) || [];
+  listPictures();
+  const old = read('robotBg'); // the one picture an earlier version kept
+  if(old){ keep('robotBg',null); await addPicture(old); return; }
+  const p = pictures.find(o=>'pic:'+o.id===kept);
+  if(p) usePicture(p);
+})();
+Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep('robotScene',n); closeMenus(); });
 $('file').onchange = e=>{
   const f = e.target.files[0]; if(!f) return;
   const r = new FileReader();
-  r.onload = ()=>{ ownPicture(r.result); keep('robotBg',null); keep('robotBg',r.result); };
-  r.readAsDataURL(f);
+  // made smaller first, so that it takes little room
+  r.onload = ()=>{
+    const img = new Image();
+    img.onload = async ()=>{
+      const k = Math.min(1,1600/Math.max(img.width,img.height)), c = document.createElement('canvas');
+      c.width = img.width*k; c.height = img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      await addPicture(c.toDataURL('image/jpeg',0.82)); closeMenus();
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f); e.target.value = '';
 };
 
 function resize(){

@@ -48,3 +48,16 @@ After one visit online, it also opens without internet.
 ## Credits
 
 3D graphics use [three.js](https://threejs.org). Its license is in `giant-robot/js/THREE-LICENSE.txt`.
+
+## Versions and updates
+
+The app shows **Live V-0.01** when online and **Offline V-0.01** when not. Installed apps update by themselves:
+only new or changed files are downloaded.
+
+If you change a file yourself, run `python3 release.py` before uploading, and upload `version.js` with your change.
+Without a new number, installed apps keep the old copy.
+
+## Background
+
+Tap **Background** beside the home button: Meadow, House, Sky, or your own pictures. Pictures you add are saved in the app on that device.
+Your choice is kept for the next time.
