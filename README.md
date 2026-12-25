@@ -29,10 +29,13 @@ One play mode: what your finger does decides what the robot does.
 | Drag a friend back up to the row | It goes home |
 | Tap a chosen friend again | It says hello with a sound and stars |
 | Drag a ↻ corner round in a circle | Turns it like a wheel |
-| Tap **Roam** | Everyone, or the chosen one, walks about by itself |
+| **Body**, **Joints**, **Parts** | Change the colours of the chosen friend |
+| **Speed** | Slow, medium, high, fast, then back down |
+| **Reset** | Everyone stands apart, not touching |
+| **Sound** | Background music and walking sounds, each on or off |
 | While a character moves | It walks in its own way, with its own sounds and voice |
 
-At the top: **How to Play**, **Demo** (shows every function), **New** (start again), **Color** and **Settings** (walk speed, size, colors, Meadow or House background, your own picture).
+At the top: **Background** (Meadow, House, Sky or your own picture), **How to Play**, **Demo** and **New** (start again).
 The **square** button hides the controls. Press it again to bring them back.
 
 ## Install on your device

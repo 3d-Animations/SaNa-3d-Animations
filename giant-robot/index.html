@@ -36,7 +36,10 @@
 <li>&#128170; Slide its head, arm or leg: move that part</li>
 <li>&#11088; Tap a chosen friend again: it says hello</li>
 <li>&#8635; Drag a &#8635; corner round in a circle: turn it like a wheel</li>
-<li>&#128694; Roam: friends walk about by themselves</li>
+<li>&#127912; Body, Joints, Parts: change colours</li>
+<li>&#128694; Speed: slow, medium, high, fast and back again</li>
+<li>&#8634; Reset: everyone stands apart</li>
+<li>&#128266; Sound: music and walking sounds</li>
 <li>&#128260; Slide the empty space: spin it all the way round</li>
 <li>&#128101; Drag a friend from the top row onto the land</li>
 <li>&#9635; Tap a friend: pull a corner to resize, tap outside or wait 3 seconds to set</li>
@@ -61,26 +64,18 @@
 <button id="demo">&#128070; Demo</button>
 <button id="new">&#8634; New</button>
 </div>
-<div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128070; Tap a spot and I walk there. &#9995; Slide my body to move me anywhere. &#128170; Slide my head, arm or leg to move it. &#128260; Slide the empty space to spin me around. &#128721; Tap me to stop walking. &#128101; Drag a friend from the top row. &#9635; Tap a friend, pull a corner to resize, it hides after 3 seconds. &#9881;&#65039; Open the gear for colors and walk speed.</span></div></div>
+<div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128070; Tap a spot and I walk there. &#9995; Slide my body to move me anywhere. &#128170; Slide my head, arm or leg to move it. &#128260; Slide the empty space to spin me around. &#128721; Tap me to stop walking. &#128101; Drag a friend from the top row. &#9635; Tap a friend, pull a corner to resize, it hides after 3 seconds. &#127912; Body, Joints and Parts change colours. &#128266; Sound has music and walking sounds.</span></div></div>
 <div id="tools">
-<div id="colorrow"><button id="dot" aria-label="Change robot color" style="background:#c81418"></button> Color <button id="smaller" aria-label="Smaller">&#8722;</button><button id="bigger" aria-label="Bigger">+</button></div>
-<div class="drop"><button id="menu" aria-expanded="false" aria-controls="panel">Settings &#9662;</button>
-<div id="panel" hidden>
-<label>Body <input type="color" id="body" value="#c81418"></label>
-<label>Silver <input type="color" id="silver" value="#b9c4d6"></label>
-<label>Joints <input type="color" id="joint" value="#ffffff"></label>
-<label>Walk speed: slow <input type="range" id="speed" min="1.5" max="9" step="0.3" value="4.2"> fast</label>
-<label>Size <input type="range" id="size" min="0.2" max="1.2" step="0.05" value="0.7"></label>
-<div><button id="reset">Reset robot</button></div>
+<button id="cbody" aria-label="Body colour: head, chest, hips and feet"><i class="sw"></i><b>Body</b></button>
+<button id="cjoints" aria-label="Joints colour"><i class="sw"></i><b>Joints</b></button>
+<button id="cparts" aria-label="Colour of the other parts"><i class="sw"></i><b>Parts</b></button>
+<button id="pace" aria-label="Walk speed"><i>&#128694;</i><b>Medium</b></button>
+<button id="reset" aria-label="Reset: everyone stands apart"><i>&#8634;</i><b>Reset</b></button>
+<div class="drop"><button id="sound" aria-label="Sounds" aria-expanded="false" aria-controls="sounds"><i>&#128266;</i><b>Sound</b></button>
+<div id="sounds" hidden>
+<button id="music">&#127925; Music</button>
+<button id="steps">&#128099; Walk sounds</button>
 </div></div>
-<div class="drop"><button id="roambtn" aria-expanded="false" aria-controls="roams">&#128694; <span>Roam</span></button>
-<div id="roams" hidden>
-<button id="roamall">&#128106; Everyone roams</button>
-<button id="roamone">&#128100; Only the chosen one</button>
-<button id="roamstop">&#9209; Stop roaming</button>
-</div></div>
-<button id="sound" aria-label="Sound is on">&#128266;</button>
-<button id="install">Install app</button>
 </div>
 </header>
 <div id="frame" hidden><i></i><i class="spin"></i><i class="spin"></i><i></i></div>

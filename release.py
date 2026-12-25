@@ -10,7 +10,7 @@ new = sys.argv[1] if len(sys.argv) > 1 else '%.2f' % (float(old) + 0.01)
 # the picture card WhatsApp shows for the link, listing the games in books.js
 SITE = 'https://3d-animations.github.io/SaNa-3d-Animations/'
 books = json.loads(re.search(r'self\.BOOKS\s*=\s*(\[.*\]);', open('books.js', encoding='utf-8').read(), re.S).group(1))
-about = html.escape('Games: ' + ', '.join(g['name'] for g in books) + '. Open in browser \u2192 Install \u2192 Play offline.')
+about = html.escape('Game books: ' + ', '.join(g['name'] for g in books) + '. Open in browser \u2192 Install \u2192 Play offline.')
 tags = [('name', 'description', about), ('property', 'og:type', 'website'), ('property', 'og:title', 'SaNa-3d-Animations'),
         ('property', 'og:description', about), ('property', 'og:url', SITE),
         ('property', 'og:image', SITE + 'assets/share-robot.jpg'), ('property', 'og:image:width', '1024'),

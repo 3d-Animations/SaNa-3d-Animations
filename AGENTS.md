@@ -55,11 +55,15 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.06: welcome page has Uninstall steps and new update instructions.
 - V-0.07: welcome page explains "App update available" on PC and laptop.
 
-## Sharing (every new game book)
-- Add the game to `books.js` (emoji, name, one short line), then run `release.py`. The WhatsApp card names every game.
+## Game books and sharing
+- The welcome page is one screen (no scrolling) that shows game books as covers; the last cover is always a blank "Coming soon".
+- Add a book, or a game inside a book, in `books.js`, then run `release.py`. The covers, book pages and WhatsApp card come from it. Also add it to the About window in `index.html`.
+- First book: "Just Super Robots".
+- Game controls are one row of six: Body, Joints, Parts, Speed, Reset, Sound (Music, Walk sounds).
 - Send only the link. No long message above it (owner's choice, V-0.09).
 - Card and welcome page use this app's robot puppy logo, never the SaNaToddler logo.
 - Share panel also has a QR code (`assets/share-qr.png`, opens the app's address). Make a new one only if the address changes.
 
 - V-0.08: share sends a message listing the games, with a puppy picture card, link and QR code.
 - V-0.09: share sends only the link; card and welcome picture use the robot puppy logo.
+- V-0.10: book-cover welcome page with About; one row of six game buttons; music; Reset stands everyone apart; Roam and size buttons removed.

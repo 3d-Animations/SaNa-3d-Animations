@@ -140,7 +140,7 @@ shade.rotation.x = -Math.PI/2; shade.receiveShadow = true; scene.add(shade);
 const $ = id=>document.getElementById(id), el = renderer.domElement;
 let drag = null;
 // every character on the land has its own place, size, speed, colour and walk
-const hero = {name:'robot', obj:robot, limbs, mid:5, size:0.7, speed:4.2, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
+const hero = {name:'robot', obj:robot, limbs, zones:{body:[body], joints:[dark], parts:[steel]}, mid:5, size:0.7, speed:4.2, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
 const actors = [hero];
 let cur = hero, picked = false; // cur: the one the child plays with; picked: its rectangle is showing
 // from the feet to the middle of a character, following its tilt
@@ -259,7 +259,7 @@ el.onpointerdown = e=>{
     drag = null; return;
   }
   if(drag || pinch) return;
-  const closing = !$('panel').hidden || !$('how').hidden || !$('bgs').hidden || !$('roams').hidden;
+  const closing = !$('sounds').hidden || !$('how').hidden || !$('bgs').hidden;
   closeMenus(); tipOff(); $('say').classList.add('quiet');
   const {actor=null, limb=null} = touched(e.clientX,e.clientY), body = !!actor && !limb;
   const setting = picked && !actor; // a touch outside the rectangle sets it
@@ -302,9 +302,9 @@ $('sana').onclick = ()=>$('say').classList.toggle('quiet');
 
 // the two drop-downs: How to Play and Settings
 function drop(btn,list,open){ $(list).hidden = !open; $(btn).setAttribute('aria-expanded',open); }
-function closeMenus(){ drop('howbtn','how',false); drop('menu','panel',false); drop('bgbtn','bgs',false); drop('roambtn','roams',false); }
+function closeMenus(){ drop('howbtn','how',false); drop('sound','sounds',false); drop('bgbtn','bgs',false); }
 function tipOff(){ if($('tip')) $('tip').hidden = true; }
-[['howbtn','how'],['menu','panel'],['bgbtn','bgs'],['roambtn','roams']].forEach(([btn,list])=>$(btn).onclick = ()=>{
+[['howbtn','how'],['sound','sounds'],['bgbtn','bgs']].forEach(([btn,list])=>$(btn).onclick = ()=>{
   const open = $(list).hidden; closeMenus(); tipOff(); drop(btn,list,open);
 });
 
@@ -341,14 +341,15 @@ const STEPS = [
     leg.rotation.set(-0.8*wave(k),0,0.5*wave(k)); point(onRobot(leg,0.27,-3.73,0.3)); }],
   ['\u{1F504} Slide the empty space to spin me', 3, k=>{
     turn((k-demo.last)*Math.PI*2,0); point([innerWidth*(0.12+0.25*k),innerHeight*0.6]); }],
-  ['\u{1F3A8} Tap the color dot for a new color', 3, k=>{
-    const n = Math.floor(k*3.99);
-    paint(palette[(palette.indexOf(demo.color)+n)%palette.length]); point(onButton('dot')); }],
+  ['\u{1F3A8} Body, Joints and Parts change colours', 3, k=>{
+    setColour(hero,'body',1+Math.floor(k*3.99)); point(onButton('cbody')); }],
   ['\u{1F465} Drag a friend from the top row', 4, k=>{
     const [x,y] = onButton('pick-tiger'), t = Math.min(1,k*1.4);
     point([x+(innerWidth*0.75-x)*t, y+(innerHeight*0.8-y)*t]); }],
-  ['\u2795 Tap me, then pull a corner to resize', 3, ()=>point(onButton('bigger'))],
-  ['\u2699\uFE0F Settings has walk speed and size', 3, ()=>point(onButton('menu'))],
+  ['\u2795 Tap me, then pull a corner to resize', 3, ()=>point(chest())],
+  ['\u{1F6B6} Speed: slow, medium, high, fast', 3, ()=>point(onButton('pace'))],
+  ['\u21BA Reset: everyone stands apart', 3, ()=>point(onButton('reset'))],
+  ['\u{1F50A} Sound: music and walking sounds', 3, ()=>point(onButton('sound'))],
   ['\u21BA Tap New to start again', 3, ()=>point(onButton('new'))],
 ];
 let demo = null;
@@ -369,7 +370,7 @@ function playDemo(dt){
 }
 function stopDemo(){
   if(!demo) return;
-  paint(demo.color); demo = null;
+  setColour(hero,'body',demo.colour); demo = null;
   finger.hidden = true; words.textContent = allTips;
   actors.forEach(a=>{ a.obj.visible = a.blob.visible = a.on; });
   $('say').classList.remove('demoing'); $('demo').setAttribute('aria-pressed',false);
@@ -377,10 +378,10 @@ function stopDemo(){
 }
 $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
-  closeMenus(); tipOff(); setPicked(false); setRoam(null);
+  closeMenus(); tipOff(); setPicked(false);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
   hero.on = true; hero.obj.visible = hero.blob.visible = true; select(hero); marks(); resetRobot();
-  demo = {color:'#'+body.color.getHexString()}; showStep(0);
+  demo = {colour:hero.pick.body}; showStep(0);
   $('say').classList.remove('quiet'); $('say').classList.add('demoing');
   $('demo').setAttribute('aria-pressed',true); $('demo').textContent = 'Stop demo';
 };
@@ -403,16 +404,7 @@ $('full').onclick = ()=>{
   if(!document.fullscreenElement && !document.webkitFullscreenElement) setFull(false);
 }));
 
-$('body').oninput = e=>paint(e.target.value);
-[['silver',steel],['joint',dark]].forEach(([id,m])=>$(id).oninput = e=>m.color.set(e.target.value));
-$('speed').oninput = e=>cur.speed = +e.target.value;
-function setSize(v,a=cur){
-  a.size = clamp(v,0.2,1.2); place(a);
-  if(a===cur) $('size').value = a.size;
-}
-$('size').oninput = e=>{ if(cur.on) setPicked(true); setSize(+e.target.value); };
-$('smaller').onclick = ()=>{ if(cur.on){ setPicked(true); setSize(cur.size/1.18); } };
-$('bigger').onclick = ()=>{ if(cur.on){ setPicked(true); setSize(cur.size*1.18); } };
+function setSize(v,a=cur){ a.size = clamp(v,0.2,1.2); place(a); }
 function rest(a){
   a.limbs.forEach(l=>{ l.rotation.set(0,0,0); if(l.userData.base) l.position.copy(l.userData.base); });
   if(a.inner){ a.inner.position.y = 0; a.inner.rotation.set(0,0,0); }
@@ -422,10 +414,9 @@ function resetRobot(){
   cur.obj.rotation.set(0,cur.turned||0,0); cur.obj.position.set(0,0,0);
   place();
 }
-$('reset').onclick = ()=>{ stopDemo(); cur.roam = false; resetRobot(); roamMarks(); };
 // New: friends go home to the row, the robot starts again
 $('new').onclick = ()=>{
-  stopDemo(); setRoam(null); actors.slice(1).forEach(a=>leave(a));
+  stopDemo(); actors.slice(1).forEach(a=>leave(a));
   hero.on = true; hero.obj.visible = hero.blob.visible = true;
   select(hero); setPicked(false); setSize(0.7); marks(); resetRobot();
 };
@@ -443,7 +434,7 @@ function groundAt(x,y){
 function walkTo(x,y,a=cur){
   if(a.hello){ endHello(a); a.hello = 0; }
   upright(a); if(!a.goal){ footfall(a); speak(a); } rest(a); a.goal = groundAt(x,y);
-  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !a.roam;
+  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = true;
 }
 function stopWalk(a=cur){
   if(!a.goal) return;
@@ -503,9 +494,46 @@ function sound(name,notes0,wave0){
     o.connect(v); v.connect(output()); o.start(t); o.stop(t+long+0.02);
   });
 }
-function soundButton(){ $('sound').textContent = soundOn ? '\u{1F50A}' : '\u{1F507}'; $('sound').setAttribute('aria-label',soundOn?'Sound is on':'Sound is off'); }
-$('sound').onclick = ()=>{ soundOn = !soundOn; if(!soundOn) hush(); keep('robotSound',soundOn?'on':'off'); soundButton(); sound('robot'); };
-soundButton();
+// Sound has two switches: walking sounds (steps and voices) and background music
+let musicOn = true, place_ = 'meadow';
+try{ musicOn = localStorage.getItem('robotMusic')!=='off'; }catch(e){}
+function soundButtons(){
+  $('music').setAttribute('aria-pressed',musicOn); $('steps').setAttribute('aria-pressed',soundOn);
+  $('sound').querySelector('i').textContent = soundOn||musicOn ? '\u{1F50A}' : '\u{1F507}';
+}
+$('steps').onclick = ()=>{ soundOn = !soundOn; if(!soundOn) hush(); keep('robotSound',soundOn?'on':'off'); soundButtons(); sound('robot'); };
+$('music').onclick = ()=>{ musicOn = !musicOn; keep('robotMusic',musicOn?'on':'off'); soundButtons(); music(); };
+// short tunes of our own, one for each place: notes (0 is a rest), seconds per note, tone
+const TUNES = {
+  meadow:{beat:0.3, wave:'triangle', notes:[523,659,784,659,880,784,659,0,587,698,880,698,784,659,523,0], bass:[131,175,147,196]},
+  house: {beat:0.4, wave:'sine', notes:[349,440,523,440,466,392,349,0,392,466,587,466,523,440,349,0], bass:[87,117,98,131]},
+  space: {beat:0.55, wave:'sine', notes:[440,0,659,880,0,784,659,0,554,0,740,988,0,880,740,0], bass:[110,82,92,82]},
+};
+let bus = null, nextNote = 0, noteNo = 0;
+function tone(freq,at,long,wave,loud){
+  const o = audio.createOscillator(), v = audio.createGain();
+  o.type = wave; o.frequency.value = freq;
+  v.gain.setValueAtTime(0.0001,at); v.gain.exponentialRampToValueAtTime(loud,at+0.03); v.gain.exponentialRampToValueAtTime(0.0001,at+long);
+  o.connect(v); v.connect(bus); o.start(at); o.stop(at+long+0.02);
+}
+function music(){
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if(!musicOn || document.hidden || !Ctx){ if(bus){ bus.disconnect(); bus = null; } return; }
+  audio = audio || new Ctx(); if(audio.state==='suspended') audio.resume();
+  if(!bus){ bus = audio.createGain(); bus.gain.value = 1; bus.connect(output()); nextNote = audio.currentTime+0.05; }
+  const tune = TUNES[place_] || TUNES.meadow;
+  if(nextNote<audio.currentTime) nextNote = audio.currentTime+0.05;
+  while(nextNote<audio.currentTime+0.5){ // soft, so that steps and voices stay clear
+    const f = tune.notes[noteNo%tune.notes.length];
+    if(f) tone(f,nextNote,tune.beat*1.4,tune.wave,0.07);
+    if(noteNo%4===0) tone(tune.bass[Math.floor(noteNo/4)%tune.bass.length],nextNote,tune.beat*3.6,'sine',0.09);
+    nextNote += tune.beat; noteNo++;
+  }
+}
+let started = false; // a browser only allows sound after a touch
+addEventListener('pointerdown',()=>{ if(!started){ started = true; setInterval(music,200); } music(); },true);
+document.addEventListener('visibilitychange',()=>{ if(started) music(); });
+soundButtons();
 // every character walks in its own way: pace (how fast), beat (how quick the feet go),
 // the sound of each step, and what it says [pitch, speaking speed, words]
 const GAITS = {
@@ -601,31 +629,80 @@ const startSize = ()=>innerWidth<600 ? 0.4 : 0.55; // smaller on a phone, so the
 function friend(name){
   const model = FRIENDS[name](), obj = new THREE.Group();
   obj.add(model.inner); scene.add(obj);
-  const mats = model.paint;
-  actors.push({name, obj, ...model, own:mats.map(m=>m.color.getHex()), size:startSize(), speed:4.2, on:false, goal:null, stride:0, hello:0,
-    tint:0, blob:newBlob(), ring:newRing(0xffe45c)});
+  actors.push({name, obj, ...model, size:startSize(), speed:4.2, on:false, goal:null, stride:0, hello:0,
+    blob:newBlob(), ring:newRing(0xffe45c)});
   obj.visible = false; actors[actors.length-1].blob.visible = false;
 }
 Object.keys(FRIENDS).forEach(friend);
-// colour 0 is the friend's own
-const tints = [null,'#c81418','#2f8cff','#39c46a','#b45cff','#ff6fb5'];
-function tint(a,i){ a.tint = i; a.paint.forEach((m,n)=>m.color.set(tints[i] || a.own[n])); }
-const swatch = a=>'#'+a.paint[0].color.getHexString();
-
-const byName = n=>actors.find(a=>a.name===n);
-function select(a){
-  cur = a; $('speed').value = a.speed; $('size').value = a.size;
-  $('dot').style.background = a===hero ? '#'+body.color.getHexString() : swatch(a);
+// colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
+const ZONES = ['body','joints','parts'];
+const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
+actors.forEach(a=>{
+  a.pick = {body:0, joints:0, parts:0}; a.up = true;
+  a.own = new Map(ZONES.flatMap(z=>a.zones[z]).map(m=>[m,m.color.getHex()]));
+});
+function setColour(a,zone,i){
+  a.pick[zone] = i;
+  a.zones[zone].forEach(m=>palette[i] ? m.color.set(palette[i]) : m.color.setHex(a.own.get(m)));
+  if(a===cur) buttons();
 }
-function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); roamMarks(); }
+function buttons(){ // the row shows the chosen one's colours and speed
+  ZONES.forEach(z=>$('c'+z).querySelector('.sw').style.background = '#'+cur.zones[z][0].color.getHexString());
+  $('pace').querySelector('b').textContent = PACES[cur.speed] || 'Medium';
+}
+ZONES.forEach(z=>$('c'+z).onclick = ()=>{
+  let i = (cur.pick[z]+1)%palette.length;
+  const m = cur.zones[z][0];
+  if(i && new THREE.Color(palette[i]).getHex()===cur.own.get(m)) i = (i+1)%palette.length; // skip a tap that changes nothing
+  setColour(cur,z,i);
+});
+// walk speed: slow, medium, high, fast, then back down again
+const SPEEDS = [2.4,4.2,6.2,8.6], PACES = {2.4:'Slow', 4.2:'Medium', 6.2:'High', 8.6:'Fast'};
+$('pace').onclick = ()=>{
+  let n = Math.max(0,SPEEDS.indexOf(cur.speed));
+  if(n===SPEEDS.length-1) cur.up = false; else if(n===0) cur.up = true;
+  cur.speed = SPEEDS[n+(cur.up?1:-1)]; buttons();
+};
+function select(a){ cur = a; buttons(); }
+const byName = n=>actors.find(a=>a.name===n);
+// Reset: everyone on the land stands in their own space, in rows, not touching
+function feetAt(x,y){
+  aim(x,y);
+  const z = ray.ray.intersectPlane(floorPlane,spot) ? clamp(spot.z,-12,7) : -12;
+  const t = (z-ray.ray.origin.z)/ray.ray.direction.z;
+  return new THREE.Vector3(ray.ray.origin.x+ray.ray.direction.x*t,0,z);
+}
+function arrange(){
+  stopDemo(); setPicked(false);
+  const all = actors.filter(a=>a.on); if(!all.length) return;
+  // every row stands on the ground, between the far grass and the front of the screen
+  const rows = Math.min(3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
+  const per = Math.ceil(all.length/rows), front = innerHeight*0.92, back = innerHeight*0.64;
+  const rowH = rows>1 ? (front-back)/(rows-1) : innerHeight*0.4;
+  all.forEach((a,i)=>{
+    const row = Math.floor(i/per), inRow = Math.min(per,all.length-row*per), cell = innerWidth/inRow;
+    const x = cell*(i-row*per+0.5), y = front-row*rowH;
+    stopWalk(a); rest(a); a.hello = 0; a.obj.rotation.set(0,a.turned||0,0);
+    // fit each one into its own space: measure, shrink, and measure again
+    a.size = startSize();
+    for(let k=0;k<4;k++){
+      a.obj.position.copy(feetAt(x,y)); place(a);
+      const b = screenBox(a), fit = Math.min(cell*0.8/(b.r-b.l), rowH*0.86/(b.b-b.t));
+      if(fit>=1) break;
+      a.size = Math.max(0.1,a.size*fit*0.98);
+    }
+  });
+}
+$('reset').onclick = arrange;
+function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); }
 function enter(a,x,y){
-  stopWalk(a); rest(a); a.roam = actors.filter(o=>o.on).every(o=>o.roam) && actors.some(o=>o.on); a.on = true; a.obj.visible = a.blob.visible = true;
+  stopWalk(a); rest(a); a.on = true; a.obj.visible = a.blob.visible = true;
   a.obj.rotation.set(0,a.turned||0,0); a.obj.position.copy(groundAt(x,y)); place(a);
   select(a); setPicked(true); marks(); sayHello(a);
 }
 function leave(a){
   stopWalk(a); rest(a);
-  if(a!==hero){ a.size = startSize(); tint(a,0); } a.on = false; a.roam = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
+  if(a!==hero){ a.size = startSize(); ZONES.forEach(z=>setColour(a,z,0)); a.speed = 4.2; a.up = true; } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
   marks();
 }
@@ -668,33 +745,6 @@ function wheel(angle){
   cur.obj.rotateOnWorldAxis(camera.getWorldDirection(facing).negate(),angle);
   cur.obj.position.copy(c.sub(off())); place();
 }
-
-// Roam: friends walk about the land by themselves
-function roam(a,dt){
-  if(!a.roam || !a.on || a.goal || a.hello || demo) return;
-  if((picked && a===cur) || (drag && a===cur) || pinch) return; // it waits while the child holds it
-  a.pause = (a.pause ?? Math.random())-dt;
-  if(a.pause>0) return;
-  a.pause = 0.5+Math.random()*2.5;
-  walkTo(innerWidth*(0.08+Math.random()*0.84), innerHeight*(0.62+Math.random()*0.33), a);
-}
-function setRoam(who){ // 'all', 'one' or nobody
-  actors.forEach(a=>{
-    const go = who==='all' || (who==='one' && a===cur);
-    if(a.roam && !go) stopWalk(a);
-    a.roam = go; a.pause = go ? Math.random() : undefined;
-  });
-  if(who) setPicked(false);
-  closeMenus(); roamMarks();
-}
-function roamMarks(){
-  const some = actors.some(a=>a.roam && a.on);
-  $('roambtn').classList.toggle('going',some);
-  $('roambtn').querySelector('span').textContent = some ? 'Roaming' : 'Roam';
-}
-$('roamall').onclick = ()=>setRoam('all');
-$('roamone').onclick = ()=>setRoam('one');
-$('roamstop').onclick = ()=>setRoam(null);
 
 // the rectangle round the chosen one: pull a corner to resize, touch outside to set
 const frame = $('frame');
@@ -743,24 +793,17 @@ frame.querySelectorAll('i').forEach(h=>{
   h.onpointerup = h.onpointercancel = ()=>grip = null;
 });
 
-const palette = ['#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5'];
-function paint(c){ body.color.set(c); $('body').value = c; if(cur===hero) $('dot').style.background = c; }
-$('dot').onclick = ()=>{
-  if(cur===hero){ paint(palette[(palette.indexOf($('body').value)+1)%palette.length]); return; }
-  tint(cur,(cur.tint+1)%tints.length); $('dot').style.background = swatch(cur);
-};
-
 // background: meadow (first choice), house, or a picture from this device
 const SCENES = {meadow:'assets/meadow.webp', house:'assets/background.png', space:'../assets/space-sky.jpg'};
 let farZ = -9; // how far back the robot can walk on this picture
 function setBg(src){ document.body.style.backgroundImage = `url("${src}")`; }
 function keep(key,value){ try{ value===null ? localStorage.removeItem(key) : localStorage.setItem(key,value); }catch(e){} }
 function scenePick(name){
-  setBg(SCENES[name]); farZ = name==='meadow' ? -9 : -2;
+  place_ = name; setBg(SCENES[name]); farZ = name==='meadow' ? -9 : -2;
   Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name));
 }
 function ownPicture(src){
-  setBg(src); farZ = -2;
+  place_ = 'meadow'; setBg(src); farZ = -2;
   Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',false));
 }
 function read(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
@@ -845,12 +888,12 @@ function resize(){
   camera.position.set(0,6,Math.max(17.5,10/camera.aspect));
   camera.lookAt(0,5,0); camera.updateProjectionMatrix();
 }
-addEventListener('resize',resize); resize(); place(); marks();
+addEventListener('resize',resize); resize(); place(); marks(); buttons();
 
 let last = 0;
 renderer.setAnimationLoop(t=>{
   const dt = Math.min(0.1,(t-last)/1000); last = t;
-  actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); else roam(a,dt); });
+  actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); });
   actors.forEach(a=>{
     if(a.spinner) a.spinner.rotation.z += dt*(a.goal?9:2);
     if(!a.on) return;

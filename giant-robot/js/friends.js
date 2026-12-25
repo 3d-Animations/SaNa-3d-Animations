@@ -86,7 +86,7 @@ function tinRobot(){
     part(l,rbox(1.4,0.55,1.9,0.22),silver,0,-3.25,0.3);
     part(l,rbox(1.55,0.2,2.05,0.08),dim,0,-3.6,0.3);
   });
-  return {inner, limbs, mid:5, paint:[teal], turned:0};
+  return {inner, limbs, mid:5, zones:{body:[silver], joints:[brass,dim], parts:[teal,red]}, turned:0};
 }
 
 function bigRobot(){
@@ -154,7 +154,7 @@ function bigRobot(){
     part(l,rbox(0.7,0.2,0.12,0.06),cyan,s*0.4,-4.18,1.32);
     part(l,rbox(1.85,0.22,2.2,0.08),grey,s*0.4,-4.4,0.25);
   });
-  return {inner, limbs, mid:5.25, paint:[shell], turned:0};
+  return {inner, limbs, mid:5.25, zones:{body:[shell], joints:[grey], parts:[cyan,amber]}, turned:0};
 }
 
 function robotCat(){
@@ -197,7 +197,7 @@ function robotCat(){
     stick(tail,i%2?dim:coat,path[i],path[i+1],0.3-i*0.02,0.28-i*0.02);
     egg(tail,dim,path[i+1].x,path[i+1].y,path[i+1].z,0.27-i*0.02,0.27-i*0.02,0.27-i*0.02);
   }
-  return {inner, limbs, mid:3.3, paint:[coat], turned:-0.6};
+  return {inner, limbs, mid:3.3, zones:{body:[coat], joints:[dim], parts:[cyan]}, turned:-0.6};
 }
 
 // black tiger stripes on white, so any coat colour can show through
@@ -283,7 +283,7 @@ function robotTiger(night){
     stick(tail,coat,path[i],path[i+1],0.27,0.27);
     egg(tail,i%2?coat:dim,path[i+1].x,path[i+1].y,path[i+1].z,0.29,0.29,0.29);
   }
-  return {inner, limbs, mid:4.4, paint:[coat], turned:0};
+  return {inner, limbs, mid:4.4, zones:{body:[coat], joints:[grey,dim], parts:[fur,pink]}, turned:0};
 }
 
 // ---- our own heroes ----
@@ -331,14 +331,17 @@ function skySana(){
   kidFace(head,1.25,1.12);
   kidLimbs(body,limbs,suit,skin,teal,suit,teal);
   // rainbow wings
+  const feathers = [];
   [-1,1].forEach(s=>{
     const w = joint(body,'wing',s*0.45,4.6,-0.75,V(s*3,0.8,0)); w.userData.side = s; limbs.push(w);
-    [0xff5a5a,0xff9f1c,0xffe14d,0x46c96b,0x3aa0ff,0x9b6bff].forEach((c,i)=>{
+    feathers.push(...[0xff5a5a,0xff9f1c,0xffe14d,0x46c96b,0x3aa0ff,0x9b6bff].map((c,i)=>{
       const len = 3.4-i*0.28, ang = 0.75-i*0.3;
-      egg(w,mat(c),s*Math.cos(ang)*len*0.55,Math.sin(ang)*len*0.55,-i*0.04,len*0.55,0.3,0.1).rotation.z = s*ang;
-    });
+      const m = mat(c);
+      egg(w,m,s*Math.cos(ang)*len*0.55,Math.sin(ang)*len*0.55,-i*0.04,len*0.55,0.3,0.1).rotation.z = s*ang;
+      return m;
+    }));
   });
-  return {inner, limbs, mid:5, paint:[suit], turned:0};
+  return {inner, limbs, mid:5, zones:{body:[suit], joints:[teal], parts:[hair,...feathers]}, turned:0};
 }
 
 function boltBot(){
@@ -371,7 +374,7 @@ function boltBot(){
     stick(l,dim,V(0,0,0),V(s*0.1,-1.9,0),0.35);
     egg(l,green,s*0.1,-2.15,0.25,0.75,0.45,1.0);
   });
-  return {inner, limbs, mid:4.4, paint:[green], spinner, turned:0};
+  return {inner, limbs, mid:4.4, zones:{body:[green], joints:[dim], parts:[cream,sun]}, spinner, turned:0};
 }
 
 function nightTiger(){
@@ -386,7 +389,7 @@ function nightTiger(){
     i ? star.lineTo(Math.sin(a)*r,Math.cos(a)*r) : star.moveTo(Math.sin(a)*r,Math.cos(a)*r);
   }
   part(model.inner,new THREE.ExtrudeGeometry(star,{depth:0.12,bevelEnabled:false}),gold,-0.15,4.55,1.1);
-  model.paint = [scarf];
+  model.zones.parts = [scarf,gold,...model.zones.parts];
   return model;
 }
 
@@ -410,7 +413,7 @@ function vineHero(){
   egg(head,bloom,0,3.05,0.15,0.24,0.24,0.24); egg(head,heart,0,3.05,0.38,0.1,0.1,0.08);
   kidFace(head,1.25,1.12);
   kidLimbs(inner,limbs,shirt,skin,leaf,overall,leaf);
-  return {inner, limbs, mid:4.3, paint:[shirt], turned:0};
+  return {inner, limbs, mid:4.3, zones:{body:[shirt], joints:[leaf], parts:[overall,leaf2,hair]}, turned:0};
 }
 
 const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero};

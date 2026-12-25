@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SaNa-3d-Animations</title>
 <!-- share card: written by release.py from books.js -->
-<meta name="description" content="Games: Giant Robot Spin. Open in browser → Install → Play offline.">
+<meta name="description" content="Game books: Just Super Robots. Open in browser → Install → Play offline.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="SaNa-3d-Animations">
-<meta property="og:description" content="Games: Giant Robot Spin. Open in browser → Install → Play offline.">
+<meta property="og:description" content="Game books: Just Super Robots. Open in browser → Install → Play offline.">
 <meta property="og:url" content="https://3d-animations.github.io/SaNa-3d-Animations/">
 <meta property="og:image" content="https://3d-animations.github.io/SaNa-3d-Animations/assets/share-robot.jpg">
 <meta property="og:image:width" content="1024">
@@ -16,54 +16,43 @@
 <meta name="twitter:card" content="summary_large_image">
 <!-- /share card -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#8fd3ff">
+<meta name="theme-color" content="#9a4fc4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="SaNa-3d-Animations">
 <link rel="apple-touch-icon" href="assets/app-180.png">
 <link rel="icon" href="assets/app-192.png">
 <link rel="stylesheet" href="app.css">
-<style>
-body{margin:0;min-height:100vh;background:#f7b98c url(assets/space-sky.jpg) center/cover fixed no-repeat;font-family:"Comic Sans MS","Trebuchet MS",sans-serif;color:#1b1450;text-align:center;padding:16px;box-sizing:border-box}
-main{max-width:900px;margin:auto;background:#fff3d6;border-radius:24px;border-left:18px solid #ff9f1c;padding:20px;box-shadow:0 8px 24px #0004}
-h1{margin:4px 0 16px}
-main[hidden]{display:none}
-.mascot{width:180px;max-width:60%;border-radius:50%}
-ul{display:inline-block;text-align:left;margin:0;padding:0;list-style:none;line-height:1.9}
-#play{font-size:24px;background:#2fbf5b;color:#fff;margin-right:8px}
-.pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
-.game{background:#fff;border-radius:18px;padding:8px;text-decoration:none;color:inherit;font-size:20px;box-shadow:0 3px 10px #0003}
-.game img{display:block;width:100%;aspect-ratio:10/7;object-fit:cover;border-radius:12px;margin-bottom:8px}
-.soon{display:grid;place-items:center;min-height:180px;border:3px dashed #ff9f1c;background:none;box-shadow:none}
-button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;border-radius:30px;background:#ffe45c;color:#1b1450;cursor:pointer}
-#install[hidden],#tip[hidden]{display:none}
-.bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap}
-.bar button{margin:0;font-size:15px;padding:8px 14px;min-height:40px}
-.box{max-width:560px;margin:10px auto;background:#fff;border:2px solid #ff9f1c66;border-radius:16px;padding:8px 16px;text-align:left}
-.box h3{margin:4px 0;text-align:center}
-.box ol{margin:4px 0;padding-left:22px;line-height:1.7}
-.box p{margin:8px 0}
-#ready{font-weight:bold}
-.box ul{margin:4px 0;padding-left:20px;line-height:1.6}
-#remove[hidden]{display:none}
-#uninstall{background:#fff;border:2px solid #0002;font-size:16px}
-#shares{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px}
-#shares[hidden]{display:none}
-#qr{width:min(240px,70vw);border-radius:14px;border:2px solid #0002}
-#shares p{flex-basis:100%;margin:0;text-align:center}
-#shares button[hidden]{display:none}
-#saveqr{background:#fff!important;border:2px solid #0002}
-#link{flex-basis:100%;text-align:center}
-#shares a{background:#25d366;color:#06311a;font-weight:bold;border-radius:20px;padding:10px 16px;text-decoration:none}
-#shares button{margin:0;font-size:15px;padding:8px 14px}
-#link{font-size:13px;word-break:break-all;user-select:all}
-.little{font-size:14px;margin:4px 0}
-#tip{position:fixed;left:12px;right:12px;top:12px;max-width:420px;margin:auto;background:#fff;border-radius:16px;padding:14px;box-shadow:0 6px 20px #0004}
-</style>
+<link rel="stylesheet" href="welcome.css">
 </head>
 <body>
 <main id="welcome">
-<div class="bar"><span class="livev" role="status"></span><button class="upd" data-label="↻ Update app"><i class="ring"></i><span class="lbl">↻ Update app</span></button><button id="listen">&#128266; Listen</button><button id="share">&#128228; Share</button></div>
-<div id="shares" hidden>
+<div class="brandline"><img src="assets/puppy.png" alt="">A little world with SaNa 3D</div>
+<div class="topright">
+<div class="bar"><span class="livev" role="status"></span><button class="upd" data-label="↻ Update app"><i class="ring"></i><span class="lbl">↻ Update app</span></button><button id="share">&#128228; Share</button><button id="listen">&#128266; Listen</button><button id="print">&#128424;&#65039; Print / Save</button></div>
+<div id="guide"><p><i>First Install &amp; Updates</i> &middot; Use strong Wi-Fi or mobile data and wait for &ldquo;Ready for offline play&rdquo;. Open SaNa online for automatic updates, or tap <i>Update app</i>.</p> <p><i>Offline Play</i> &middot; When internet is weak or missing, switch off Wi-Fi and mobile data, or turn on <i>Airplane Mode</i>.</p></div>
+</div>
+<div class="left">
+<div class="says">Hello, little explorer!</div>
+<div class="mascot"><img src="assets/puppy.png" alt="SaNa the robot puppy"><b class="dot"></b><b class="tri"></b><b class="star">&#10022;</b></div>
+<div class="friend"><img src="giant-robot/assets/friends/sky-thumb.webp" alt=""></div>
+</div>
+<div class="right">
+<h1><span>SaNa </span>3D Animations</h1>
+<div id="shelf" aria-label="Game books"><div class="cover blank"><b>Coming soon</b><span>?</span><small>New game book</small></div></div>
+<div class="lockrow"><button id="lock" aria-label="Addition lock: hold 5 seconds">&#128275;</button><span id="lockword"></span></div>
+<div id="health">
+<h3>&#128737;&#65039; Before you play: health first</h3>
+<ol>
+<li>Keep <b>brightness low</b>. Use night mode after dark.</li>
+<li><b>Take short breaks</b> often.</li>
+<li><b>Play with a parent or guardian.</b> Turn on Addition Lock to ask a grown-up sum before play.</li>
+</ol>
+</div>
+<div class="actions"><button id="play">&#9654; Tap to play</button><button id="install">Install app</button><button id="uninstall">&#128465;&#65039; Uninstall</button></div>
+</div>
+<div class="bottom"><span id="ready" role="status">Preparing offline play&#8230;</span><button id="about">About this project</button></div>
+</main>
+<div class="shade" id="shares" hidden><div class="dlg" role="dialog" aria-label="Share"><header><b>&#128228; Share</b><button class="x" aria-label="Close">&#10006;</button></header><div class="scroll"><section class="card sharing">
 <img id="qr" src="assets/share-qr.png" alt="QR code that opens SaNa-3d-Animations">
 <p>Scan with a phone camera to open the app.</p>
 <button id="send" hidden>Send link</button>
@@ -72,19 +61,19 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <button id="copy">Copy link</button>
 <a id="saveqr" href="assets/share-qr.png" download="SaNa-3d-QR.png">Save QR</a>
 <span id="link"></span>
-</div>
-<h1>Welcome to SaNa-3d-Animations</h1>
-<img class="mascot" src="assets/puppy.png" alt="SaNa the puppy">
-<h2>Hello, little explorer!</h2>
-<div class="box" id="health">
-<h3>&#128737;&#65039; Before you play: health first</h3>
-<ol>
-<li>Keep <b>brightness low</b>. Use night mode after dark.</li>
-<li><b>Take short breaks</b> often.</li>
-<li><b>Play with a parent or guardian.</b></li>
-</ol>
-</div>
-<div class="box" id="news">
+</section></div></div></div>
+<div class="shade" id="aboutbox" hidden><div class="dlg" role="dialog" aria-label="About this project">
+<header><b>&#128220; About this project</b><button class="x" aria-label="Close">&#10006;</button></header><div class="scroll">
+<section class="card"><h2>SaNa 3D Animations</h2><p>3D game books for little hands</p><p class="quote">&ldquo;Little hands, happy discoveries.&rdquo;</p><p class="quote">Created with love for my grandchildren.</p><p>No ads, accounts or trackers. Optional sound, and offline play after the first online load.</p></section>
+<section class="card left-text"><h3>Book 1: Just Super Robots</h3><h4>Giant Robot Spin</h4><ul>
+<li><b>Friends:</b> drag any of 9 friends onto the land and play with several together.</li>
+<li><b>Move and walk:</b> drag to move, or tap the land and the friend walks there.</li>
+<li><b>Turn and resize:</b> tap a friend, then pull its corners.</li>
+<li><b>Body, Joints, Parts:</b> change the colours of the chosen friend.</li>
+<li><b>Speed:</b> slow, medium, high and fast.</li>
+<li><b>Reset:</b> everyone stands apart, without touching.</li>
+<li><b>Sound:</b> background music and walking sounds.</li></ul><p>Book 2: coming soon.</p></section>
+<section class="card left-text" id="news">
 <h3>&#128260; Getting a new update</h3>
 <ol>
 <li>Open SaNa with good internet.</li>
@@ -99,15 +88,10 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <li>Check that the name is SaNa, then click the button to <b>update</b>. Do not choose <b>Uninstall</b>.</li>
 <li>This refreshes the app&rsquo;s name or picture. New play features arrive with <b>Update app</b>.</li>
 </ol>
-</div>
-<div class="box" id="guide">
-<p><b>First install and updates:</b> use strong Wi-Fi or mobile data and wait for &ldquo;Ready for offline play&rdquo;. Open SaNa online when you can for automatic updates, or tap <b>Update app</b>.</p>
-<p><b>Offline play:</b> when internet is weak or missing, switch off Wi-Fi and mobile data, or turn on <b>Airplane Mode</b>.</p>
-</div>
-<button id="play">&#9654; Tap to play</button>
-<button id="install">Install app</button>
-<button id="uninstall" aria-expanded="false" aria-controls="remove">&#128465;&#65039; Uninstall</button>
-<div class="box" id="remove" hidden>
+</section>
+<section class="card">Created by G.RajaPathamuthu<br>Guided by: JNT<br>Code coordinated by: AI assistance<br><i>(What we get is all we ask for.)</i></section>
+</div></div></div>
+<div class="shade" id="remove" hidden><div class="dlg" role="dialog" aria-label="How to uninstall"><header><b>&#128465;&#65039; Uninstall</b><button class="x" aria-label="Close">&#10006;</button></header><div class="scroll"><section class="card left-text">
 <h3>How to uninstall</h3>
 <ul>
 <li><b>Android:</b> press and hold the SaNa-3d icon, then tap <b>Uninstall</b>.</li>
@@ -115,18 +99,11 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <li><b>PC or laptop (Chrome or Edge):</b> open the app, click the <b>&#8942;</b> or <b>&#8943;</b> menu at the top, choose <b>Uninstall SaNa 3D Animations</b>, then <b>Remove</b>. To keep your saved pictures, do not tick <b>delete data</b>. In Edge it may be under <b>App settings</b>.</li>
 </ul>
 <p>Uninstalling, or clearing the app data, may delete your saved background pictures. To only update, you do not need to uninstall.</p>
-</div>
-<p id="ready" role="status">Preparing offline play&#8230;</p>
-<p class="little">Grown-ups: tap <b>Install app</b> to put the book on your home screen.</p>
-</main>
+</section></div></div></div>
+<div class="shade" id="sumbox" hidden><form class="dlg small" id="sumform" aria-label="Grown-up sum"><header><b>Grown-up sum</b><button type="button" class="x" aria-label="Close">&#10006;</button></header><p id="sumtext"></p><input id="answer" type="number" inputmode="numeric" autocomplete="off" aria-label="Answer"><button type="submit">OK</button></form></div>
 <main id="book" hidden>
-<h1>SaNa-3d-Animations</h1>
-<div class="pages">
-<a class="game" href="giant-robot/index.html"><img src="assets/cover-robot.jpg" alt="">Giant Robot</a>
-<!-- next game: copy the line above and change the folder, picture and name -->
-<div class="game soon">More games soon</div>
-</div>
-<button id="back">&#8592; Welcome page</button>
+<header><button id="back" aria-label="Back to welcome page">&#127968;</button><h1 id="bookname"></h1></header>
+<div id="pages"></div>
 </main>
 <div id="tip" role="status" hidden></div>
 <script src="books.js"></script>
@@ -134,25 +111,80 @@ button{font:inherit;font-size:18px;margin-top:18px;padding:12px 22px;border:0;bo
 <script src="giant-robot/js/install.js"></script>
 <script src="app.js"></script>
 <script>
-// welcome first; "#book" opens the game pages directly
-function show(){
-  const book = location.hash==='#book';
-  document.getElementById('welcome').hidden = book; document.getElementById('book').hidden = !book;
-  document.getElementById('tip').hidden = true; scrollTo(0,0);
+const $ = id=>document.getElementById(id);
+// the welcome page is one screen: it is drawn at a fixed size, then fitted to the device
+const welcome = $('welcome');
+function fit(){
+  const w = innerWidth, h = innerHeight, tall = h>w, k = Math.min(w/(tall?390:1180), h/(tall?780:690), 1.7);
+  welcome.classList.toggle('tall',tall);
+  Object.assign(welcome.style,{width:w/k+'px', height:h/k+'px', transform:'scale('+k+')'});
 }
-document.getElementById('play').onclick = ()=>location.hash = 'book';
-document.getElementById('back').onclick = ()=>location.hash = '';
+addEventListener('resize',fit); fit();
+
+// book covers, from books.js; the blank "coming soon" cover stays last
+const make = (tag,cls,text)=>{ const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e; };
+const picture = src=>{ const i = make('img'); i.src = src; i.alt = ''; return i; };
+BOOKS.forEach((book,n)=>{
+  const b = make('button','cover');
+  b.append(picture(book.cover), make('b','',book.name), make('small','',book.games.length+(book.games.length>1?' games':' game')));
+  b.onclick = ()=>enter(n);
+  $('shelf').insertBefore(b,$('shelf').querySelector('.blank'));
+});
+
+// welcome first; "#book" is the first book's page, "#book2" the second, and so on
+function show(){
+  const m = location.hash.match(/^#book(\d*)$/), book = m && BOOKS[(+m[1]||1)-1];
+  welcome.hidden = !!book; $('book').hidden = !book; $('tip').hidden = true;
+  document.querySelectorAll('.shade').forEach(s=>s.hidden = true);
+  if(!book) return;
+  $('bookname').textContent = book.name; $('pages').textContent = '';
+  book.games.forEach(g=>{
+    const a = make('a','game'); a.href = g.url;
+    a.append(picture(g.picture), make('b','',g.name), make('span','',g.about));
+    $('pages').append(a);
+  });
+  $('pages').append(make('div','game soon','More games soon'));
+}
+const openBook = n=>location.hash = 'book'+(n?n+1:'');
+$('back').onclick = ()=>location.hash = '';
 addEventListener('hashchange',show); show();
-// the app cannot remove itself, so show how
-const remove = document.getElementById('remove'), uninstall = document.getElementById('uninstall');
-uninstall.onclick = ()=>{
-  remove.hidden = !remove.hidden;
-  uninstall.setAttribute('aria-expanded',!remove.hidden);
-  if(!remove.hidden) remove.scrollIntoView({block:'nearest',behavior:'smooth'});
+
+// Addition Lock: hold 5 seconds to switch. When on, a grown-up sum opens the book
+let locked = false, wanted = 0, answer = 0, held;
+try{ locked = localStorage.getItem('sanaLock')==='on'; }catch(e){}
+function lockShow(){
+  $('lock').innerHTML = locked ? '&#128274;' : '&#128275;';
+  $('lockword').innerHTML = (locked?'Grown-up Lock on':'Free Play')+'<br>Addition Lock &middot; Hold 5s';
+}
+function enter(n){
+  if(!locked){ openBook(n); return; }
+  const a = 3+Math.floor(Math.random()*7), b = 3+Math.floor(Math.random()*7);
+  wanted = n; answer = a+b; $('sumtext').textContent = a+' + '+b+' = ?'; $('answer').value = ''; $('sumbox').hidden = false; $('answer').focus();
+}
+$('sumform').onsubmit = e=>{
+  e.preventDefault();
+  if(+$('answer').value===answer){ $('sumbox').hidden = true; openBook(wanted); } else enter(wanted);
 };
+const letGo = ()=>clearTimeout(held);
+const holdLock = ()=>{ letGo(); held = setTimeout(()=>{
+  locked = !locked; try{ localStorage.setItem('sanaLock',locked?'on':'off'); }catch(e){} lockShow();
+},5000); };
+$('lock').onpointerdown = holdLock;
+['pointerup','pointerleave','pointercancel'].forEach(n=>$('lock').addEventListener(n,letGo));
+$('lock').onkeydown = e=>{ if((e.key==='Enter'||e.key===' ') && !e.repeat) holdLock(); };
+$('lock').onkeyup = letGo; $('lock').oncontextmenu = e=>e.preventDefault();
+lockShow();
+$('play').onclick = ()=>enter(0);
+$('print').onclick = ()=>print();
+
+// windows over the page
+$('about').onclick = ()=>$('aboutbox').hidden = false;
+$('uninstall').onclick = ()=>$('remove').hidden = false;
+document.querySelectorAll('.shade').forEach(s=>s.addEventListener('click',e=>{ if(e.target===s || e.target.closest('.x')) s.hidden = true; }));
+addEventListener('keydown',e=>{ if(e.key==='Escape') document.querySelectorAll('.shade').forEach(s=>s.hidden = true); });
 
 // share the app's address
-const appLink = new URL('./',location.href).href, shares = document.getElementById('shares');
+const appLink = new URL('./',location.href).href, shares = $('shares');
 // only the link is sent: its picture card (written by release.py from books.js) names the games
 // the version on the end makes WhatsApp fetch a fresh picture card after each release
 const shareLink = appLink+'?share=v'+APP.version.replace('.','');
@@ -166,9 +198,9 @@ const loadQr = async ()=>{
   const file = new File([blob],'SaNa-3d-QR.png',{type:'image/png'});
   if(navigator.canShare && navigator.canShare({files:[file]})){ qrFile = file; sendqr.hidden = false; }
 };
-document.getElementById('share').onclick = ()=>{
-  shares.hidden = !shares.hidden;
-  if(!shares.hidden){ if(!qrFile) loadQr().catch(()=>{}); shares.scrollIntoView({block:'nearest',behavior:'smooth'}); }
+$('share').onclick = ()=>{
+  shares.hidden = false;
+  if(!qrFile) loadQr().catch(()=>{});
 };
 send.onclick = ()=>navigator.share({title:'SaNa-3d-Animations', url:shareLink}).catch(()=>{});
 sendqr.onclick = ()=>navigator.share({files:[qrFile], text:shareLink}).catch(()=>{});
@@ -178,11 +210,11 @@ document.getElementById('copy').onclick = async e=>{
 };
 
 // read the welcome words aloud
-const listen = document.getElementById('listen');
+const listen = $('listen');
 if(!window.speechSynthesis) listen.hidden = true;
 listen.onclick = ()=>{
   if(speechSynthesis.speaking){ speechSynthesis.cancel(); return; }
-  const words = ['Hello, little explorer!',...document.querySelectorAll('#health h3, #health li, #news h3, #news li, #guide p')].map(e=>e.textContent||e);
+  const words = ['Hello, little explorer!',...[...document.querySelectorAll('#health h3, #health li, #guide p, #news h3, #news li')].map(e=>e.textContent)];
   const voice = new SpeechSynthesisUtterance(words.join('. ').replace(/\p{Extended_Pictographic}|\uFE0F/gu,''));
   voice.lang = 'en-US'; voice.rate = 0.9; speechSynthesis.speak(voice);
 };

@@ -1,7 +1,7 @@
 // "Install app": puts the robot on the home screen
-const installBtn = document.getElementById('install'), tip = document.getElementById('tip');
+const installBtn = document.getElementById('install') || document.createElement('button'), tip = document.getElementById('tip');
 let offer = null;
-if(matchMedia('(display-mode: standalone)').matches || navigator.standalone) { installBtn.textContent = '\u2714 Installed'; installBtn.disabled = true; installBtn.hidden = !!document.getElementById('friends'); }
+if(matchMedia('(display-mode: standalone)').matches || navigator.standalone) { installBtn.textContent = '\u2714 Installed'; installBtn.disabled = true; }
 addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); offer = e; });
 addEventListener('appinstalled',()=>{ installBtn.textContent = '\u2714 Installed'; installBtn.disabled = true; tip.hidden = true; });
 installBtn.onclick = async ()=>{
