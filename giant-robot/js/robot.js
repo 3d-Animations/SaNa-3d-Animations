@@ -277,6 +277,7 @@ el.onpointermove = e=>{
     drag.moved = true; stopWalk();
   }
   const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+  if(cur.on) moving(cur);
   drag.x = e.clientX; drag.y = e.clientY;
   if(drag.body){ // slide the body: carry the character anywhere
     const from = onWall(drag.x-dx,drag.y-dy), to = onWall(drag.x,drag.y);
@@ -414,7 +415,7 @@ $('smaller').onclick = ()=>{ if(cur.on){ setPicked(true); setSize(cur.size/1.18)
 $('bigger').onclick = ()=>{ if(cur.on){ setPicked(true); setSize(cur.size*1.18); } };
 function rest(a){
   a.limbs.forEach(l=>{ l.rotation.set(0,0,0); if(l.userData.base) l.position.copy(l.userData.base); });
-  if(a.inner) a.inner.position.y = 0;
+  if(a.inner){ a.inner.position.y = 0; a.inner.rotation.set(0,0,0); }
 }
 function resetRobot(){
   stopWalk(); rest(cur); cur.hello = 0;
@@ -441,20 +442,21 @@ function groundAt(x,y){
 }
 function walkTo(x,y,a=cur){
   if(a.hello){ endHello(a); a.hello = 0; }
-  upright(a); if(!a.roam) sound(a.name); rest(a); a.goal = groundAt(x,y);
+  upright(a); if(!a.goal){ footfall(a); speak(a); } rest(a); a.goal = groundAt(x,y);
   a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !a.roam;
 }
 function stopWalk(a=cur){
   if(!a.goal) return;
   const head = a.limbs.find(l=>l.userData.limb==='head'), tilt = head && head.rotation.clone();
   a.goal = null; a.ring.visible = false; rest(a);
-  if(head) head.rotation.copy(tilt);
+  if(head){ head.rotation.copy(tilt); if(a.name==='robot' || a.name==='night') head.rotation.y = 0; } // stop looking about
 }
 function step(a,dt){
   const p = a.obj.position, dx = a.goal.x-p.x, dy = a.goal.y-p.y, dz = a.goal.z-p.z, d = Math.hypot(dx,dy,dz);
   if(d<0.1){ stopWalk(a); return; }
-  const m = Math.min(d,a.speed*dt); // same speed on every screen
-  a.stride += dt*8*Math.max(0.6,a.speed/4.2); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
+  const G = gait(a), m = Math.min(d,a.speed*G.pace*dt); // same speed on every screen
+  const before = Math.floor(a.stride/Math.PI);
+  a.stride += dt*8*G.beat*Math.max(0.6,a.speed/4.2); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
   a.obj.rotation.set(0,Math.atan2(dx,dz),0); // face and body towards the ring
   const swing = Math.sin(a.stride)*0.5;
   let legs = 0, hands = 0;
@@ -465,7 +467,9 @@ function step(a,dt){
     else if(kind==='tail') l.rotation.set(0,0,swing*0.5);
     else if(kind==='wing') l.rotation.set(0,l.userData.side*swing*1.4,0);
   });
-  if(a.inner) a.inner.position.y = Math.abs(Math.sin(a.stride))*0.18;
+  style(a);
+  if(Math.floor(a.stride/Math.PI)!==before) footfall(a);
+  speak(a);
   place(a);
 }
 // friendly sounds, made on the spot: [from, to, start, length] in hertz and seconds
@@ -478,22 +482,88 @@ const VOICES = {
 };
 let audio = null, soundOn = true;
 try{ soundOn = localStorage.getItem('robotSound')!=='off'; }catch(e){}
-function sound(name){
+let out = null; // one loud, safe output: the limiter stops harsh peaks
+function output(){
+  if(!out){
+    out = audio.createDynamicsCompressor(); out.threshold.value = -10; out.ratio.value = 12;
+    out.connect(audio.destination);
+  }
+  return out;
+}
+function sound(name,notes0,wave0){
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if(!soundOn || demo || !Ctx) return;
   audio = audio || new Ctx(); if(audio.state==='suspended') audio.resume();
-  const [wave,notes] = VOICES[name] || VOICES.robot;
+  const [wave,notes] = notes0 ? [wave0,notes0] : VOICES[name] || VOICES.robot;
   notes.forEach(([from,to,at,long])=>{
     const t = audio.currentTime+at, o = audio.createOscillator(), v = audio.createGain();
     o.type = wave; o.frequency.setValueAtTime(from,t); o.frequency.exponentialRampToValueAtTime(to,t+long);
-    v.gain.setValueAtTime(0.0001,t); v.gain.exponentialRampToValueAtTime(wave==='sine'||wave==='triangle'?0.16:0.07,t+0.03);
+    v.gain.setValueAtTime(0.0001,t); v.gain.exponentialRampToValueAtTime(wave==='sine'||wave==='triangle'?0.55:0.25,t+0.02);
     v.gain.exponentialRampToValueAtTime(0.0001,t+long);
-    o.connect(v); v.connect(audio.destination); o.start(t); o.stop(t+long+0.02);
+    o.connect(v); v.connect(output()); o.start(t); o.stop(t+long+0.02);
   });
 }
 function soundButton(){ $('sound').textContent = soundOn ? '\u{1F50A}' : '\u{1F507}'; $('sound').setAttribute('aria-label',soundOn?'Sound is on':'Sound is off'); }
-$('sound').onclick = ()=>{ soundOn = !soundOn; keep('robotSound',soundOn?'on':'off'); soundButton(); sound('robot'); };
+$('sound').onclick = ()=>{ soundOn = !soundOn; if(!soundOn) hush(); keep('robotSound',soundOn?'on':'off'); soundButton(); sound('robot'); };
 soundButton();
+// every character walks in its own way: pace (how fast), beat (how quick the feet go),
+// the sound of each step, and what it says [pitch, speaking speed, words]
+const GAITS = {
+  robot:{pace:1, beat:1, step:['square',[[240,160,0,.07]]], say:[1.2,1,['Beep beep! Here I go!','Left, right, left, right!']]},
+  tin:  {pace:0.75, beat:1.3, step:['square',[[900,600,0,.04],[500,350,.05,.04]]], say:[1.6,1.1,['Clink, clank, clink!','Wind me up and watch me go!']]},
+  tan:  {pace:0.65, beat:0.6, step:['sine',[[110,45,0,.22]]], say:[0.3,0.8,['Stomp! Stomp!','Big robot coming through!']]},
+  cat:  {pace:1.35, beat:1.7, step:['triangle',[[700,520,0,.05]]], say:[2,1.1,['Meow! Meow!','Purr, I am coming!']]},
+  tiger:{pace:1.5, beat:0.8, step:['sawtooth',[[150,80,0,.14]]], say:[0.5,0.9,['Roar! Watch me jump!','Grrrr! Here I come!']]},
+  sky:  {pace:1.25, beat:0.7, step:['sine',[[420,900,0,.22]]], say:[1.8,1.05,['Whee! I am flying!','Look at my rainbow wings!']]},
+  bolt: {pace:0.9, beat:0.8, step:['sine',[[180,520,0,.16]]], say:[1.5,1.15,['Boing, boing, boing!','Wind power, go!']]},
+  night:{pace:0.7, beat:0.7, step:['sine',[[200,130,0,.08]]], say:[0.7,0.8,['Night tiger on the prowl!','Soft paws, quiet steps.']]},
+  vine: {pace:1.1, beat:1.2, step:['triangle',[[520,780,0,.08]]], say:[1.4,1,['Hop, skip, jump!','La la la, off to the garden!']]},
+};
+const gait = a=>GAITS[a.name] || GAITS.robot;
+let lastStep = 0, lastWords = 0;
+function hush(){ if(window.speechSynthesis) speechSynthesis.cancel(); }
+addEventListener('pagehide',hush);
+// one voice at a time, so that many walkers do not all shout together
+function speak(a){
+  const now = performance.now();
+  if(!soundOn || demo || !window.speechSynthesis || speechSynthesis.speaking || now-lastWords<2500) return;
+  lastWords = now;
+  const [pitch,rate,words] = gait(a).say;
+  a.line = ((a.line??-1)+1)%words.length;
+  const u = new SpeechSynthesisUtterance(words[a.line]);
+  u.lang = 'en-US'; u.pitch = pitch; u.rate = rate; u.volume = 1;
+  speechSynthesis.speak(u);
+}
+function footfall(a){
+  const now = performance.now();
+  if(now-lastStep<130) return;
+  lastStep = now; const [wave,notes] = gait(a).step; sound(a.name,notes,wave);
+}
+// while the child carries, turns or bends a character
+function moving(a){
+  const now = performance.now();
+  if(now-(a.moved||0)<450) return;
+  a.moved = now; footfall(a); speak(a);
+}
+// the body's own movement, on top of legs and arms
+function style(a){
+  const s = Math.sin(a.stride), up = Math.abs(s), body = a.inner;
+  const arms = a.limbs.filter(l=>l.userData.limb==='arm'), head = a.limbs.find(l=>l.userData.limb==='head');
+  if(a.name==='robot'){ arms.forEach((h,i)=>h.rotation.x = (i?-1:1)*s*0.9); if(head) head.rotation.y = s*0.25; return; }
+  body.rotation.set(0,0,0); body.position.y = up*0.18;
+  if(a.name==='tin'){ body.rotation.z = s*0.16; arms.forEach(h=>h.rotation.x *= 0.3); }         // waddle
+  if(a.name==='tan'){ body.position.y = up*up*0.55; body.rotation.z = s*0.07; }                  // stomp
+  if(a.name==='cat'){ body.position.y = up*0.5; body.rotation.x = s*0.06; }                      // trot
+  if(a.name==='tiger'){ body.position.y = up*2.2; body.rotation.x = -Math.cos(a.stride)*Math.sign(s)*0.28;
+    arms.forEach(h=>h.rotation.x = -up*1.6); }                                                   // pounce
+  if(a.name==='sky'){ body.position.y = 2+s*0.4; body.rotation.x = 0.55;                         // fly
+    arms.forEach((h,i)=>h.rotation.set(-0.3,0,(i?1:-1)*(1.2+s*0.2)));
+    a.limbs.forEach(l=>{ if(l.userData.limb==='leg') l.rotation.x = 0.35+s*0.1; }); }
+  if(a.name==='bolt'){ body.position.y = up*1.5; body.rotation.z = s*0.2; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*up*0.9); } // bounce
+  if(a.name==='night'){ body.position.y = -0.15+up*0.12; body.rotation.x = 0.2; if(head) head.rotation.y = Math.sin(a.stride/2)*0.5; } // prowl
+  if(a.name==='vine'){ body.position.y = up*1.1; body.rotation.y = s*0.25; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*(0.6+up*0.8)); } // skip
+}
+
 // little stars and hearts that pop out
 function stars(a){
   const [x,y] = screenOf(middle(a));
@@ -661,7 +731,7 @@ frame.querySelectorAll('i').forEach(h=>{
     if(!h.classList.contains('spin')){ setSize(grip.size*Math.hypot(dx,dy)/grip.from); return; }
     // turn like a wheel, following the finger round the middle
     const angle = Math.atan2(dy,dx), by = angle-grip.angle;
-    grip.angle = angle; wheel(-Math.atan2(Math.sin(by),Math.cos(by)));
+    grip.angle = angle; moving(cur); wheel(-Math.atan2(Math.sin(by),Math.cos(by)));
   };
   h.onpointerup = h.onpointercancel = ()=>grip = null;
 });

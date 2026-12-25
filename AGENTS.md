@@ -38,6 +38,7 @@ Read this before changing anything. The owner writes short messages in simple En
 - Settings has walk speed and size. Demo shows kids all functions. New starts again.
 - Background drop-down beside the home button (not in Settings). Remember the choice. Own pictures are saved in the app.
 - Welcome page: health tips, install and offline instructions, Listen button, Share button.
+- Each character walks in its own way, with its own step sound and spoken lines (one voice at a time).
 - Make it lively and friendly: sounds (with off button), stars, gentle movement.
 
 ## Content rules
@@ -48,3 +49,4 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.01: versions, Live/Offline, auto update, welcome instructions, background drop-down with saved pictures.
 - V-0.02: this instructions file; versioned zip and folder. No change to play.
 - V-0.03: Roam (everyone or one); turn corners on the selection rectangle; Share on the welcome page.
+- V-0.04: own walking style, loud step sounds and voice for each character.
