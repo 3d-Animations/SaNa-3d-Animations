@@ -136,3 +136,10 @@ body.full #top .drop{display:none}
 @media (max-height:500px){#top{--w:40px;--h:40px;gap:3px;padding-bottom:3px}#top #sana img{width:22px;height:22px}#top #sana small{display:none}#top #demo,#top #new,#top #head>.livev,#top #head>#update,#top #head>.upd~.drop>button{font-size:10px!important}#top #say{font-size:13px;padding:2px 8px}}
 @media (max-width:600px){#top #tools i{font-size:18px;line-height:20px}#top #tools .sw{width:21px;height:21px}#top #tools b{line-height:1}}
 #top #bgbtn span{display:none}
+/* Speed tab: the word in use, no picture */
+#tools strong{font-size:14px;line-height:1.2;white-space:nowrap}
+#top #tools #pace>b{font-size:10px;font-weight:normal}
+@media (max-width:600px){#top #tools strong{font-size:10px}#top #tools #pace>b{font-size:9px}}
+@media (max-height:500px){#tools strong{font-size:11px}}
+/* "Medium" is the longest word: keep it inside the narrow tab */
+@media (max-width:600px),(max-height:500px){#top #tools #pace{padding-left:0;padding-right:0;border-width:1px}#top #tools strong{font-size:9.5px;letter-spacing:-.3px;font-family:"Trebuchet MS",sans-serif}}

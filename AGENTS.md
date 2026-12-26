@@ -83,3 +83,4 @@ Applies to every device and both orientations.
 - V-0.13: Speed label, Alone walk / Group walk toggle and a Stop button.
 - V-0.14: packed top buttons on all screens for a bigger play area; Layout rule added.
 - V-0.15: in Group walk the friends speak one after another; steps and music give way to the voice.
+- V-0.16: the Speed tab shows the word in use (Slow, Medium, Normal, Fast), no emoji; taps go round in that order.

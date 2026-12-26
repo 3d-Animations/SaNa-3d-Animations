@@ -347,7 +347,7 @@ const STEPS = [
     const [x,y] = onButton('pick-tiger'), t = Math.min(1,k*1.4);
     point([x+(innerWidth*0.75-x)*t, y+(innerHeight*0.8-y)*t]); }],
   ['\u2795 Tap me, then pull a corner to resize', 3, ()=>point(chest())],
-  ['\u{1F6B6} Speed: slow, medium, high, fast', 3, ()=>point(onButton('pace'))],
+  ['\u{1F6B6} Speed: Slow, Medium, Normal, Fast', 3, ()=>point(onButton('pace'))],
   ['\u{1F46A} Alone walk or Group walk, then Stop', 3, ()=>point(onButton('walkmode'))],
   ['\u21BA Reset: everyone stands apart', 3, ()=>point(onButton('reset'))],
   ['\u{1F50A} Sound: music and walking sounds', 3, ()=>point(onButton('sound'))],
@@ -656,11 +656,11 @@ function friend(name){
 }
 Object.keys(FRIENDS).forEach(friend);
 // colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
-const SPEEDS = [2.4,4.2,6.2,8.6], PACES = {2.4:'Slow', 4.2:'Medium', 6.2:'High', 8.6:'Fast'};
+const SPEEDS = [2.4,4.2,6.2,8.6], PACES = {2.4:'Slow', 4.2:'Medium', 6.2:'Normal', 8.6:'Fast'};
 const ZONES = ['body','joints','parts'];
 const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
 actors.forEach(a=>{
-  a.pick = {body:0, joints:0, parts:0}; a.up = true;
+  a.pick = {body:0, joints:0, parts:0};
   a.own = new Map(ZONES.flatMap(z=>a.zones[z]).map(m=>[m,m.color.getHex()]));
 });
 function setColour(a,zone,i){
@@ -670,10 +670,10 @@ function setColour(a,zone,i){
 }
 function buttons(){ // the row shows the chosen one's colours and speed
   ZONES.forEach(z=>$('c'+z).querySelector('.sw').style.background = '#'+cur.zones[z][0].color.getHexString());
-  // the picture shows the step: tortoise, walker, runner, rocket
-  const step = Math.max(0,SPEEDS.indexOf(cur.speed));
-  $('pace').querySelector('i').textContent = ['\u{1F422}','\u{1F6B6}','\u{1F3C3}','\u{1F680}'][step];
-  $('pace').setAttribute('aria-label','Speed: '+PACES[SPEEDS[step]]);
+  // the tab says which speed is on, and keeps saying it
+  const word = PACES[cur.speed] || 'Medium';
+  $('pace').querySelector('strong').textContent = word;
+  $('pace').setAttribute('aria-label','Speed: '+word+'. Tap to change');
 }
 ZONES.forEach(z=>$('c'+z).onclick = ()=>{
   let i = (cur.pick[z]+1)%palette.length;
@@ -681,11 +681,9 @@ ZONES.forEach(z=>$('c'+z).onclick = ()=>{
   if(i && new THREE.Color(palette[i]).getHex()===cur.own.get(m)) i = (i+1)%palette.length; // skip a tap that changes nothing
   setColour(cur,z,i);
 });
-// walk speed: slow, medium, high, fast, then back down again
+// walk speed: each tap goes Slow, Medium, Normal, Fast, then Slow again
 $('pace').onclick = ()=>{
-  let n = Math.max(0,SPEEDS.indexOf(cur.speed));
-  if(n===SPEEDS.length-1) cur.up = false; else if(n===0) cur.up = true;
-  cur.speed = SPEEDS[n+(cur.up?1:-1)]; if(roaming==='all') sameSpeed(); buttons();
+  cur.speed = SPEEDS[(SPEEDS.indexOf(cur.speed)+1)%SPEEDS.length]; if(roaming==='all') sameSpeed(); buttons();
 };
 function select(a){ if(roaming==='alone' && a!==cur) stopWalk(cur); cur = a; buttons(); }
 const byName = n=>actors.find(a=>a.name===n);
@@ -720,13 +718,13 @@ function arrange(){
 $('reset').onclick = arrange;
 function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); }
 function enter(a,x,y){
-  stopWalk(a); rest(a); if(roaming==='all'){ a.speed = cur.speed; a.up = cur.up; } a.on = true; a.obj.visible = a.blob.visible = true;
+  stopWalk(a); rest(a); if(roaming==='all'){ a.speed = cur.speed; } a.on = true; a.obj.visible = a.blob.visible = true;
   a.obj.rotation.set(0,a.turned||0,0); a.obj.position.copy(groundAt(x,y)); place(a);
   select(a); setPicked(true); marks(); sayHello(a);
 }
 function leave(a){
   stopWalk(a); rest(a);
-  if(a!==hero){ a.size = startSize(); ZONES.forEach(z=>setColour(a,z,0)); a.speed = 4.2; a.up = true; } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
+  if(a!==hero){ a.size = startSize(); ZONES.forEach(z=>setColour(a,z,0)); a.speed = 4.2; } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
   marks();
 }
@@ -770,7 +768,7 @@ function wheel(angle){
 
 // Alone walk: the chosen one walks about. Group walk: everyone does. Stop ends both
 let roaming = null; // null, 'alone' or 'all'
-function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; a.up = cur.up; }); } // a group walks at one speed
+function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; }); } // a group walks at one speed
 function walkButton(){
   const group = roaming==='all';
   $('walkmode').setAttribute('aria-pressed',!!roaming);

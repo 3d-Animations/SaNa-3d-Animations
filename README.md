@@ -30,7 +30,7 @@ One play mode: what your finger does decides what the robot does.
 | Tap a chosen friend again | It says hello with a sound and stars |
 | Drag a ↻ corner round in a circle | Turns it like a wheel |
 | **Body**, **Joints**, **Parts** | Change the colours of the chosen friend |
-| **Speed** | Slow, medium, high, fast, then back down |
+| **Speed** | The tab shows Slow, Medium, Normal or Fast; each tap goes to the next, then round again |
 | **Alone walk** / **Group walk** | Tap to switch: the chosen friend, or everyone |
 | **Stop** | Ends the walking |
 | **Reset** | Everyone stands apart, not touching |
