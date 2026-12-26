@@ -521,7 +521,7 @@ function music(){
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if(!musicOn || document.hidden || !Ctx){ if(bus){ bus.disconnect(); bus = null; } return; }
   audio = audio || new Ctx(); if(audio.state==='suspended') audio.resume();
-  if(!bus){ bus = audio.createGain(); bus.gain.value = 1; bus.connect(output()); nextNote = audio.currentTime+0.05; }
+  if(!bus){ bus = audio.createGain(); bus.gain.value = talking ? 0.15 : 1; bus.connect(output()); nextNote = audio.currentTime+0.05; }
   const tune = TUNES[place_] || TUNES.meadow;
   if(nextNote<audio.currentTime) nextNote = audio.currentTime+0.05;
   while(nextNote<audio.currentTime+0.5){ // soft, so that steps and voices stay clear
@@ -549,23 +549,43 @@ const GAITS = {
   vine: {pace:1.1, beat:1.2, step:['triangle',[[520,780,0,.08]]], say:[1.4,1,['Hop, skip, jump!','La la la, off to the garden!']]},
 };
 const gait = a=>GAITS[a.name] || GAITS.robot;
-let lastStep = 0, lastWords = 0;
-function hush(){ if(window.speechSynthesis) speechSynthesis.cancel(); }
+let lastStep = 0, lastWords = 0, talking = null, lastTalker = -1;
+function hush(){ endTalk(talking); if(window.speechSynthesis) speechSynthesis.cancel(); }
 addEventListener('pagehide',hush);
-// one voice at a time, so that many walkers do not all shout together
+// while a friend is talking in Group walk, the steps wait and the music goes soft
+function quiet(on){ if(bus) bus.gain.value = on ? 0.15 : 1; }
+function endTalk(u){
+  if(!u || talking!==u) return;
+  talking = null; clearTimeout(u.spare); lastWords = performance.now(); quiet(false);
+}
+// whose turn is next: the friends on the land, one after another
+function nextTalker(){
+  for(let k=1;k<=actors.length;k++){
+    const i = (lastTalker+k)%actors.length;
+    if(actors[i].on){ lastTalker = i; return actors[i]; }
+  }
+}
+// one voice at a time. In Group walk everyone takes a turn, so each voice is heard clearly
 function speak(a){
-  const now = performance.now();
-  if(!soundOn || demo || !window.speechSynthesis || speechSynthesis.speaking || now-lastWords<2500) return;
+  const now = performance.now(), group = roaming==='all';
+  if(!soundOn || demo || !window.speechSynthesis || talking || speechSynthesis.speaking || now-lastWords<(group?900:2500)) return;
+  if(group) a = nextTalker() || a;
   lastWords = now;
   const [pitch,rate,words] = gait(a).say;
   a.line = ((a.line??-1)+1)%words.length;
   const u = new SpeechSynthesisUtterance(words[a.line]);
-  u.lang = 'en-US'; u.pitch = pitch; u.rate = rate; u.volume = 1;
+  u.lang = 'en-US'; u.volume = 1;
+  u.pitch = group ? clamp(pitch,0.6,1.7) : pitch; u.rate = group ? Math.min(rate,0.95) : rate; // very high, low or fast is hard to follow
+  if(group){
+    talking = u; quiet(true);
+    u.onend = u.onerror = ()=>endTalk(u);
+    u.spare = setTimeout(()=>endTalk(u),6000); // some phones never say they have finished
+  }
   speechSynthesis.speak(u);
 }
 function footfall(a){
   const now = performance.now();
-  if(now-lastStep<130) return;
+  if(talking || now-lastStep<130) return;
   lastStep = now; const [wave,notes] = gait(a).step; sound(a.name,notes,wave);
 }
 // while the child carries, turns or bends a character
@@ -758,6 +778,7 @@ function walkButton(){
   $('walkmode').querySelector('b').textContent = group ? 'Group walk' : 'Alone walk';
 }
 function setRoam(mode){
+  if(mode!==roaming){ hush(); lastTalker = -1; lastWords = 0; }
   roaming = mode; if(mode==='all') sameSpeed();
   actors.forEach(a=>{ a.pause = undefined; stopWalk(a); });
   if(mode) setPicked(false);

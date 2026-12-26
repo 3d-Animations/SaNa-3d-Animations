@@ -39,7 +39,7 @@ Read this before changing anything. The owner writes short messages in simple En
 - Settings has walk speed and size. Demo shows kids all functions. New starts again.
 - Background drop-down beside the home button (not in Settings). Remember the choice. Own pictures are saved in the app.
 - Welcome page: health tips, install and offline instructions, Listen button, Share button, Uninstall steps, how to get a new update.
-- Each character walks in its own way, with its own step sound and spoken lines (one voice at a time).
+- Each character walks in its own way, with its own step sound and spoken lines (one voice at a time; in Group walk each friend takes a turn, with steps and music quiet while it talks).
 - Make it lively and friendly: sounds (with off button), stars, gentle movement.
 
 ## Layout (standing rule: every page, now and later)
@@ -82,3 +82,4 @@ Applies to every device and both orientations.
 - V-0.12: in All walk the Speed button sets one speed for everyone.
 - V-0.13: Speed label, Alone walk / Group walk toggle and a Stop button.
 - V-0.14: packed top buttons on all screens for a bigger play area; Layout rule added.
+- V-0.15: in Group walk the friends speak one after another; steps and music give way to the voice.
