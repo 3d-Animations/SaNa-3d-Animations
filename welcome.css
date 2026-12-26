@@ -30,11 +30,14 @@ button{font:inherit;cursor:pointer;border:0;color:#483575;background:#fff7e9;bor
 .right h1{margin:0;font-size:52px;line-height:1;letter-spacing:-1px}
 .right h1 span{display:block;font-size:34px;color:#ffe79a}
 #shelf{display:flex;gap:22px;padding:2px 0}
-#welcome .cover{position:relative;width:168px;height:184px;padding:8px 8px 8px 18px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;border-radius:6px 14px 14px 6px;background:linear-gradient(90deg,#10276e 0 9px,#5d7fe0 9px 11px,#1d3fae 11px);box-shadow:4px 4px 0 #fff7e9,7px 8px 12px #2d174e88}
-.cover img{width:100%;height:100px;object-fit:cover;object-position:50% 45%;border-radius:8px;border:2px solid #ffe18c}
-.cover b{font-size:16px;line-height:1.15;color:#ffe45c;text-align:center}
-.cover small{font-size:11px}
-#welcome .cover.blank{justify-content:space-between;background:linear-gradient(90deg,#8a7a9c 0 9px,#cfc3dd 9px 11px,#f4eefb 11px);color:#483575;text-shadow:none}
+#welcome .cover{position:relative;width:200px;height:236px;padding:0;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;overflow:hidden;color:#fff;border-radius:16px;background:#1d3fae;border:3px solid #fff7e9;box-shadow:0 0 0 2px #9bb6e8,0 8px 14px #2d174e88}
+.cover .art{position:relative;display:block;flex:1;min-height:0}
+.cover img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+/* glossy title pill over the picture, and a band with the sub title, like a printed book cover */
+.cover .art b{position:absolute;top:6px;left:6px;right:6px;padding:5px 4px;border-radius:20px;font-size:20px;line-height:1.1;text-align:center;color:#ffe135;text-shadow:0 2px 2px #06164f;background:linear-gradient(#4f86ff,#0b3fd6 45%,#0a2fae);border:2px solid #0a2275;box-shadow:inset 0 3px 3px #ffffff66,0 3px 6px #0006}
+.cover::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,#fff5 0,#fff0 28%,#fff0 70%,#fff2)}
+.cover small{display:block;padding:9px 4px 10px;font-size:16px;text-align:center;color:#ffe9a8;background:linear-gradient(#2f62b8,#123478);text-shadow:0 2px 3px #0008}
+#welcome .cover.blank{justify-content:space-between;align-items:center;padding:14px 8px;background:linear-gradient(90deg,#8a7a9c 0 9px,#cfc3dd 9px 11px,#f4eefb 11px);color:#483575;text-shadow:none}
 .blank b{color:#483575}.blank span{font-size:62px;opacity:.35}
 .lockrow{display:flex;align-items:center;gap:8px}
 #welcome #lock{width:40px;height:40px;border-radius:50%;padding:0;background:#1f6b4f;border:2px solid #fff;font-size:18px;touch-action:none;-webkit-touch-callout:none;user-select:none}
@@ -111,3 +114,13 @@ button{font:inherit;cursor:pointer;border:0;color:#483575;background:#fff7e9;bor
 #tip{position:fixed;z-index:30;left:12px;right:12px;top:12px;max-width:420px;margin:auto;background:#fff;color:#1b1450;border-radius:16px;padding:14px;box-shadow:0 6px 20px #0004}
 @media print{html,body{height:auto;overflow:visible}body{background:#9a4fc4;-webkit-print-color-adjust:exact;print-color-adjust:exact}#tip{display:none}}
 #welcome #about{margin-left:auto}
+.tall #shelf{gap:16px}
+#welcome.tall .cover{width:152px;height:178px}
+.tall .cover .art b{font-size:15px;top:4px;left:4px;right:4px;padding:3px}
+.tall .cover small{font-size:13px;padding:5px 4px 6px}
+.cover.blank b{font-size:16px}.cover.blank small{background:none;color:#483575;text-shadow:none;font-size:12px;padding:0}
+/* wide screens: title on one line, to leave room for the covers */
+#welcome:not(.tall) .right h1{font-size:40px;white-space:nowrap}
+#welcome:not(.tall) .right h1 span{display:inline;font-size:inherit}
+#welcome:not(.tall) .cover{height:218px}
+#welcome:not(.tall) .right{gap:8px}

@@ -58,8 +58,8 @@ Read this before changing anything. The owner writes short messages in simple En
 ## Game books and sharing
 - The welcome page is one screen (no scrolling) that shows game books as covers; the last cover is always a blank "Coming soon".
 - Add a book, or a game inside a book, in `books.js`, then run `release.py`. The covers, book pages and WhatsApp card come from it. Also add it to the About window in `index.html`.
-- First book: "Just Super Robots".
-- Game controls are one row of six: Body, Joints, Parts, Speed, Reset, Sound (Music, Walk sounds).
+- First book: "Super Robots" (exactly these words, nothing else in the name).
+- Game controls are one row of seven: Body, Joints, Parts, Speed, All walk, Reset, Sound (Music, Walk sounds).
 - Send only the link. No long message above it (owner's choice, V-0.09).
 - Card and welcome page use this app's robot puppy logo, never the SaNaToddler logo.
 - Share panel also has a QR code (`assets/share-qr.png`, opens the app's address). Make a new one only if the address changes.
@@ -67,3 +67,8 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.08: share sends a message listing the games, with a puppy picture card, link and QR code.
 - V-0.09: share sends only the link; card and welcome picture use the robot puppy logo.
 - V-0.10: book-cover welcome page with About; one row of six game buttons; music; Reset stands everyone apart; Roam and size buttons removed.
+- V-0.11: book renamed to "Super Robots".
+- Book covers: glossy art with no text in the picture; the title pill and sub title band are drawn by the page. "Super Robots" has sub title "Walking Robots".
+- V-0.12: new glossy Super Robots cover made from the app's own 3D characters.
+- V-0.12: All walk button added to the game row.
+- V-0.12: in All walk the Speed button sets one speed for everyone.

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SaNa-3d-Animations</title>
 <!-- share card: written by release.py from books.js -->
-<meta name="description" content="Game books: Just Super Robots. Open in browser → Install → Play offline.">
+<meta name="description" content="Game books: Super Robots. Open in browser → Install → Play offline.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="SaNa-3d-Animations">
-<meta property="og:description" content="Game books: Just Super Robots. Open in browser → Install → Play offline.">
+<meta property="og:description" content="Game books: Super Robots. Open in browser → Install → Play offline.">
 <meta property="og:url" content="https://3d-animations.github.io/SaNa-3d-Animations/">
 <meta property="og:image" content="https://3d-animations.github.io/SaNa-3d-Animations/assets/share-robot.jpg">
 <meta property="og:image:width" content="1024">
@@ -65,12 +65,13 @@
 <div class="shade" id="aboutbox" hidden><div class="dlg" role="dialog" aria-label="About this project">
 <header><b>&#128220; About this project</b><button class="x" aria-label="Close">&#10006;</button></header><div class="scroll">
 <section class="card"><h2>SaNa 3D Animations</h2><p>3D game books for little hands</p><p class="quote">&ldquo;Little hands, happy discoveries.&rdquo;</p><p class="quote">Created with love for my grandchildren.</p><p>No ads, accounts or trackers. Optional sound, and offline play after the first online load.</p></section>
-<section class="card left-text"><h3>Book 1: Just Super Robots</h3><h4>Giant Robot Spin</h4><ul>
+<section class="card left-text"><h3>Book 1: Super Robots</h3><p>Walking Robots</p><h4>Giant Robot Spin</h4><ul>
 <li><b>Friends:</b> drag any of 9 friends onto the land and play with several together.</li>
 <li><b>Move and walk:</b> drag to move, or tap the land and the friend walks there.</li>
 <li><b>Turn and resize:</b> tap a friend, then pull its corners.</li>
 <li><b>Body, Joints, Parts:</b> change the colours of the chosen friend.</li>
 <li><b>Speed:</b> slow, medium, high and fast.</li>
+<li><b>All walk:</b> everyone on the land walks about at the chosen speed; tap again to stop.</li>
 <li><b>Reset:</b> everyone stands apart, without touching.</li>
 <li><b>Sound:</b> background music and walking sounds.</li></ul><p>Book 2: coming soon.</p></section>
 <section class="card left-text" id="news">
@@ -115,7 +116,7 @@ const $ = id=>document.getElementById(id);
 // the welcome page is one screen: it is drawn at a fixed size, then fitted to the device
 const welcome = $('welcome');
 function fit(){
-  const w = innerWidth, h = innerHeight, tall = h>w, k = Math.min(w/(tall?390:1180), h/(tall?780:690), 1.7);
+  const w = innerWidth, h = innerHeight, tall = h>w, k = Math.min(w/(tall?390:1180), h/(tall?800:720), 1.7);
   welcome.classList.toggle('tall',tall);
   Object.assign(welcome.style,{width:w/k+'px', height:h/k+'px', transform:'scale('+k+')'});
 }
@@ -126,7 +127,8 @@ const make = (tag,cls,text)=>{ const e = document.createElement(tag); if(cls) e.
 const picture = src=>{ const i = make('img'); i.src = src; i.alt = ''; return i; };
 BOOKS.forEach((book,n)=>{
   const b = make('button','cover');
-  b.append(picture(book.cover), make('b','',book.name), make('small','',book.games.length+(book.games.length>1?' games':' game')));
+  const art = make('span','art'); art.append(picture(book.cover), make('b','',book.name));
+  b.append(art, make('small','',book.subtitle));
   b.onclick = ()=>enter(n);
   $('shelf').insertBefore(b,$('shelf').querySelector('.blank'));
 });

@@ -105,4 +105,7 @@ body.full #full{opacity:.45}
 #tools .sw{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px #0008;box-sizing:border-box}
 #sounds{position:absolute;top:calc(100% + 8px);right:0;display:grid;gap:8px;width:max-content;background:#fff;border-radius:16px;padding:10px;box-shadow:0 6px 20px #0005}
 @media (max-width:480px){#tools{gap:3px;padding-left:4px;padding-right:4px}#tools>button,#tools .drop>button{width:54px;height:50px}#tools b{font-size:10px}}
+@media (max-width:480px){#tools>button,#tools .drop>button{width:48px}#tools b{font-size:9px}}
+@media (max-width:380px){#tools>button,#tools .drop>button{width:46px}}
 @media (max-height:500px){#tools>button,#tools .drop>button{height:40px;gap:0}#tools i{font-size:17px;line-height:19px}#tools .sw{width:18px;height:18px}#tools b{font-size:10px}}
+#tools>button[aria-pressed=true]{background:#1f6b4f;color:#fff}

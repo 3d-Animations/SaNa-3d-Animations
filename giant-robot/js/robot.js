@@ -378,7 +378,7 @@ function stopDemo(){
 }
 $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
-  closeMenus(); tipOff(); setPicked(false);
+  closeMenus(); tipOff(); setRoam(false); setPicked(false);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
   hero.on = true; hero.obj.visible = hero.blob.visible = true; select(hero); marks(); resetRobot();
   demo = {colour:hero.pick.body}; showStep(0);
@@ -416,7 +416,7 @@ function resetRobot(){
 }
 // New: friends go home to the row, the robot starts again
 $('new').onclick = ()=>{
-  stopDemo(); actors.slice(1).forEach(a=>leave(a));
+  stopDemo(); setRoam(false); actors.slice(1).forEach(a=>leave(a));
   hero.on = true; hero.obj.visible = hero.blob.visible = true;
   select(hero); setPicked(false); setSize(0.7); marks(); resetRobot();
 };
@@ -434,7 +434,7 @@ function groundAt(x,y){
 function walkTo(x,y,a=cur){
   if(a.hello){ endHello(a); a.hello = 0; }
   upright(a); if(!a.goal){ footfall(a); speak(a); } rest(a); a.goal = groundAt(x,y);
-  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = true;
+  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !roaming;
 }
 function stopWalk(a=cur){
   if(!a.goal) return;
@@ -661,7 +661,7 @@ const SPEEDS = [2.4,4.2,6.2,8.6], PACES = {2.4:'Slow', 4.2:'Medium', 6.2:'High',
 $('pace').onclick = ()=>{
   let n = Math.max(0,SPEEDS.indexOf(cur.speed));
   if(n===SPEEDS.length-1) cur.up = false; else if(n===0) cur.up = true;
-  cur.speed = SPEEDS[n+(cur.up?1:-1)]; buttons();
+  cur.speed = SPEEDS[n+(cur.up?1:-1)]; if(roaming) sameSpeed(); buttons();
 };
 function select(a){ cur = a; buttons(); }
 const byName = n=>actors.find(a=>a.name===n);
@@ -673,7 +673,7 @@ function feetAt(x,y){
   return new THREE.Vector3(ray.ray.origin.x+ray.ray.direction.x*t,0,z);
 }
 function arrange(){
-  stopDemo(); setPicked(false);
+  stopDemo(); setRoam(false); setPicked(false);
   const all = actors.filter(a=>a.on); if(!all.length) return;
   // every row stands on the ground, between the far grass and the front of the screen
   const rows = Math.min(3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
@@ -696,7 +696,7 @@ function arrange(){
 $('reset').onclick = arrange;
 function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); }
 function enter(a,x,y){
-  stopWalk(a); rest(a); a.on = true; a.obj.visible = a.blob.visible = true;
+  stopWalk(a); rest(a); if(roaming){ a.speed = cur.speed; a.up = cur.up; } a.on = true; a.obj.visible = a.blob.visible = true;
   a.obj.rotation.set(0,a.turned||0,0); a.obj.position.copy(groundAt(x,y)); place(a);
   select(a); setPicked(true); marks(); sayHello(a);
 }
@@ -746,6 +746,25 @@ function wheel(angle){
   cur.obj.position.copy(c.sub(off())); place();
 }
 
+// All walk: everyone on the land walks about, until the button is tapped again
+let roaming = false;
+function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; a.up = cur.up; }); } // All walk: one speed for everyone
+function setRoam(on){
+  if(on) sameSpeed();
+  roaming = on; $('allwalk').setAttribute('aria-pressed',on);
+  $('allwalk').querySelector('b').textContent = on ? 'Stop' : 'All walk';
+  actors.forEach(a=>{ a.pause = undefined; if(!on) stopWalk(a); });
+  if(on) setPicked(false);
+}
+$('allwalk').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(!roaming); };
+function roam(a,dt){
+  if(!roaming || !a.on || a.goal || a.hello || demo) return;
+  if((picked && a===cur) || (drag && a===cur) || pinch) return; // it waits while the child holds it
+  a.pause = (a.pause ?? Math.random())-dt;
+  if(a.pause>0) return;
+  a.pause = 0.4+Math.random()*1.6;
+  walkTo(innerWidth*(0.08+Math.random()*0.84), innerHeight*(0.62+Math.random()*0.32), a);
+}
 // the rectangle round the chosen one: pull a corner to resize, touch outside to set
 const frame = $('frame');
 function setPicked(on){ picked = on; active = performance.now(); if(!on) frame.hidden = true; }
@@ -893,7 +912,7 @@ addEventListener('resize',resize); resize(); place(); marks(); buttons();
 let last = 0;
 renderer.setAnimationLoop(t=>{
   const dt = Math.min(0.1,(t-last)/1000); last = t;
-  actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); });
+  actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); else roam(a,dt); });
   actors.forEach(a=>{
     if(a.spinner) a.spinner.rotation.z += dt*(a.goal?9:2);
     if(!a.on) return;
