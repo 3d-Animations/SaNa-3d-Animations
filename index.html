@@ -105,7 +105,7 @@
 </section></div></div></div>
 <div class="shade" id="sumbox" hidden><form class="dlg small" id="sumform" aria-label="Grown-up sum"><header><b>Grown-up sum</b><button type="button" class="x" aria-label="Close">&#10006;</button></header><p id="sumtext"></p><input id="answer" type="number" inputmode="numeric" autocomplete="off" aria-label="Answer"><button type="submit">OK</button></form></div>
 <main id="book" hidden>
-<header><button id="back" aria-label="Back to welcome page">&#127968;</button><h1 id="bookname"></h1></header>
+<header><button id="back" aria-label="Back to welcome page">&#127968;</button><h1><span>SaNa </span>3D Animations</h1></header>
 <div id="pages"></div>
 </main>
 <div id="tip" role="status" hidden></div>
@@ -141,13 +141,15 @@ function show(){
   welcome.hidden = !!book; $('book').hidden = !book; $('tip').hidden = true;
   document.querySelectorAll('.shade').forEach(s=>s.hidden = true);
   if(!book) return;
-  $('bookname').textContent = book.name; $('pages').textContent = '';
-  book.games.forEach(g=>{
-    const a = make('a','game'); a.href = g.url;
-    a.append(picture(g.picture), make('b','',g.name), make('span','',g.about));
+  $('pages').textContent = '';
+  // the same covers as the welcome page: the book's own cover and titles, then the "Coming soon" book
+  book.games.forEach((g,i)=>{
+    const a = make('a','cover'); a.href = g.url; a.setAttribute('aria-label','Play '+g.name);
+    const art = make('span','art'); art.append(picture(i ? g.picture : book.cover), make('b','',i ? g.name : book.name));
+    a.append(art, make('small','',i ? g.about : book.subtitle));
     $('pages').append(a);
   });
-  $('pages').append(make('div','game soon','More games soon'));
+  $('pages').append(document.querySelector('#shelf .blank').cloneNode(true));
 }
 const openBook = n=>location.hash = 'book'+(n?n+1:'');
 $('back').onclick = ()=>location.hash = '';
