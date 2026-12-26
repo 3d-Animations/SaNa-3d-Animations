@@ -105,7 +105,34 @@ body.full #full{opacity:.45}
 #tools .sw{width:26px;height:26px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px #0008;box-sizing:border-box}
 #sounds{position:absolute;top:calc(100% + 8px);right:0;display:grid;gap:8px;width:max-content;background:#fff;border-radius:16px;padding:10px;box-shadow:0 6px 20px #0005}
 @media (max-width:480px){#tools{gap:3px;padding-left:4px;padding-right:4px}#tools>button,#tools .drop>button{width:54px;height:50px}#tools b{font-size:10px}}
-@media (max-width:480px){#tools>button,#tools .drop>button{width:48px}#tools b{font-size:9px}}
-@media (max-width:380px){#tools>button,#tools .drop>button{width:46px}}
+@media (max-width:640px){#tools{gap:3px;padding-left:3px;padding-right:3px}#tools>button,#tools .drop>button{width:calc((100vw - 38px)/8);max-width:64px;height:54px}#tools b{font-size:9px;text-align:center}}
 @media (max-height:500px){#tools>button,#tools .drop>button{height:40px;gap:0}#tools i{font-size:17px;line-height:19px}#tools .sw{width:18px;height:18px}#tools b{font-size:10px}}
 #tools>button[aria-pressed=true]{background:#1f6b4f;color:#fff}
+
+/* LAYOUT RULE (see AGENTS.md): every row is filled before a new one starts, so the play area stays as big as possible.
+   The header's groups dissolve into one wrapping flow; the tips take whatever room is left. */
+#top{--w:56px;--h:52px}
+body:not(.full) #top{display:flex;flex-wrap:wrap;align-items:stretch;align-content:flex-start;gap:4px;padding:4px;padding-top:calc(4px + env(safe-area-inset-top));background:#dbeff2e6;border-bottom:2px solid #c9b98f;box-sizing:border-box}
+body:not(.full) #head,body:not(.full) #bubble,body:not(.full) #friends,body:not(.full) #tools{display:contents}
+body:not(.full) #top h1,body:not(.full) #brand,body:not(.full) #head>.face{display:none}
+#top .drop{position:static;display:flex}
+#top #head>.round,#top #head>.drop,#top #head>#full,#top #sana,#top #friends>button,#top #demo,#top #new,#top #tools>button,#top #tools>.drop{flex:1 0 var(--w);min-width:0;max-width:calc(var(--w)*1.7);height:var(--h);margin:0;box-sizing:border-box;pointer-events:auto}
+#top #head>.round{width:auto;border-radius:14px}
+#top .drop>button{width:100%!important;max-width:none!important;height:100%!important;min-height:0;margin:0;padding:2px!important}
+#top #sana{width:auto;border-radius:14px;padding:0}
+#top #sana img{width:calc(var(--h) - 22px);height:calc(var(--h) - 22px)}
+#top #head>.livev,#top #head>#update,#top #head>.drop+.upd~.drop{flex:1.4 0 calc(var(--w)*1.4);max-width:calc(var(--w)*2.4);height:var(--h);min-width:0;margin:0;padding:2px 4px;box-sizing:border-box;justify-content:center;text-align:center;white-space:normal;line-height:1.1;pointer-events:auto}
+#top #head>.upd~.drop{padding:0}
+#top #demo,#top #new{padding:2px;font-size:13px;line-height:1.15}
+#top #tools>button{width:auto}
+#top #sound{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#fff}
+#top #sound[aria-expanded=true]{background:#1f6b4f}
+#top #say{order:9;flex:100 1 110px;min-width:0;max-width:none;margin:0;align-self:center;box-sizing:border-box}
+#top #how,#top #bgs,#top #sounds{position:absolute;top:calc(100% + 4px);max-height:65vh;overflow:auto;z-index:8}
+#top #how,#top #bgs{left:6px;right:auto}
+#top #sounds{right:6px;left:auto}
+body.full #top .drop{display:none}
+@media (max-width:600px){#top{--w:38px;--h:44px}#top #head>.livev,#top #head>#update,#top #head>.upd~.drop>button{font-size:10px!important}#top #demo,#top #new{font-size:10px}#top #say{font-size:14px;padding:3px 8px}}
+@media (max-height:500px){#top{--w:40px;--h:40px;gap:3px;padding-bottom:3px}#top #sana img{width:22px;height:22px}#top #sana small{display:none}#top #demo,#top #new,#top #head>.livev,#top #head>#update,#top #head>.upd~.drop>button{font-size:10px!important}#top #say{font-size:13px;padding:2px 8px}}
+@media (max-width:600px){#top #tools i{font-size:18px;line-height:20px}#top #tools .sw{width:21px;height:21px}#top #tools b{line-height:1}}
+#top #bgbtn span{display:none}

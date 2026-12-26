@@ -348,6 +348,7 @@ const STEPS = [
     point([x+(innerWidth*0.75-x)*t, y+(innerHeight*0.8-y)*t]); }],
   ['\u2795 Tap me, then pull a corner to resize', 3, ()=>point(chest())],
   ['\u{1F6B6} Speed: slow, medium, high, fast', 3, ()=>point(onButton('pace'))],
+  ['\u{1F46A} Alone walk or Group walk, then Stop', 3, ()=>point(onButton('walkmode'))],
   ['\u21BA Reset: everyone stands apart', 3, ()=>point(onButton('reset'))],
   ['\u{1F50A} Sound: music and walking sounds', 3, ()=>point(onButton('sound'))],
   ['\u21BA Tap New to start again', 3, ()=>point(onButton('new'))],
@@ -378,7 +379,7 @@ function stopDemo(){
 }
 $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
-  closeMenus(); tipOff(); setRoam(false); setPicked(false);
+  closeMenus(); tipOff(); setRoam(null); setPicked(false);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
   hero.on = true; hero.obj.visible = hero.blob.visible = true; select(hero); marks(); resetRobot();
   demo = {colour:hero.pick.body}; showStep(0);
@@ -416,7 +417,7 @@ function resetRobot(){
 }
 // New: friends go home to the row, the robot starts again
 $('new').onclick = ()=>{
-  stopDemo(); setRoam(false); actors.slice(1).forEach(a=>leave(a));
+  stopDemo(); setRoam(null); actors.slice(1).forEach(a=>leave(a));
   hero.on = true; hero.obj.visible = hero.blob.visible = true;
   select(hero); setPicked(false); setSize(0.7); marks(); resetRobot();
 };
@@ -635,6 +636,7 @@ function friend(name){
 }
 Object.keys(FRIENDS).forEach(friend);
 // colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
+const SPEEDS = [2.4,4.2,6.2,8.6], PACES = {2.4:'Slow', 4.2:'Medium', 6.2:'High', 8.6:'Fast'};
 const ZONES = ['body','joints','parts'];
 const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
 actors.forEach(a=>{
@@ -648,7 +650,10 @@ function setColour(a,zone,i){
 }
 function buttons(){ // the row shows the chosen one's colours and speed
   ZONES.forEach(z=>$('c'+z).querySelector('.sw').style.background = '#'+cur.zones[z][0].color.getHexString());
-  $('pace').querySelector('b').textContent = PACES[cur.speed] || 'Medium';
+  // the picture shows the step: tortoise, walker, runner, rocket
+  const step = Math.max(0,SPEEDS.indexOf(cur.speed));
+  $('pace').querySelector('i').textContent = ['\u{1F422}','\u{1F6B6}','\u{1F3C3}','\u{1F680}'][step];
+  $('pace').setAttribute('aria-label','Speed: '+PACES[SPEEDS[step]]);
 }
 ZONES.forEach(z=>$('c'+z).onclick = ()=>{
   let i = (cur.pick[z]+1)%palette.length;
@@ -657,13 +662,12 @@ ZONES.forEach(z=>$('c'+z).onclick = ()=>{
   setColour(cur,z,i);
 });
 // walk speed: slow, medium, high, fast, then back down again
-const SPEEDS = [2.4,4.2,6.2,8.6], PACES = {2.4:'Slow', 4.2:'Medium', 6.2:'High', 8.6:'Fast'};
 $('pace').onclick = ()=>{
   let n = Math.max(0,SPEEDS.indexOf(cur.speed));
   if(n===SPEEDS.length-1) cur.up = false; else if(n===0) cur.up = true;
-  cur.speed = SPEEDS[n+(cur.up?1:-1)]; if(roaming) sameSpeed(); buttons();
+  cur.speed = SPEEDS[n+(cur.up?1:-1)]; if(roaming==='all') sameSpeed(); buttons();
 };
-function select(a){ cur = a; buttons(); }
+function select(a){ if(roaming==='alone' && a!==cur) stopWalk(cur); cur = a; buttons(); }
 const byName = n=>actors.find(a=>a.name===n);
 // Reset: everyone on the land stands in their own space, in rows, not touching
 function feetAt(x,y){
@@ -673,7 +677,7 @@ function feetAt(x,y){
   return new THREE.Vector3(ray.ray.origin.x+ray.ray.direction.x*t,0,z);
 }
 function arrange(){
-  stopDemo(); setRoam(false); setPicked(false);
+  stopDemo(); setRoam(null); setPicked(false);
   const all = actors.filter(a=>a.on); if(!all.length) return;
   // every row stands on the ground, between the far grass and the front of the screen
   const rows = Math.min(3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
@@ -696,7 +700,7 @@ function arrange(){
 $('reset').onclick = arrange;
 function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); }
 function enter(a,x,y){
-  stopWalk(a); rest(a); if(roaming){ a.speed = cur.speed; a.up = cur.up; } a.on = true; a.obj.visible = a.blob.visible = true;
+  stopWalk(a); rest(a); if(roaming==='all'){ a.speed = cur.speed; a.up = cur.up; } a.on = true; a.obj.visible = a.blob.visible = true;
   a.obj.rotation.set(0,a.turned||0,0); a.obj.position.copy(groundAt(x,y)); place(a);
   select(a); setPicked(true); marks(); sayHello(a);
 }
@@ -706,10 +710,8 @@ function leave(a){
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
   marks();
 }
-function overRow(x,y){
-  const r = $('friends').getBoundingClientRect();
-  return r.width>0 && y<r.bottom+6 && x>r.left-20 && x<r.right+20;
-}
+// letting go anywhere on the top buttons sends a friend home
+function overRow(x,y){ return y<$('top').getBoundingClientRect().bottom+6; }
 
 // drag a thumbnail down onto the land (or just tap it)
 document.querySelectorAll('#friends button').forEach(btn=>{
@@ -746,19 +748,25 @@ function wheel(angle){
   cur.obj.position.copy(c.sub(off())); place();
 }
 
-// All walk: everyone on the land walks about, until the button is tapped again
-let roaming = false;
-function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; a.up = cur.up; }); } // All walk: one speed for everyone
-function setRoam(on){
-  if(on) sameSpeed();
-  roaming = on; $('allwalk').setAttribute('aria-pressed',on);
-  $('allwalk').querySelector('b').textContent = on ? 'Stop' : 'All walk';
-  actors.forEach(a=>{ a.pause = undefined; if(!on) stopWalk(a); });
-  if(on) setPicked(false);
+// Alone walk: the chosen one walks about. Group walk: everyone does. Stop ends both
+let roaming = null; // null, 'alone' or 'all'
+function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; a.up = cur.up; }); } // a group walks at one speed
+function walkButton(){
+  const group = roaming==='all';
+  $('walkmode').setAttribute('aria-pressed',!!roaming);
+  $('walkmode').querySelector('i').textContent = group ? '\u{1F46A}' : '\u{1F6B6}';
+  $('walkmode').querySelector('b').textContent = group ? 'Group walk' : 'Alone walk';
 }
-$('allwalk').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(!roaming); };
+function setRoam(mode){
+  roaming = mode; if(mode==='all') sameSpeed();
+  actors.forEach(a=>{ a.pause = undefined; stopWalk(a); });
+  if(mode) setPicked(false);
+  walkButton(); buttons();
+}
+$('walkmode').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(roaming==='alone' ? 'all' : 'alone'); };
+$('stopwalk').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(null); };
 function roam(a,dt){
-  if(!roaming || !a.on || a.goal || a.hello || demo) return;
+  if(!roaming || (roaming==='alone' && a!==cur) || !a.on || a.goal || a.hello || demo) return;
   if((picked && a===cur) || (drag && a===cur) || pinch) return; // it waits while the child holds it
   a.pause = (a.pause ?? Math.random())-dt;
   if(a.pause>0) return;

@@ -31,6 +31,8 @@ One play mode: what your finger does decides what the robot does.
 | Drag a ↻ corner round in a circle | Turns it like a wheel |
 | **Body**, **Joints**, **Parts** | Change the colours of the chosen friend |
 | **Speed** | Slow, medium, high, fast, then back down |
+| **Alone walk** / **Group walk** | Tap to switch: the chosen friend, or everyone |
+| **Stop** | Ends the walking |
 | **Reset** | Everyone stands apart, not touching |
 | **Sound** | Background music and walking sounds, each on or off |
 | While a character moves | It walks in its own way, with its own sounds and voice |

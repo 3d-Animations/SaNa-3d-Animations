@@ -42,6 +42,14 @@ Read this before changing anything. The owner writes short messages in simple En
 - Each character walks in its own way, with its own step sound and spoken lines (one voice at a time).
 - Make it lively and friendly: sounds (with off button), stars, gentle movement.
 
+## Layout (standing rule: every page, now and later)
+Applies to every device and both orientations.
+- Fill each row before starting a new one. No free space beside one row while the next item sits on a new row.
+- Never leave a single button or picture alone on a row when it can share one. Let items flow together and grow to fill the width.
+- The play area (canvas) comes first: keep headers and toolbars as short as possible; text such as tips takes only leftover room.
+- New corrections and updates from the owner are written into this file.
+- Check new pages at 1366x720, 1920x960, 390x780, 360x640, 780x360 and 640x360.
+
 ## Content rules
 - Our own characters only. No Marvel, DC or other owned characters, pictures or look-alikes.
 - No photos of real children in this public app without the owner confirming the parents agree.
@@ -59,7 +67,7 @@ Read this before changing anything. The owner writes short messages in simple En
 - The welcome page is one screen (no scrolling) that shows game books as covers; the last cover is always a blank "Coming soon".
 - Add a book, or a game inside a book, in `books.js`, then run `release.py`. The covers, book pages and WhatsApp card come from it. Also add it to the About window in `index.html`.
 - First book: "Super Robots" (exactly these words, nothing else in the name).
-- Game controls are one row of seven: Body, Joints, Parts, Speed, All walk, Reset, Sound (Music, Walk sounds).
+- Game controls stay together as eight buttons, in this order: Body, Joints, Parts, Speed, Alone walk / Group walk (one toggle), Stop, Reset, Sound (Music, Walk sounds).
 - Send only the link. No long message above it (owner's choice, V-0.09).
 - Card and welcome page use this app's robot puppy logo, never the SaNaToddler logo.
 - Share panel also has a QR code (`assets/share-qr.png`, opens the app's address). Make a new one only if the address changes.
@@ -72,3 +80,5 @@ Read this before changing anything. The owner writes short messages in simple En
 - V-0.12: new glossy Super Robots cover made from the app's own 3D characters.
 - V-0.12: All walk button added to the game row.
 - V-0.12: in All walk the Speed button sets one speed for everyone.
+- V-0.13: Speed label, Alone walk / Group walk toggle and a Stop button.
+- V-0.14: packed top buttons on all screens for a bigger play area; Layout rule added.

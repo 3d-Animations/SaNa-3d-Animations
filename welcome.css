@@ -124,3 +124,7 @@ button{font:inherit;cursor:pointer;border:0;color:#483575;background:#fff7e9;bor
 #welcome:not(.tall) .right h1 span{display:inline;font-size:inherit}
 #welcome:not(.tall) .cover{height:218px}
 #welcome:not(.tall) .right{gap:8px}
+/* LAYOUT RULE (see AGENTS.md): no button left alone on a new row */
+.tall .bar{flex-wrap:nowrap}
+.tall .bar button,.tall .bar .livev{flex:1 1 auto;min-width:0;white-space:normal;line-height:1.15;justify-content:center;padding:4px 3px}
+.sharing button,.sharing a{flex:1 1 auto}
