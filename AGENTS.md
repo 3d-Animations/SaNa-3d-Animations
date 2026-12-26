@@ -71,7 +71,7 @@ Applies to every device and both orientations.
 - The welcome page is one screen (no scrolling) that shows game books as covers; the last cover is always a blank "Coming soon". The page inside a book uses the same main title, covers and "Coming soon" book.
 - Add a book, or a game inside a book, in `books.js`, then run `release.py`. The covers, book pages and WhatsApp card come from it. Also add it to the About window in `index.html`.
 - First book: "Super Robots" (exactly these words, nothing else in the name).
-- Game controls stay together as eleven buttons, in this order: Body, Joints, Parts, Speed, Alone walk / Group walk (one toggle), Stop, Dance, Reset, Clone, Remove, Sound (Music, Walk sounds).
+- Game controls stay together as ten buttons, in this order: Body, Joints, Parts, Speed, Walk (one tab: Alone walk, Group walk, stop; says Stop while dancing), Dance, Reset, Clone, Remove, Sound (Music, Walk sounds).
 - Send only the link. No long message above it (owner's choice, V-0.09).
 - Card and welcome page use this app's robot puppy logo, never the SaNaToddler logo.
 - Share panel also has a QR code (`assets/share-qr.png`, opens the app's address). Make a new one only if the address changes.
@@ -101,3 +101,4 @@ Layout rule added.
 - V-0.21: the All tab says "All Friends" in words, no emoji.
 - V-0.22: Dance tab gives a different dance and tab colour on each tap, repeating round the eight dances; Stop ends it.
 - V-0.23: walking is step sounds only, each friend its own, heard in turns; tips bar hidden in walk modes; background tab says "Upload Image".
+- V-0.24: walking is one tab only: Walk, then Alone walk, then Group walk, then stop. No separate Stop tab.

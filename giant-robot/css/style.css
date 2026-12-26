@@ -168,11 +168,11 @@ body:has(#say.quiet) #top #bubble #sana{background:#d9dee4}
 #top #tools #pace[data-step=Medium]{background:#fff1a8}
 #top #tools #pace[data-step=Normal]{background:#ffd29d}
 #top #tools #pace[data-step=Fast]{background:#ffa8a8}
-#top #tools #walkmode{background:#c5f6fa;color:#14363a}
+#top #tools #walkmode{background:#8ce99a;color:#14363a}
+#top #tools #walkmode[data-mode=dance]{background:#ff8787}
 #top #tools #walkmode[data-mode=alone]{background:#0b7285;color:#fff}
 #top #tools #walkmode[data-mode=all]{background:#6a3fc4;color:#fff}
-#top #tools #stopwalk[data-go=stop]{background:#ff8787}
-#top #tools #stopwalk[data-go=walk]{background:#8ce99a}
+
 #top #tools #reset{background:#ffd6e7}
 #top #tools #clone{background:#99e9f2}
 #top #tools #remove{background:#ffc9a9}

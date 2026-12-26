@@ -31,12 +31,11 @@ One play mode: what your finger does decides what the robot does.
 | Drag a ↻ corner round in a circle | Turns it like a wheel |
 | **Body**, **Joints**, **Parts** | Change the colours of the chosen friend |
 | **All Friends** | Every friend comes to the land at once; picking one by one still works |
-| **Dance** | Each tap: Hands up, Wave, Kicks, Head, Bow, Twist, Slide, Jump, then round again; Stop ends it |
+| **Dance** | Each tap: Hands up, Wave, Kicks, Head, Bow, Twist, Slide, Jump, then round again; the walk tab says Stop to end it |
 | **Clone** | One more of the chosen friend (up to 20 on the land) |
 | **Remove** | Sends the chosen friend back to the top row |
 | **Speed** | The tab shows Slow, Medium, Normal or Fast; each tap goes to the next, then round again |
-| **Alone walk** / **Group walk** | Tap to switch: the chosen friend, or everyone |
-| **Stop / Walk** | One tab: Stop while anyone walks, Walk to start the same walk again |
+| **Walk** | One tab: first tap Alone walk, next tap Group walk, next tap stops |
 | **Reset** | Everyone stands apart, not touching |
 | **Sound** | Background music and walking sounds, each on or off |
 | While a character moves | It walks in its own way, with its own sounds and voice |

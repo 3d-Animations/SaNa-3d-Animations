@@ -351,7 +351,7 @@ const STEPS = [
     point([x+(innerWidth*0.75-x)*t, y+(innerHeight*0.8-y)*t]); }],
   ['\u2795 Tap me, then pull a corner to resize', 3, ()=>point(chest())],
   ['\u{1F6B6} Speed: Slow, Medium, Normal, Fast', 3, ()=>point(onButton('pace'))],
-  ['\u{1F46A} Alone walk or Group walk, Stop and Walk', 3, ()=>point(onButton('walkmode'))],
+  ['\u{1F46A} One tab: Alone walk, Group walk, stop', 3, ()=>point(onButton('walkmode'))],
   ['\u21BA Reset: everyone stands apart', 3, ()=>point(onButton('reset'))],
   ['\u{1F50A} Sound: music and walking sounds', 3, ()=>point(onButton('sound'))],
   ['\u21BA Tap New to start again', 3, ()=>point(onButton('new'))],
@@ -420,7 +420,7 @@ function resetRobot(){
 }
 // New: friends go home to the row, the robot starts again
 $('new').onclick = ()=>{
-  stopDemo(); setRoam(null); lastRoam = 'alone'; actors.slice(1).forEach(a=>leave(a));
+  stopDemo(); setRoam(null); actors.slice(1).forEach(a=>leave(a));
   hero.on = true; hero.obj.visible = hero.blob.visible = true;
   select(hero); setPicked(false); setSize(0.7); marks(); resetRobot();
 };
@@ -915,17 +915,23 @@ function wheel(angle){
   cur.obj.position.copy(c.sub(off())); place();
 }
 
-// Alone walk: the chosen one walks about. Group walk: everyone does. Stop ends both
+// Alone walk: the chosen one walks about. Group walk: everyone does. a third tap stops
 let roaming = null; // null, 'alone' or 'all'
 function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; }); } // a group walks at one speed
+// one tab for walking. It says what is on now: Walk (nothing), Alone walk, Group walk, or Stop while dancing
+let shownWalk = null;
 function walkButton(){
-  const group = roaming==='all';
-  $('walkmode').setAttribute('aria-pressed',!!roaming);
-  $('walkmode').dataset.mode = roaming || 'off';
-  $('walkmode').querySelector('i').textContent = group ? '\u{1F46A}' : '\u{1F6B6}';
-  $('walkmode').querySelector('b').textContent = group ? 'Group walk' : 'Alone walk';
+  const mode = dance ? 'dance' : roaming || 'off';
+  if(mode===shownWalk) return;
+  shownWalk = mode;
+  const b = $('walkmode');
+  b.dataset.mode = mode;
+  b.setAttribute('aria-pressed',!!roaming);
+  b.querySelector('i').textContent = {off:'\u{1F6B6}', alone:'\u{1F6B6}', all:'\u{1F46A}', dance:'\u{1F6D1}'}[mode];
+  b.querySelector('b').textContent = {off:'Walk', alone:'Alone walk', all:'Group walk', dance:'Stop'}[mode];
+  b.setAttribute('aria-label', {off:'Start Alone walk', alone:'Alone walk is on: tap for Group walk', all:'Group walk is on: tap to stop', dance:'Stop dancing'}[mode]);
 }
-// Dance: each tap of the tab gives the next dance, round and round; the Stop tab ends the dancing
+// Dance: each tap of the tab gives the next dance, round and round; the walk tab says Stop and ends the dancing
 const DANCES = ['Hands up','Wave','Kicks','Head','Bow','Twist','Slide','Jump'];
 let dance = 0, beatTime = 0; // 0: nobody is dancing, 1 to 8: the dance in DANCES
 function setDance(n){
@@ -970,34 +976,26 @@ function playDance(dt){
     danceStep(a,beatTime*4.2*Math.max(0.6,Math.min(1.8,a.speed/MEDIUM)));
   });
 }
-let lastRoam = 'alone', shownStop = null;
-function stopButton(){
-  const going = !!roaming || !!dance || actors.some(a=>a.on && a.goal);
-  if(going===shownStop) return;
-  shownStop = going;
-  $('stopwalk').dataset.go = going ? 'stop' : 'walk';
-  $('stopwalk').querySelector('i').textContent = going ? '\u{1F6D1}' : '\u{1F6B6}';
-  $('stopwalk').querySelector('b').textContent = going ? 'Stop' : 'Walk';
-  $('stopwalk').setAttribute('aria-label', going ? 'Stop walking' : 'Walk again');
-}
 function setRoam(mode){
   setDance(0); // walking, Stop, Reset and New end a dance
-  if(mode) lastRoam = mode;
   if(mode!==roaming){ hush(); stepper = null; lastStepper = -1; }
   roaming = mode; if(mode==='all') sameSpeed();
   actors.forEach(a=>{ a.pause = undefined; stopWalk(a); });
   if(mode) setPicked(false);
-  walkButton(); buttons(); stopButton();
+  walkButton(); buttons();
 }
 $('dance').onclick = ()=>{
   stopDemo(); closeMenus();
   if(!actors.some(a=>a.on)) return;
   const next = dance%DANCES.length+1; // after the last dance comes the first again
-  setRoam(null); setPicked(false); setDance(next); stopButton();
+  setRoam(null); setPicked(false); setDance(next); walkButton();
   sound('sky');
 };
-$('walkmode').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(roaming==='alone' ? 'all' : 'alone'); };
-$('stopwalk').onclick = ()=>{ stopDemo(); closeMenus(); stopButton(); setRoam(shownStop ? null : lastRoam); };
+// each tap: Alone walk, then Group walk, then stop. While dancing, a tap stops the dance
+$('walkmode').onclick = ()=>{
+  stopDemo(); closeMenus();
+  setRoam(dance ? null : !roaming ? 'alone' : roaming==='alone' ? 'all' : null);
+};
 function roam(a,dt){
   if(!roaming || (roaming==='alone' && a!==cur) || !a.on || a.goal || a.hello || demo) return;
   if((picked && a===cur) || (drag && a===cur) || pinch) return; // it waits while the child holds it
@@ -1169,7 +1167,7 @@ renderer.setAnimationLoop(t=>{
   if(demo) playDemo(dt);
   drawFrame();
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));
-  stopButton();
+  walkButton();
   if(bus) bus.gain.value = actors.some(a=>a.on && a.goal) ? 0.35 : 1; // the steps come through
   $('say').classList.toggle('walking',!!roaming);
   $('remove').disabled = !cur.on;
