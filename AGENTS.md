@@ -93,3 +93,4 @@ Applies to every device and both orientations.
 - V-0.18: new own friends Gold Guard and Dino Bot; Remove tab; speeds step by equal ratios (x1.6) and legs and wings keep the same time.
 - V-0.18: every tab has its own colour and changes colour when it switches; Kitty friend; Clone tab repeats the chosen friend.
 - V-0.19: the page inside a book shows the same cover, titles and "Coming soon" book as the welcome page.
+- V-0.20: All tab places every friend at once, each in its own place.

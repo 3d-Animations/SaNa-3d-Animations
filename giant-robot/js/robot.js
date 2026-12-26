@@ -794,8 +794,8 @@ function arrange(){
   stopDemo(); setRoam(null); setPicked(false);
   const all = actors.filter(a=>a.on); if(!all.length) return;
   // every row stands on the ground, between the far grass and the front of the screen
-  const rows = Math.min(3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
-  const per = Math.ceil(all.length/rows), front = innerHeight*0.92, back = innerHeight*0.64;
+  const rows = Math.min(all.length>9 && innerHeight>innerWidth ? 4 : 3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
+  const per = Math.ceil(all.length/rows), front = innerHeight*0.92, back = innerHeight*(rows>3 ? 0.55 : 0.64);
   const rowH = rows>1 ? (front-back)/(rows-1) : innerHeight*0.4;
   all.forEach((a,i)=>{
     const row = Math.floor(i/per), inRow = Math.min(per,all.length-row*per), cell = innerWidth/inRow;
@@ -812,6 +812,15 @@ function arrange(){
   });
 }
 $('reset').onclick = arrange;
+// All: every friend that is not on the land yet comes at once, and each stands in its own place
+$('all').onclick = ()=>{
+  stopDemo(); closeMenus();
+  const coming = actors.filter(a=>!a.clone && !actors.some(o=>o.name===a.name && o.on));
+  coming.slice(0,Math.max(0,MOST-actors.filter(a=>a.on).length)).forEach(a=>{ a.on = true; a.obj.visible = a.blob.visible = true; });
+  marks(); arrange(); select(cur.on ? cur : hero);
+  actors.forEach(a=>{ if(a.on){ a.hello = 1.4; a.from = null; } }); // everyone waves, with one cheer
+  sound('vine');
+};
 // Remove: the chosen one goes home to the top row; the next one is marked, so the child sees who is chosen now
 $('remove').onclick = ()=>{
   stopDemo(); closeMenus();

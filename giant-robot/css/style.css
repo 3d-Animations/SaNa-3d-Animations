@@ -116,7 +116,7 @@ body:not(.full) #top{display:flex;flex-wrap:wrap;align-items:stretch;align-conte
 body:not(.full) #head,body:not(.full) #bubble,body:not(.full) #friends,body:not(.full) #tools{display:contents}
 body:not(.full) #top h1,body:not(.full) #brand,body:not(.full) #head>.face{display:none}
 #top .drop{position:static;display:flex}
-#top #head>.round,#top #head>.drop,#top #head>#full,#top #sana,#top #friends>button,#top #demo,#top #new,#top #tools>button,#top #tools>.drop{flex:1 0 var(--w);min-width:0;max-width:calc(var(--w)*1.7);height:var(--h);margin:0;box-sizing:border-box;pointer-events:auto}
+#top #head>.round,#top #head>.drop,#top #head>#full,#top #sana,#top #friends>button,#top #demo,#top #new,#top #all,#top #tools>button,#top #tools>.drop{flex:1 0 var(--w);min-width:0;max-width:calc(var(--w)*1.7);height:var(--h);margin:0;box-sizing:border-box;pointer-events:auto}
 #top #head>.round{width:auto;border-radius:14px}
 #top .drop>button{width:100%!important;max-width:none!important;height:100%!important;min-height:0;margin:0;padding:2px!important}
 #top #sana{width:auto;border-radius:14px;padding:0}
@@ -190,3 +190,6 @@ body:has(#say.quiet) #top #bubble #sana{background:#d9dee4}
 @media (max-width:380px){#top #head>.livev,#top #head>#update,#top #head>.upd~.drop{flex:1.05 0 calc(var(--w)*1.05)}#top #head>.upd~.drop>button{padding:0!important}}
 /* the play area comes first: slightly lower tabs on upright phones */
 @media (max-width:600px){#top{--h:40px}#top #tools i{font-size:16px;line-height:18px}#top #tools .sw{width:18px;height:18px}#top #sana img{width:19px;height:19px}}
+/* All: every friend at once */
+#top #bubble #all{background:#ffc9de;padding:2px;font-size:13px;line-height:1.15}
+@media (max-width:600px),(max-height:500px){#top #bubble #all{font-size:10px}}
