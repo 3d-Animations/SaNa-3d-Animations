@@ -39,7 +39,7 @@ Read this before changing anything. The owner writes short messages in simple En
 - Settings has walk speed and size. Demo shows kids all functions. New starts again.
 - Background drop-down beside the home button (not in Settings). Remember the choice. Own pictures are saved in the app.
 - Welcome page: health tips, install and offline instructions, Listen button, Share button, Uninstall steps, how to get a new update.
-- Each character walks in its own way, with its own step sound and spoken lines (walking has step sounds only, one friend at a time in turns; spoken lines only when the child carries or turns a friend; the tips bar hides in Alone and Group walk).
+- Each character walks in its own way, with its own step sound and spoken lines (walking has step sounds only, one friend at a time in turns; spoken lines only when the child carries or turns a friend).
 - Make it lively and friendly: sounds (with off button), stars, gentle movement.
 
 ## Layout (standing rule: every page, now and later)
@@ -102,3 +102,4 @@ Layout rule added.
 - V-0.22: Dance tab gives a different dance and tab colour on each tap, repeating round the eight dances; Stop ends it.
 - V-0.23: walking is step sounds only, each friend its own, heard in turns; tips bar hidden in walk modes; background tab says "Upload Image".
 - V-0.24: walking is one tab only: Walk, then Alone walk, then Group walk, then stop. No separate Stop tab.
+- V-0.25: the scrolling tips bar is always in the third row on every device and orientation, also while walking; extra tabs use the third row too and the bar fills the rest (standing rule).

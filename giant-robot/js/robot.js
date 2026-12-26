@@ -315,6 +315,30 @@ function tipOff(){ if($('tip')) $('tip').hidden = true; }
 const finger = document.createElement('div');
 finger.id = 'finger'; finger.textContent = '\u{1F446}'; finger.hidden = true; document.body.append(finger);
 const words = document.querySelector('#words span'), allTips = words.textContent;
+// the scrolling tips bar is always in the third row. Extra tabs share that row and the bar fills the rest
+function placeSay(){
+  const say = $('say'), items = [];
+  (function collect(el){ for(const c of el.children){ if(c===say) continue;
+    if(getComputedStyle(c).display==='contents') collect(c); else items.push(c); } })($('top'));
+  items.forEach(c=>c.style.order = ''); say.style.order = say.style.flexBasis = '';
+  if(document.body.classList.contains('full')) return;
+  say.style.display = 'none'; // measure the tab rows without the bar
+  const shown = items.filter(c=>c.offsetParent).sort((a,b)=>a.offsetTop-b.offsetTop || a.offsetLeft-b.offsetLeft);
+  const rows = []; let third = shown.length;
+  shown.forEach((c,i)=>{ if(!rows.length || c.offsetTop-rows[rows.length-1]>10){ rows.push(c.offsetTop); if(rows.length===3) third = i; } });
+  shown.forEach((c,i)=>c.style.order = i*2+2);
+  say.style.display = '';
+  // take tabs into the third row one by one, as long as the bar still fits beside them
+  let at = third; say.style.order = at*2+1;
+  while(rows.length>=3 && at<shown.length){
+    say.style.order = (at+1)*2+1;
+    const first = shown[third];
+    if(say.offsetTop >= first.offsetTop+first.offsetHeight){ say.style.order = at*2+1; break; }
+    at++;
+  }
+  say.style.flexBasis = rows.length<3 ? '100%' : ''; // only two rows of tabs: the bar is still the third
+}
+addEventListener('resize',placeSay); placeSay(); addEventListener('load',placeSay);
 function screenOf(v){
   camera.updateMatrixWorld(); const n = v.clone().project(camera);
   return [(n.x+1)/2*innerWidth,(1-n.y)/2*innerHeight];
@@ -394,7 +418,7 @@ document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stop
 
 // full screen: only the play area and the small square
 function setFull(on){
-  document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on);
+  document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on); placeSay();
   closeMenus(); tipOff();
 }
 $('full').onclick = ()=>{
@@ -1169,7 +1193,6 @@ renderer.setAnimationLoop(t=>{
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));
   walkButton();
   if(bus) bus.gain.value = actors.some(a=>a.on && a.goal) ? 0.35 : 1; // the steps come through
-  $('say').classList.toggle('walking',!!roaming);
   $('remove').disabled = !cur.on;
   $('clone').disabled = !cur.on || actors.filter(a=>a.on).length>=MOST;
   // a flyer resting up in the air keeps beating its wings

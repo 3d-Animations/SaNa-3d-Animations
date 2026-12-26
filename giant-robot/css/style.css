@@ -213,7 +213,8 @@ body:has(#say.quiet) #top #bubble #sana{background:#d9dee4}
 #top #head #bgbtn b{display:block}
 @media (max-width:600px),(max-height:500px){#top #head #bgbtn{font-size:9px}}
 /* the tips bar steps aside while a walk mode is on */
-#top #say.walking{display:none}
+/* the scrolling bar sits in the third row and fills what the tabs leave */
+body:not(.full) #top #say{flex:1 1 150px}
 
 /* every tab's words: one size, one bold weight */
 #top{--tab:12px}
