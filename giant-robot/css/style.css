@@ -193,3 +193,5 @@ body:has(#say.quiet) #top #bubble #sana{background:#d9dee4}
 /* All: every friend at once */
 #top #bubble #all{background:#ffc9de;padding:2px;font-size:13px;line-height:1.15}
 @media (max-width:600px),(max-height:500px){#top #bubble #all{font-size:10px}}
+#top #bubble #all b{display:block;font-weight:bold}
+@media (max-width:600px),(max-height:500px){#top #bubble #all{font-size:9px;padding:0}}

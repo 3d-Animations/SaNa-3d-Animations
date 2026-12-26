@@ -94,3 +94,4 @@ Applies to every device and both orientations.
 - V-0.18: every tab has its own colour and changes colour when it switches; Kitty friend; Clone tab repeats the chosen friend.
 - V-0.19: the page inside a book shows the same cover, titles and "Coming soon" book as the welcome page.
 - V-0.20: All tab places every friend at once, each in its own place.
+- V-0.21: the All tab says "All Friends" in words, no emoji.

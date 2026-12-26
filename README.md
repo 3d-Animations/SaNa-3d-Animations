@@ -30,7 +30,7 @@ One play mode: what your finger does decides what the robot does.
 | Tap a chosen friend again | It says hello with a sound and stars |
 | Drag a ↻ corner round in a circle | Turns it like a wheel |
 | **Body**, **Joints**, **Parts** | Change the colours of the chosen friend |
-| **All** | Every friend comes to the land at once; picking one by one still works |
+| **All Friends** | Every friend comes to the land at once; picking one by one still works |
 | **Clone** | One more of the chosen friend (up to 20 on the land) |
 | **Remove** | Sends the chosen friend back to the top row |
 | **Speed** | The tab shows Slow, Medium, Normal or Fast; each tap goes to the next, then round again |
