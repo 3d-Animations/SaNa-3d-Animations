@@ -144,6 +144,7 @@ let drag = null;
 const SPEEDS = [2.1,3.36,5.38,8.6], PACES = ['Slow','Medium','Normal','Fast'], MEDIUM = SPEEDS[1];
 const hero = {name:'robot', obj:robot, limbs, zones:{body:[body], joints:[dark], parts:[steel]}, mid:5, size:0.7, speed:MEDIUM, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
 const actors = [hero];
+hero.inner = new THREE.Group(); hero.inner.add(...robot.children); robot.add(hero.inner);
 let cur = hero, picked = false; // cur: the one the child plays with; picked: its rectangle is showing
 // from the feet to the middle of a character, following its tilt
 const off = (a=cur)=>new THREE.Vector3(0,a.mid*a.size,0).applyQuaternion(a.obj.quaternion);
@@ -410,7 +411,7 @@ $('full').onclick = ()=>{
 function setSize(v,a=cur){ a.size = clamp(v,0.2,1.2); place(a); }
 function rest(a){
   a.limbs.forEach(l=>{ l.rotation.set(0,0,0); if(l.userData.base) l.position.copy(l.userData.base); });
-  if(a.inner){ a.inner.position.y = 0; a.inner.rotation.set(0,0,0); }
+  if(a.inner){ a.inner.position.set(0,0,0); a.inner.rotation.set(0,0,0); }
 }
 function resetRobot(){
   stopWalk(); rest(cur); cur.hello = 0;
@@ -932,9 +933,54 @@ function walkButton(){
   $('walkmode').querySelector('i').textContent = group ? '\u{1F46A}' : '\u{1F6B6}';
   $('walkmode').querySelector('b').textContent = group ? 'Group walk' : 'Alone walk';
 }
+// Dance: each tap of the tab gives the next dance, round and round; the Stop tab ends the dancing
+const DANCES = ['Hands up','Wave','Kicks','Head','Bow','Twist','Slide','Jump'];
+let dance = 0, beatTime = 0; // 0: nobody is dancing, 1 to 8: the dance in DANCES
+function setDance(n){
+  if(!n && !dance) return;
+  dance = n; beatTime = 0;
+  actors.forEach(a=>{ if(a.on) rest(a); });
+  $('dance').dataset.move = dance;
+  $('dance').setAttribute('aria-pressed',!!dance);
+  $('dance').querySelector('strong').textContent = DANCES[dance-1] || 'Off';
+}
+// one friend's pose at this moment of the dance. s goes -1..1 with the beat, up goes 0..1
+function danceStep(a,t){
+  const s = Math.sin(t), up = Math.abs(s), body = a.inner;
+  const all = kind=>a.limbs.filter(l=>l.userData.limb===kind);
+  const arms = all('arm'), legs = all('leg'), head = all('head')[0];
+  const side = l=>Math.sign(l.position.x)||1;
+  const four = !arms.length; // four-footed friends dance with their front paws
+  const hands = four ? legs.slice(0,2) : arms, feet = four ? legs.slice(2) : legs;
+  rest(a);
+  // raise a hand: out to the side and up for arms, forward and up for paws
+  const lift = (h,v,swing=0)=>four ? h.rotation.set(-v*0.6,0,swing*0.4) : h.rotation.set(swing,0,side(h)*v);
+  if(dance===1){ hands.forEach(h=>lift(h,2.0+0.5*s*side(h))); body.position.y = up*0.6; if(head) head.rotation.z = s*0.18; }
+  if(dance===2){ hands.forEach(h=>lift(h,2.2+0.6*s*side(h),Math.cos(t)*0.3)); body.rotation.z = s*0.16; if(head) head.rotation.z = -s*0.22; }
+  if(dance===3){ feet.forEach((f,i)=>{ const v = Math.max(0,(i?-1:1)*s); f.rotation.set(-v*1.1,0,side(f)*v*0.35); });
+    hands.forEach((h,i)=>lift(h,0.9,(i?1:-1)*s*0.8)); body.position.y = up*0.35; }
+  if(dance===4){ if(head) head.rotation.set(Math.sin(t*2)*0.2,s*0.8,Math.cos(t)*0.15); hands.forEach(h=>lift(h,0.7+0.35*s)); body.rotation.y = s*0.12; body.position.y = up*0.2; }
+  if(dance===5){ const down = (1-Math.cos(t*0.6))/2; body.rotation.x = down*0.65; hands.forEach(h=>lift(h,0.5+down*1.1,down*0.6));
+    if(head) head.rotation.x = down*0.3; }
+  if(dance===6){ body.rotation.y = s*0.9; hands.forEach(h=>lift(h,1.35,-s*side(h)*0.5)); feet.forEach(f=>f.rotation.y = -s*0.4); body.position.y = up*0.15; }
+  if(dance===7){ body.position.x = s*1.3; body.rotation.z = -s*0.12; feet.forEach(f=>f.rotation.z = side(f)*(0.12+up*0.3));
+    hands.forEach(h=>lift(h,1.1+side(h)*s*0.8)); }
+  if(dance===8){ body.position.y = up*2.2; body.rotation.y = (t%(Math.PI*4))/(Math.PI*4)*Math.PI*2; hands.forEach(h=>lift(h,up*2.4));
+    feet.forEach(f=>f.rotation.z = side(f)*up*0.45); }
+  all('wing').forEach(w=>w.rotation.set(0,w.userData.side*Math.sin(t*2)*0.35,w.userData.side*s*0.4));
+  all('tail').forEach(w=>w.rotation.set(0,Math.sin(t*2)*0.5,0));
+}
+function playDance(dt){
+  if(!dance || demo) return;
+  beatTime += dt;
+  actors.forEach((a,i)=>{
+    if(!a.on || a.goal || a.hello || (a===cur && (pinch || (drag && drag.moved)))) return; // not while the child holds it
+    danceStep(a,beatTime*4.2*Math.max(0.6,Math.min(1.8,a.speed/MEDIUM)));
+  });
+}
 let lastRoam = 'alone', shownStop = null;
 function stopButton(){
-  const going = !!roaming || actors.some(a=>a.on && a.goal);
+  const going = !!roaming || !!dance || actors.some(a=>a.on && a.goal);
   if(going===shownStop) return;
   shownStop = going;
   $('stopwalk').dataset.go = going ? 'stop' : 'walk';
@@ -943,6 +989,7 @@ function stopButton(){
   $('stopwalk').setAttribute('aria-label', going ? 'Stop walking' : 'Walk again');
 }
 function setRoam(mode){
+  setDance(0); // walking, Stop, Reset and New end a dance
   if(mode) lastRoam = mode;
   if(mode!==roaming){ hush(); lastTalker = -1; lastWords = 0; }
   roaming = mode; if(mode==='all') sameSpeed();
@@ -950,6 +997,13 @@ function setRoam(mode){
   if(mode) setPicked(false);
   walkButton(); buttons(); stopButton();
 }
+$('dance').onclick = ()=>{
+  stopDemo(); closeMenus();
+  if(!actors.some(a=>a.on)) return;
+  const next = dance%DANCES.length+1; // after the last dance comes the first again
+  setRoam(null); setPicked(false); setDance(next); stopButton();
+  sound('sky');
+};
 $('walkmode').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(roaming==='alone' ? 'all' : 'alone'); };
 $('stopwalk').onclick = ()=>{ stopDemo(); closeMenus(); stopButton(); setRoam(shownStop ? null : lastRoam); };
 function roam(a,dt){
@@ -1119,6 +1173,7 @@ renderer.setAnimationLoop(t=>{
     if(!a.goal && !a.hello) a.limbs.forEach(l=>{ if(l.userData.limb==='tail' && !(drag && drag.limb===l)) l.rotation.y = Math.sin(t*0.002+a.phase)*0.3; });
     if(a.on && !a.goal) a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.y = l.userData.side*Math.sin(a.flap||0)*0.25; });
   });
+  playDance(dt);
   if(demo) playDemo(dt);
   drawFrame();
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));

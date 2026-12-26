@@ -195,3 +195,16 @@ body:has(#say.quiet) #top #bubble #sana{background:#d9dee4}
 @media (max-width:600px),(max-height:500px){#top #bubble #all{font-size:10px}}
 #top #bubble #all b{display:block;font-weight:bold}
 @media (max-width:600px),(max-height:500px){#top #bubble #all{font-size:9px;padding:0}}
+/* Dance tab: the dance in use, a new colour for each */
+#top #tools #dance>b{font-size:10px;font-weight:normal}
+#top #tools #dance strong{font-size:12px;line-height:1.1;white-space:normal;text-align:center}
+@media (max-width:600px),(max-height:500px){#top #tools #dance{padding-left:0;padding-right:0}#top #tools #dance>b{font-size:9px}#top #tools #dance strong{font-size:9px;font-family:"Trebuchet MS",sans-serif}}
+#top #tools #dance[data-move="0"]{background:#eebefa}
+#top #tools #dance[data-move="1"]{background:#c2255c;color:#fff}
+#top #tools #dance[data-move="2"]{background:#1864ab;color:#fff}
+#top #tools #dance[data-move="3"]{background:#2b8a3e;color:#fff}
+#top #tools #dance[data-move="4"]{background:#d9480f;color:#fff}
+#top #tools #dance[data-move="5"]{background:#5f3dc4;color:#fff}
+#top #tools #dance[data-move="6"]{background:#0b7285;color:#fff}
+#top #tools #dance[data-move="7"]{background:#862e9c;color:#fff}
+#top #tools #dance[data-move="8"]{background:#c92a2a;color:#fff}
