@@ -519,4 +519,159 @@ function beeFriend(){
   return {inner, limbs, mid:4.3, zones:{body:[yellow], joints:[black], parts:[cream,glass]}, turned:0};
 }
 
-const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero, eagle:eagleMan, bee:beeFriend};
+// Gold Guard: our own navy and gold armoured hero, with one wide visor and a diamond badge
+function goldGuard(){
+  const inner = new THREE.Group(), limbs = [];
+  const navy = metal(0x24407a,0.55,0.3), deep = metal(0x111a30,0.4,0.4), gold = metal(0xe0b445,0.65,0.3), glow = flatMat(0xffe27a);
+  const line = (g,m,a,b,r=0.07)=>stick(g,m,V(...a),V(...b),r);
+  egg(inner,navy,0,6.15,0,1.5,1.15,0.85);
+  [-1,1].forEach(s=>{
+    part(inner,rbox(1.2,0.85,0.35,0.15),navy,s*0.62,6.45,0.7).rotation.z = s*0.12;
+    line(inner,gold,[s*1.25,6.95,0.72],[s*0.55,5.9,0.98]); line(inner,gold,[s*0.55,5.9,0.98],[s*0.45,4.75,0.72]);
+    line(inner,glow,[s*1.3,6.2,0.55],[s*0.85,4.9,0.55],0.04);
+  });
+  part(inner,rbox(0.55,0.55,0.18,0.06),gold,0,6.3,0.93).rotation.z = Math.PI/4;
+  part(inner,rbox(0.3,0.3,0.14,0.04),glow,0,6.3,1.03).rotation.z = Math.PI/4;
+  [[5.35,1.25],[4.9,1.15],[4.45,1.25]].forEach(([y,w])=>part(inner,rbox(w,0.42,1.0,0.14),deep,0,y,0.05));
+  egg(inner,navy,0,4.2,0,1.0,0.5,0.75);
+  part(inner,rbox(2.0,0.2,1.45,0.08),gold,0,4.5,0);
+  stick(inner,deep,V(0,7.0,0),V(0,7.6,0),0.42);
+  [-1,1].forEach(s=>line(inner,gold,[s*0.95,7.15,0.35],[0,6.8,0.88],0.09));
+
+  const head = joint(inner,'head',0,7.45,0,V(0,2.2,0)); limbs.push(head);
+  egg(head,navy,0,1.05,0,0.85,1.05,0.85);
+  egg(head,deep,0,0.62,0.3,0.62,0.55,0.62);
+  [-1,0,1].forEach(s=>part(head,rbox(0.55,0.3,0.14,0.07),glow,s*0.42,1.18,0.86-Math.abs(s)*0.14).rotation.y = s*0.5);
+  part(head,rbox(0.2,0.55,1.3,0.08),gold,0,1.97,-0.05);
+  [-1,1].forEach(s=>{ egg(head,gold,s*0.86,1.05,0,0.12,0.36,0.36); line(head,gold,[s*0.7,1.5,0.5],[s*0.12,1.55,0.86],0.05); });
+
+  [-1,1].forEach(s=>{
+    const a = joint(inner,'arm',s*1.75,6.7,0,V(s*0.7,-3.2,0)); limbs.push(a);
+    egg(a,navy,0,0.1,0,0.75,0.65,0.75);
+    ring(a,gold,s*0.05,-0.15,0,0.68,0.09).rotation.x = Math.PI/2;
+    line(a,deep,[s*0.15,-0.3,0],[s*0.4,-1.55,0],0.38);
+    egg(a,gold,s*0.42,-1.65,0,0.3,0.3,0.3);
+    stick(a,navy,V(s*0.45,-1.75,0),V(s*0.65,-3.0,0.1),0.45,0.36);
+    line(a,gold,[s*0.82,-1.9,0.28],[s*0.95,-2.9,0.34]);
+    ring(a,gold,s*0.66,-3.02,0.1,0.34,0.08).rotation.x = Math.PI/2;
+    egg(a,deep,s*0.72,-3.45,0.12,0.4,0.45,0.42);
+    [-0.2,0,0.2].forEach(d=>egg(a,gold,s*0.72+d,-3.5,0.52,0.08,0.11,0.07));
+
+    const l = joint(inner,'leg',s*0.65,4.2,0,V(s*0.35,-4.1,0),s<0?0:Math.PI); limbs.push(l);
+    stick(l,navy,V(0,0,0),V(s*0.2,-1.85,0),0.58,0.42);
+    line(l,gold,[s*0.35,-0.3,0.48],[s*0.22,-1.6,0.45]);
+    egg(l,gold,s*0.2,-2.0,0.12,0.4,0.42,0.42);
+    stick(l,navy,V(s*0.21,-2.15,0),V(s*0.35,-3.55,0),0.5,0.34);
+    line(l,gold,[s*0.5,-2.4,0.42],[s*0.4,-3.4,0.34]);
+    part(l,rbox(0.85,0.65,1.5,0.25),navy,s*0.36,-3.75,0.3);
+    part(l,rbox(0.92,0.18,1.58,0.07),gold,s*0.36,-4.1,0.3);
+  });
+  return {inner, limbs, mid:4.9, zones:{body:[navy], joints:[gold], parts:[deep,glow]}, turned:0};
+}
+
+// Dino Bot: a green and silver robot dinosaur with glowing lines, claws and a long tail
+function dinoBot(){
+  const inner = new THREE.Group(), limbs = [];
+  const green = metal(0x5cae66,0.45,0.32), silver = metal(0xc9ced3,0.7,0.3), dim = metal(0x3b4148,0.55,0.4);
+  const orange = flatMat(0xff9a2a), white = mat(0xf5f3ea);
+  egg(inner,dim,0,6.0,-0.1,1.35,1.4,0.85);
+  [-1,1].forEach(s=>{
+    part(inner,rbox(1.3,1.15,0.6,0.25),green,s*0.72,6.55,0.65).rotation.z = s*0.18;
+    part(inner,rbox(0.7,0.13,0.1,0.04),orange,s*1.05,6.3,0.99).rotation.z = s*0.45;
+  });
+  const badge = part(inner,new THREE.ConeGeometry(0.45,0.6,3),orange,0,6.45,1.05); badge.rotation.x = Math.PI; badge.scale.z = 0.35;
+  [5.65,5.25,4.85,4.45].forEach((y,i)=>part(inner,rbox(1.45-i*0.1,0.34,0.5,0.14),silver,0,y,0.62));
+  [-1,1].forEach(s=>{ stick(inner,orange,V(s*0.95,5.7,0.62),V(s*0.75,5.15,0.75),0.06); stick(inner,orange,V(s*0.75,5.15,0.75),V(s*0.8,4.6,0.68),0.06); });
+  egg(inner,green,0,4.05,0,1.05,0.6,0.82);
+  part(inner,rbox(2.15,0.35,1.55,0.14),green,0,4.45,0);
+  [7.2,7.55,7.9].forEach((y,i)=>{ stick(inner,dim,V(0,y-0.2,i*0.08),V(0,y+0.2,i*0.08+0.08),0.45); ring(inner,silver,0,y,i*0.08,0.47,0.07).rotation.x = Math.PI/2; });
+
+  const head = joint(inner,'head',0,7.95,0.2,V(0,2,1)); limbs.push(head);
+  egg(head,green,0,0.95,0,0.95,0.85,0.95);
+  part(head,rbox(1.25,0.6,1.7,0.28),green,0,0.9,1.0);
+  part(head,rbox(0.95,0.28,1.35,0.12),orange,0,0.48,1.0);
+  part(head,rbox(1.0,0.24,1.45,0.11),silver,0,0.08,0.85).rotation.x = 0.16;
+  for(let i=0;i<5;i++) [-1,1].forEach(s=>{
+    part(head,new THREE.ConeGeometry(0.09,0.28,8),white,s*0.52,0.52,0.55+i*0.3).rotation.x = Math.PI;
+    part(head,new THREE.ConeGeometry(0.08,0.22,8),white,s*0.42,0.28-i*0.03,0.5+i*0.29);
+  });
+  [-1,1].forEach(s=>{
+    egg(head,orange,s*0.66,1.35,0.66,0.22,0.19,0.3).rotation.y = s*0.4;
+    egg(head,flatMat(0x3a1600),s*0.82,1.34,0.8,0.08,0.11,0.1);
+    part(head,rbox(0.4,0.2,0.85,0.08),green,s*0.6,1.66,0.55).rotation.z = -s*0.35;
+    egg(head,dim,s*0.28,1.18,1.84,0.12,0.09,0.1);
+    ring(head,orange,s*0.93,0.85,-0.1,0.24,0.06).rotation.y = Math.PI/2;
+  });
+  for(let i=0;i<3;i++) part(head,new THREE.ConeGeometry(0.16,0.45,4),silver,0,1.82-i*0.16,-0.15-i*0.35).rotation.x = -0.5-i*0.3;
+
+  [-1,1].forEach(s=>{
+    const a = joint(inner,'arm',s*1.9,6.8,0,V(s*0.8,-3.3,0)); limbs.push(a);
+    part(a,rbox(1.25,1.0,1.35,0.4),green,s*0.15,0.15,0);
+    ring(a,silver,s*0.2,0,0.7,0.27,0.09);
+    stick(a,silver,V(s*0.25,-0.3,0),V(s*0.5,-1.55,0),0.4,0.34);
+    egg(a,dim,s*0.52,-1.65,0,0.38,0.38,0.38);
+    part(a,rbox(0.9,1.45,0.95,0.3),green,s*0.7,-2.45,0.05).rotation.z = s*0.14;
+    part(a,rbox(0.13,0.8,0.12,0.05),orange,s*0.78,-2.45,0.56).rotation.z = s*0.14;
+    egg(a,dim,s*0.82,-3.4,0.1,0.38,0.34,0.38);
+    [-0.24,0,0.24].forEach(d=>part(a,new THREE.ConeGeometry(0.11,0.55,10),silver,s*0.84+d,-3.82,0.32).rotation.x = Math.PI-0.35);
+
+    const l = joint(inner,'leg',s*0.75,4.0,0,V(s*0.4,-3.9,0),s<0?0:Math.PI); limbs.push(l);
+    egg(l,dim,0,0,0,0.5,0.5,0.5);
+    stick(l,green,V(0,0,0),V(s*0.25,-1.7,0.1),0.62,0.45);
+    part(l,rbox(0.62,1.25,0.3,0.14),silver,s*0.14,-0.85,0.55).rotation.z = s*0.14;
+    egg(l,silver,s*0.27,-1.85,0.25,0.45,0.5,0.42);
+    stick(l,green,V(s*0.27,-2.05,0),V(s*0.4,-3.45,0),0.46,0.56);
+    stick(l,orange,V(s*0.5,-2.3,0.5),V(s*0.42,-3.0,0.55),0.06);
+    part(l,rbox(1.15,0.5,1.35,0.2),green,s*0.42,-3.6,0.3);
+    [-0.36,0,0.36].forEach(d=>part(l,new THREE.ConeGeometry(0.18,0.75,10),silver,s*0.42+d,-3.78,1.2).rotation.x = Math.PI/2+0.15);
+  });
+  const tail = joint(inner,'tail',0,3.9,-0.7,V(-3,-1.5,-1.5)); limbs.push(tail);
+  const path = [V(0,0,0),V(-0.7,-0.75,-0.9),V(-1.65,-1.35,-1.35),V(-2.7,-1.55,-1.5),V(-3.7,-1.15,-1.45),V(-4.35,-0.5,-1.35)];
+  for(let i=0;i<5;i++){
+    stick(tail,i%2?silver:green,path[i],path[i+1],0.55-i*0.1,0.47-i*0.1);
+    egg(tail,dim,path[i+1].x,path[i+1].y,path[i+1].z,0.46-i*0.09,0.46-i*0.09,0.46-i*0.09);
+    egg(tail,orange,path[i+1].x,path[i+1].y+0.42-i*0.08,path[i+1].z,0.12,0.1,0.12);
+  }
+  return {inner, limbs, mid:4.9, zones:{body:[green], joints:[dim], parts:[silver,orange]}, turned:-0.45};
+}
+
+// Kitty: a soft ginger kitten with a white tummy, pink nose and a long curly tail
+function kitty(){
+  const inner = new THREE.Group(), limbs = [];
+  const fur = mat(0xf59a3c), dark = mat(0xc76a1e), white = mat(0xfff6e8), pink = mat(0xf28b9b), bell = metal(0xf2b51d,0.5,0.3);
+  egg(inner,fur,0,2.6,-0.5,1.25,1.2,1.85);
+  egg(inner,white,0,2.25,0.45,0.95,0.95,0.95);
+  [-1.35,-0.6,0.15].forEach(z=>ring(inner,dark,0,2.65,z,1.17-Math.abs(z+0.5)*0.12,0.09));
+  const head = joint(inner,'head',0,3.5,0.95,V(0,2.4,0)); limbs.push(head);
+  egg(head,fur,0,1.15,0.15,1.6,1.4,1.3);
+  egg(head,white,0,0.7,1.05,0.82,0.55,0.5);
+  [-1,1].forEach(s=>{
+    egg(head,flatMat(0xffffff),s*0.58,1.38,1.25,0.36,0.42,0.14);
+    egg(head,flatMat(0x2e7d32),s*0.56,1.36,1.37,0.25,0.31,0.07);
+    egg(head,flatMat(0x0d0a05),s*0.55,1.35,1.43,0.12,0.24,0.04);
+    egg(head,flatMat(0xffffff),s*0.49,1.5,1.47,0.07,0.07,0.02);
+    part(head,new THREE.ConeGeometry(0.6,1.15,20),fur,s*0.98,2.45,0.05).rotation.z = -s*0.38;
+    part(head,new THREE.ConeGeometry(0.33,0.7,20),pink,s*0.96,2.38,0.34).rotation.z = -s*0.38;
+    [0.82,0.62].forEach((y,i)=>stick(head,white,V(s*0.5,y,1.45),V(s*1.85,y+0.2-i*0.35,1.15),0.022));
+  });
+  [-0.3,0,0.3].forEach(x=>stick(head,dark,V(x,2.5,0.55),V(x*0.7,1.95,1.3),0.09,0.03));
+  egg(head,pink,0,0.93,1.55,0.17,0.12,0.1);
+  [-1,1].forEach(s=>part(head,new THREE.TorusGeometry(0.19,0.04,8,16,Math.PI),flatMat(0x7a2a20),s*0.19,0.7,1.54).rotation.z = Math.PI);
+  ring(inner,mat(0xe0314b),0,3.55,0.95,0.8,0.14).rotation.x = Math.PI/2;
+  egg(inner,bell,0,3.2,1.72,0.27,0.27,0.27);
+  [[-1,1,0],[1,1,Math.PI],[-1,-1,Math.PI],[1,-1,0]].forEach(([s,f,phase])=>{
+    const l = joint(inner,'leg',s*0.75,2.0,f>0?0.55:-1.5,V(0,-1.9,0.2),phase); limbs.push(l);
+    egg(l,fur,s*0.05,-0.15,0,0.52,0.7,0.6);
+    stick(l,fur,V(s*0.05,-0.4,0),V(s*0.1,-1.6,0.1),0.36,0.34);
+    egg(l,white,s*0.1,-1.72,0.35,0.45,0.3,0.6);
+  });
+  const tail = joint(inner,'tail',0,3.0,-2.1,V(0,2.6,-0.5)); limbs.push(tail);
+  const path = [V(0,0,0),V(0,0.55,-0.7),V(0,1.45,-0.95),V(0,2.3,-0.7),V(0,2.65,-0.05)];
+  for(let i=0;i<4;i++){
+    stick(tail,i%2?dark:fur,path[i],path[i+1],0.3,0.3);
+    egg(tail,i===3?white:(i%2?fur:dark),path[i+1].x,path[i+1].y,path[i+1].z,0.31,0.31,0.31);
+  }
+  return {inner, limbs, mid:3.2, zones:{body:[fur], joints:[dark], parts:[white,pink]}, turned:-0.6};
+}
+
+const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero, eagle:eagleMan, bee:beeFriend, guard:goldGuard, dino:dinoBot, kitty};

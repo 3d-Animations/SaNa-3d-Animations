@@ -50,7 +50,11 @@ Applies to every device and both orientations.
 - New corrections and updates from the owner are written into this file.
 - Check new pages at 1366x720, 1920x960, 390x780, 360x640, 780x360 and 640x360.
 
+## Tab colours (standing rule)
+- Every tab has a coloured background; a tab that switches between states shows a different colour for each.
+
 ## Content rules
+- A picture the owner sends that resembles a known hero: keep the colours and idea, change the face, badge and other signature shapes.
 - Our own characters only. No Marvel, DC or other owned characters, pictures or look-alikes.
 - No photos of real children in this public app without the owner confirming the parents agree.
 
@@ -67,7 +71,7 @@ Applies to every device and both orientations.
 - The welcome page is one screen (no scrolling) that shows game books as covers; the last cover is always a blank "Coming soon".
 - Add a book, or a game inside a book, in `books.js`, then run `release.py`. The covers, book pages and WhatsApp card come from it. Also add it to the About window in `index.html`.
 - First book: "Super Robots" (exactly these words, nothing else in the name).
-- Game controls stay together as eight buttons, in this order: Body, Joints, Parts, Speed, Alone walk / Group walk (one toggle), Stop, Reset, Sound (Music, Walk sounds).
+- Game controls stay together as ten buttons, in this order: Body, Joints, Parts, Speed, Alone walk / Group walk (one toggle), Stop, Reset, Clone, Remove, Sound (Music, Walk sounds).
 - Send only the link. No long message above it (owner's choice, V-0.09).
 - Card and welcome page use this app's robot puppy logo, never the SaNaToddler logo.
 - Share panel also has a QR code (`assets/share-qr.png`, opens the app's address). Make a new one only if the address changes.
@@ -86,3 +90,5 @@ Applies to every device and both orientations.
 - V-0.16: the Speed tab shows the word in use (Slow, Medium, Normal, Fast), no emoji; taps go round in that order.
 - V-0.17: the Stop tab toggles to Walk (same walk mode again); new own character Eagle Man with big wings.
 - V-0.17: new own Bee friend. Eagle Man, Sky Sana and Bee fly anywhere on the screen, high or low, and turn when anything is in the way: a friend, the top buttons, a side of the screen or the grass; in the Sky picture also the sun, moon, planets, satellites and rocket (clouds are soft).
+- V-0.18: new own friends Gold Guard and Dino Bot; Remove tab; speeds step by equal ratios (x1.6) and legs and wings keep the same time.
+- V-0.18: every tab has its own colour and changes colour when it switches; Kitty friend; Clone tab repeats the chosen friend.

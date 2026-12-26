@@ -140,7 +140,9 @@ shade.rotation.x = -Math.PI/2; shade.receiveShadow = true; scene.add(shade);
 const $ = id=>document.getElementById(id), el = renderer.domElement;
 let drag = null;
 // every character on the land has its own place, size, speed, colour and walk
-const hero = {name:'robot', obj:robot, limbs, zones:{body:[body], joints:[dark], parts:[steel]}, mid:5, size:0.7, speed:4.2, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
+// walking speeds: each step is 1.6 times the one before (equal ratios, not equal amounts), so every change is felt alike
+const SPEEDS = [2.1,3.36,5.38,8.6], PACES = ['Slow','Medium','Normal','Fast'], MEDIUM = SPEEDS[1];
+const hero = {name:'robot', obj:robot, limbs, zones:{body:[body], joints:[dark], parts:[steel]}, mid:5, size:0.7, speed:MEDIUM, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
 const actors = [hero];
 let cur = hero, picked = false; // cur: the one the child plays with; picked: its rectangle is showing
 // from the feet to the middle of a character, following its tilt
@@ -509,7 +511,7 @@ function step(a,dt){
   if(d<0.1){ stopWalk(a); return; }
   const G = gait(a), m = Math.min(d,a.speed*G.pace*dt); // same speed on every screen
   const before = Math.floor(a.stride/Math.PI);
-  a.stride += dt*8*G.beat*Math.max(0.6,a.speed/4.2); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
+  a.stride += dt*7*G.beat*(a.speed/MEDIUM); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
   const way = Math.atan2(dx,dz); // face and body towards the ring; flyers stay half turned, so their wings show
   a.obj.rotation.set(0,flies(a) ? clamp(way,-0.6,0.6) : way,0);
   const swing = Math.sin(a.stride)*0.5;
@@ -549,6 +551,8 @@ const VOICES = {
   vine:['triangle',[[520,520,0,.14],[660,660,.14,.14],[590,590,.28,.14],[780,780,.42,.24]]],
   eagle:['sawtooth',[[1500,900,0,.18],[1350,700,.22,.34]]],
   bee:['sawtooth',[[210,260,0,.18],[260,200,.18,.18],[220,270,.36,.2]]],
+  kitty:['triangle',[[800,1150,0,.16],[1150,650,.16,.3]]],
+  guard:['triangle',[[440,660,0,.1],[660,880,.12,.14]]], dino:['sawtooth',[[120,70,0,.3],[90,60,.28,.35]]],
 };
 let audio = null, soundOn = true;
 try{ soundOn = localStorage.getItem('robotSound')!=='off'; }catch(e){}
@@ -577,6 +581,7 @@ function sound(name,notes0,wave0){
 let musicOn = true, place_ = 'meadow';
 try{ musicOn = localStorage.getItem('robotMusic')!=='off'; }catch(e){}
 function soundButtons(){
+  $('sound').dataset.on = soundOn || musicOn;
   $('music').setAttribute('aria-pressed',musicOn); $('steps').setAttribute('aria-pressed',soundOn);
   $('sound').querySelector('i').textContent = soundOn||musicOn ? '\u{1F50A}' : '\u{1F507}';
 }
@@ -627,6 +632,9 @@ const GAITS = {
   vine: {pace:1.1, beat:1.2, step:['triangle',[[520,780,0,.08]]], say:[1.4,1,['Hop, skip, jump!','La la la, off to the garden!']]},
   eagle:{pace:1.4, beat:0.6, step:['sine',[[300,90,0,.2]]], say:[0.9,0.95,['Screee! Watch me soar!','Big wings, here I come!']]},
   bee:  {pace:1.3, beat:1.4, step:['sawtooth',[[210,240,0,.09]]], say:[1.7,1,['Buzz, buzz! Here I fly!','I love the flowers!']]},
+  kitty:{pace:1.2, beat:1.5, step:['sine',[[520,380,0,.05]]], say:[1.6,1,['Mew, mew!','Purr, purr, play with me!']]},
+  guard:{pace:1.15, beat:1, step:['triangle',[[330,165,0,.08]]], say:[0.9,1,['Gold Guard on the way!','Ready to help!']]},
+  dino: {pace:0.8, beat:0.75, step:['sawtooth',[[95,50,0,.2]]], say:[0.6,0.85,['Raaar! Dino Bot is here!','Big feet, stomp, stomp!']]},
 };
 const gait = a=>GAITS[a.name] || GAITS.robot;
 let lastStep = 0, lastWords = 0, talking = null, lastTalker = -1;
@@ -682,6 +690,7 @@ function style(a){
   body.rotation.set(0,0,0); body.position.y = up*0.18;
   if(a.name==='tin'){ body.rotation.z = s*0.16; arms.forEach(h=>h.rotation.x *= 0.3); }         // waddle
   if(a.name==='tan'){ body.position.y = up*up*0.55; body.rotation.z = s*0.07; }                  // stomp
+  if(a.name==='kitty'){ body.position.y = up*0.45; body.rotation.x = s*0.05; }                  // trot
   if(a.name==='cat'){ body.position.y = up*0.5; body.rotation.x = s*0.06; }                      // trot
   if(a.name==='tiger'){ body.position.y = up*2.2; body.rotation.x = -Math.cos(a.stride)*Math.sign(s)*0.28;
     arms.forEach(h=>h.rotation.x = -up*1.6); }                                                   // pounce
@@ -694,7 +703,9 @@ function style(a){
     a.limbs.forEach(l=>{ const k = l.userData.limb; if(k==='wing') l.rotation.set(0,l.userData.side*s*0.35,l.userData.side*s*0.5);
       else if(k==='leg') l.rotation.x = 0.4+s*0.1; }); }
   if(a.name==='bee'){ body.position.y = s*0.3; body.rotation.x = 0.2;                            // buzz
-    a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*Math.sin(a.stride*3)*0.7,l.userData.side*Math.sin(a.stride*3)*0.2); }); }
+    a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*Math.sin(a.stride*2)*0.7,l.userData.side*Math.sin(a.stride*2)*0.2); }); }
+  if(a.name==='guard'){ body.position.y = up*0.35; body.rotation.x = 0.12; arms.forEach(h=>h.rotation.x *= 1.6); } // run
+  if(a.name==='dino'){ body.position.y = up*up*0.45; body.rotation.z = s*0.08; arms.forEach(h=>h.rotation.x *= 0.6); } // stomp
   if(a.name==='vine'){ body.position.y = up*1.1; body.rotation.y = s*0.25; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*(0.6+up*0.8)); } // skip
 }
 
@@ -735,13 +746,12 @@ const startSize = ()=>innerWidth<600 ? 0.4 : 0.55; // smaller on a phone, so the
 function friend(name){
   const model = FRIENDS[name](), obj = new THREE.Group();
   obj.add(model.inner); scene.add(obj);
-  actors.push({name, obj, ...model, size:startSize(), speed:4.2, on:false, goal:null, stride:0, hello:0,
+  actors.push({name, obj, ...model, size:startSize(), speed:MEDIUM, on:false, goal:null, stride:0, hello:0,
     blob:newBlob(), ring:newRing(0xffe45c)});
   obj.visible = false; actors[actors.length-1].blob.visible = false;
 }
 Object.keys(FRIENDS).forEach(friend);
 // colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
-const SPEEDS = [2.4,4.2,6.2,8.6], PACES = {2.4:'Slow', 4.2:'Medium', 6.2:'Normal', 8.6:'Fast'};
 const ZONES = ['body','joints','parts'];
 const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
 actors.forEach(a=>{
@@ -756,8 +766,9 @@ function setColour(a,zone,i){
 function buttons(){ // the row shows the chosen one's colours and speed
   ZONES.forEach(z=>$('c'+z).querySelector('.sw').style.background = '#'+cur.zones[z][0].color.getHexString());
   // the tab says which speed is on, and keeps saying it
-  const word = PACES[cur.speed] || 'Medium';
+  const word = PACES[SPEEDS.indexOf(cur.speed)] || 'Medium';
   $('pace').querySelector('strong').textContent = word;
+  $('pace').dataset.step = word;
   $('pace').setAttribute('aria-label','Speed: '+word+'. Tap to change');
 }
 ZONES.forEach(z=>$('c'+z).onclick = ()=>{
@@ -801,7 +812,53 @@ function arrange(){
   });
 }
 $('reset').onclick = arrange;
-function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',a.on)); }
+// Remove: the chosen one goes home to the top row; the next one is marked, so the child sees who is chosen now
+$('remove').onclick = ()=>{
+  stopDemo(); closeMenus();
+  if(!cur.on) return;
+  leave(cur);
+  if(cur.on) setPicked(true); else setRoam(null);
+};
+function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed',actors.some(o=>o.name===a.name && o.on))); }
+// Clone: one more of the chosen friend, as many as the land can take
+const MOST = 20; // more than this would make a phone slow
+function copyOf(src){
+  const obj = src.obj.clone(true), from = [], to = [], mats = new Map();
+  src.obj.traverse(o=>from.push(o)); obj.traverse(o=>to.push(o));
+  const twin = o=>to[from.indexOf(o)];
+  to.forEach((o,i)=>{
+    o.userData = from[i].userData; // joints keep their places
+    if(o.material){ if(!mats.has(o.material)) mats.set(o.material,o.material.clone()); o.material = mats.get(o.material); }
+  });
+  const zones = {}, own = new Map();
+  ZONES.forEach(z=>zones[z] = src.zones[z].map(m=>{ const n = mats.get(m) || m; own.set(n,src.own.get(m)); return n; }));
+  const a = {name:src.name, clone:true, mats, obj, inner:src.inner && twin(src.inner), limbs:src.limbs.map(twin), spinner:src.spinner && twin(src.spinner),
+    mid:src.mid, turned:src.turned, zones, own, pick:{...src.pick}, size:src.size, speed:src.speed, on:true, goal:null, stride:0, hello:0,
+    blob:newBlob(), ring:newRing(0xffe45c)};
+  scene.add(obj); obj.visible = a.blob.visible = true; rest(a);
+  actors.push(a); return a;
+}
+// the freest place on the land (or in the air) for a new one, as near its twin as can be
+function freeSpot(src,a){
+  const others = actors.filter(o=>o.on && o!==a).map(heart), near = heart(src), high = flies(src) && src.obj.position.y>0.5;
+  const top = $('top').getBoundingClientRect().bottom;
+  let best = null, score = -1e9;
+  for(const fy of high ? [0.15,0.4,0.65,0.85] : [0.66,0.78,0.9]) for(let i=0;i<7;i++){
+    const x = innerWidth*(0.08+i*0.14), y = high ? top+(innerHeight-top)*fy : Math.max(top+40,innerHeight*fy);
+    const gap = Math.min(...others.map(o=>Math.hypot(o.x-x,o.y-(high?y:y-o.h*2))));
+    const s = Math.min(gap,160)-Math.hypot(near.x-x,near.y-y)*0.1;
+    if(s>score){ score = s; best = [x,y]; }
+  }
+  return {x:best[0], y:best[1], high};
+}
+$('clone').onclick = ()=>{
+  stopDemo(); closeMenus();
+  if(!cur.on || actors.filter(a=>a.on).length>=MOST) return;
+  const src = cur, a = copyOf(src), at = freeSpot(src,a);
+  a.obj.rotation.set(0,a.turned||0,0); place(a);
+  a.obj.position.copy(at.high ? airAt(at.x,at.y,a) : groundAt(at.x,at.y)); place(a);
+  select(a); setPicked(true); marks(); sayHello(a);
+};
 function enter(a,x,y){
   stopWalk(a); rest(a); if(roaming==='all'){ a.speed = cur.speed; } a.on = true; a.obj.visible = a.blob.visible = true;
   a.obj.rotation.set(0,a.turned||0,0); a.obj.position.copy(groundAt(x,y)); place(a);
@@ -809,8 +866,12 @@ function enter(a,x,y){
 }
 function leave(a){
   stopWalk(a); rest(a);
-  if(a!==hero){ a.size = startSize(); ZONES.forEach(z=>setColour(a,z,0)); a.speed = 4.2; } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
+  if(a!==hero){ a.size = startSize(); ZONES.forEach(z=>setColour(a,z,0)); a.speed = MEDIUM; } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
+  if(a.clone){
+    scene.remove(a.obj,a.blob,a.ring); a.mats.forEach(m=>m.dispose()); actors.splice(actors.indexOf(a),1);
+    if(cur===a) select(hero);
+  }
   marks();
 }
 // letting go anywhere on the top buttons sends a friend home
@@ -818,7 +879,8 @@ function overRow(x,y){ return y<$('top').getBoundingClientRect().bottom+6; }
 
 // drag a thumbnail down onto the land (or just tap it)
 document.querySelectorAll('#friends button').forEach(btn=>{
-  const a = byName(btn.id.slice(5));
+  // the first of this kind on the land, or else the original waiting in the row
+  const mine = ()=>actors.find(o=>o.name===btn.id.slice(5) && o.on) || byName(btn.id.slice(5));
   let from = null, ghost = null;
   const done = ()=>{ if(ghost) ghost.remove(); ghost = from = null; };
   btn.onpointerdown = e=>{
@@ -835,14 +897,14 @@ document.querySelectorAll('#friends button').forEach(btn=>{
   };
   btn.onpointerup = e=>{
     if(!from || e.pointerId!==from.id) return;
-    const dragged = !!ghost, x = e.clientX, y = e.clientY;
+    const dragged = !!ghost, x = e.clientX, y = e.clientY, a = mine();
     done();
     if(dragged){ if(!overRow(x,y)){ enter(a,x,y); if(flies(a) && y<innerHeight*0.6){ a.obj.position.copy(airAt(x,y,a)); place(a); } } }
     else if(a.on){ select(a); setPicked(true); sayHello(a); }
-    else { const i = actors.indexOf(a); enter(a,innerWidth*[0.5,0.18,0.82,0.3,0.72,0.1,0.9,0.4,0.62,0.7,0.26][i],innerHeight*[0.86,0.85,0.85,0.95,0.95,0.93,0.93,0.82,0.82,0.86,0.66][i]); }
+    else { const i = actors.indexOf(a); enter(a,innerWidth*[0.5,0.18,0.82,0.3,0.72,0.1,0.9,0.4,0.62,0.7,0.26,0.58,0.06,0.34][i],innerHeight*[0.86,0.85,0.85,0.95,0.95,0.93,0.93,0.82,0.82,0.86,0.66,0.93,0.82,0.95][i]); }
   };
   btn.onpointercancel = done;
-  btn.onclick = e=>{ if(!e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
+  btn.onclick = e=>{ const a = mine(); if(!e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
 });
 
 function wheel(angle){
@@ -857,6 +919,7 @@ function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; }); } // a group 
 function walkButton(){
   const group = roaming==='all';
   $('walkmode').setAttribute('aria-pressed',!!roaming);
+  $('walkmode').dataset.mode = roaming || 'off';
   $('walkmode').querySelector('i').textContent = group ? '\u{1F46A}' : '\u{1F6B6}';
   $('walkmode').querySelector('b').textContent = group ? 'Group walk' : 'Alone walk';
 }
@@ -865,6 +928,7 @@ function stopButton(){
   const going = !!roaming || actors.some(a=>a.on && a.goal);
   if(going===shownStop) return;
   shownStop = going;
+  $('stopwalk').dataset.go = going ? 'stop' : 'walk';
   $('stopwalk').querySelector('i').textContent = going ? '\u{1F6D1}' : '\u{1F6B6}';
   $('stopwalk').querySelector('b').textContent = going ? 'Stop' : 'Walk';
   $('stopwalk').setAttribute('aria-label', going ? 'Stop walking' : 'Walk again');
@@ -1041,17 +1105,20 @@ renderer.setAnimationLoop(t=>{
     if(!a.on) return;
     // breathing, and tails that sway
     a.phase = a.phase ?? Math.random()*6;
+    a.flap = (a.flap||0)+dt*(a.name==='bee'?14:4)*(a.speed/MEDIUM); // resting wings beat at the chosen speed too
     a.obj.scale.y = a.size*(1+Math.sin(t*0.0025+a.phase)*0.012);
     if(!a.goal && !a.hello) a.limbs.forEach(l=>{ if(l.userData.limb==='tail' && !(drag && drag.limb===l)) l.rotation.y = Math.sin(t*0.002+a.phase)*0.3; });
-    if(a.on && !a.goal) a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.y = l.userData.side*Math.sin(t*0.004)*0.25; });
+    if(a.on && !a.goal) a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.y = l.userData.side*Math.sin(a.flap||0)*0.25; });
   });
   if(demo) playDemo(dt);
   drawFrame();
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));
   stopButton();
+  $('remove').disabled = !cur.on;
+  $('clone').disabled = !cur.on || actors.filter(a=>a.on).length>=MOST;
   // a flyer resting up in the air keeps beating its wings
   actors.forEach(a=>{ if(a.on && flies(a) && !a.goal && !a.hello && !demo && a.obj.position.y>0.5){
-    const beat = Math.sin(performance.now()/(a.name==='bee'?40:220))*0.3;
+    const beat = Math.sin(a.flap||0)*0.3;
     a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*beat,0); }); } });
   renderer.render(scene,camera);
 });

@@ -143,3 +143,50 @@ body.full #top .drop{display:none}
 @media (max-height:500px){#tools strong{font-size:11px}}
 /* "Medium" is the longest word: keep it inside the narrow tab */
 @media (max-width:600px),(max-height:500px){#top #tools #pace{padding-left:0;padding-right:0;border-width:1px}#top #tools strong{font-size:9.5px;letter-spacing:-.3px;font-family:"Trebuchet MS",sans-serif}}
+#tools>button:disabled{opacity:.4;cursor:default}
+/* many friends now: a little narrower on small phones, so the rows stay few */
+@media (max-width:380px){#top{--w:36px;gap:3px}}
+
+/* every tab has its own colour; a tab that switches changes colour with it */
+#top #head>.round{background:#ffd6a5}
+#top #head #bgbtn{background:#bde0fe}
+#top #head #bgbtn[aria-expanded=true]{background:#2563c9;color:#fff}
+#top #head>.livev{background:#d8f3dc;color:#14363a}
+#top #head>.livev.off{background:#ffd8a8}
+#top #head #howbtn{background:#e5d4ff}
+#top #head #howbtn[aria-expanded=true]{background:#6a3fc4;color:#fff}
+#top #head #full{background:#fff3a0}
+#top #bubble #sana{background:#ffd1e8}
+body:has(#say.quiet) #top #bubble #sana{background:#d9dee4}
+#top #bubble #demo{background:#ffe45c}
+#top #bubble #demo[aria-pressed=true]{background:#d9480f;color:#fff}
+#top #bubble #new{background:#b2f2bb}
+#top #tools #cbody{background:#ffd0d0}
+#top #tools #cjoints{background:#d0e8ff}
+#top #tools #cparts{background:#e9d8ff}
+#top #tools #pace[data-step=Slow]{background:#c9f2c7}
+#top #tools #pace[data-step=Medium]{background:#fff1a8}
+#top #tools #pace[data-step=Normal]{background:#ffd29d}
+#top #tools #pace[data-step=Fast]{background:#ffa8a8}
+#top #tools #walkmode{background:#c5f6fa;color:#14363a}
+#top #tools #walkmode[data-mode=alone]{background:#0b7285;color:#fff}
+#top #tools #walkmode[data-mode=all]{background:#6a3fc4;color:#fff}
+#top #tools #stopwalk[data-go=stop]{background:#ff8787}
+#top #tools #stopwalk[data-go=walk]{background:#8ce99a}
+#top #tools #reset{background:#ffd6e7}
+#top #tools #clone{background:#99e9f2}
+#top #tools #remove{background:#ffc9a9}
+#top #tools #sound[data-on=true]{background:#c0eb75}
+#top #tools #sound[data-on=false]{background:#ced4da}
+#top #tools #sound[aria-expanded=true]{background:#1f6b4f;color:#fff}
+#top #friends>button:nth-child(7n+1){background:#ffe3e3}
+#top #friends>button:nth-child(7n+2){background:#fff0c2}
+#top #friends>button:nth-child(7n+3){background:#e3fabe}
+#top #friends>button:nth-child(7n+4){background:#c5f6fa}
+#top #friends>button:nth-child(7n+5){background:#d0ebff}
+#top #friends>button:nth-child(7n+6){background:#e5dbff}
+#top #friends>button:nth-child(7n){background:#ffdeeb}
+#top #friends>button[aria-pressed=true]{background:#40c057;border-color:#14532d}
+@media (max-width:380px){#top #head>.livev,#top #head>#update,#top #head>.upd~.drop{flex:1.05 0 calc(var(--w)*1.05)}#top #head>.upd~.drop>button{padding:0!important}}
+/* the play area comes first: slightly lower tabs on upright phones */
+@media (max-width:600px){#top{--h:40px}#top #tools i{font-size:16px;line-height:18px}#top #tools .sw{width:18px;height:18px}#top #sana img{width:19px;height:19px}}
