@@ -84,3 +84,5 @@ Applies to every device and both orientations.
 - V-0.14: packed top buttons on all screens for a bigger play area; Layout rule added.
 - V-0.15: in Group walk the friends speak one after another; steps and music give way to the voice.
 - V-0.16: the Speed tab shows the word in use (Slow, Medium, Normal, Fast), no emoji; taps go round in that order.
+- V-0.17: the Stop tab toggles to Walk (same walk mode again); new own character Eagle Man with big wings.
+- V-0.17: new own Bee friend. Eagle Man, Sky Sana and Bee fly anywhere on the screen, high or low, and turn when anything is in the way: a friend, the top buttons, a side of the screen or the grass; in the Sky picture also the sun, moon, planets, satellites and rocket (clouds are soft).

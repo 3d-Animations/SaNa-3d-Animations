@@ -32,7 +32,7 @@ One play mode: what your finger does decides what the robot does.
 | **Body**, **Joints**, **Parts** | Change the colours of the chosen friend |
 | **Speed** | The tab shows Slow, Medium, Normal or Fast; each tap goes to the next, then round again |
 | **Alone walk** / **Group walk** | Tap to switch: the chosen friend, or everyone |
-| **Stop** | Ends the walking |
+| **Stop / Walk** | One tab: Stop while anyone walks, Walk to start the same walk again |
 | **Reset** | Everyone stands apart, not touching |
 | **Sound** | Background music and walking sounds, each on or off |
 | While a character moves | It walks in its own way, with its own sounds and voice |

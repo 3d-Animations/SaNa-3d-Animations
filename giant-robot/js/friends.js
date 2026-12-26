@@ -1,4 +1,4 @@
-// The four 3D friends. Feet stand at y=0, they look towards +z.
+// The 3D friends. Feet stand at y=0, they look towards +z.
 // Uses part(), box(), ball(), mat() and glow from robot.js (called after it has started).
 
 const V = (x,y,z)=>new THREE.Vector3(x,y,z);
@@ -416,4 +416,107 @@ function vineHero(){
   return {inner, limbs, mid:4.3, zones:{body:[shirt], joints:[leaf], parts:[overall,leaf2,hair]}, turned:0};
 }
 
-const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero};
+// our own eagle man: a white feathered head, a hooked beak, talons and very big wings
+function eagleMan(){
+  const inner = new THREE.Group(), body = new THREE.Group(), limbs = [];
+  body.position.y = 0.2; inner.add(body);
+  const suit = mat(0x1f5fae), white = mat(0xf7f4ea), gold = metal(0xf2b51d,0.35,0.4), beak = mat(0xffb000);
+  const brown = mat(0x7a4a24), dark = mat(0x4e2c14), tip = mat(0xf1dfbd), claw = mat(0x3a2a18);
+  egg(body,suit,0,4.25,0,1.15,1.4,0.85);
+  egg(body,suit,0,3.05,0,0.85,0.55,0.7);
+  ring(body,gold,0,3.15,0,0.82,0.12).rotation.x = Math.PI/2;
+  [[0,4.5,0.7],[-0.3,4.75,0.45],[0.3,4.75,0.45]].forEach(([x,y,len],i)=>egg(body,gold,x,y-(i?0:0.1),0.84,0.16,len*0.6,0.08).rotation.z = x*2);
+  // collar of white feathers
+  for(let i=0;i<12;i++){ const a = i/12*Math.PI*2; egg(body,white,Math.sin(a)*0.62,5.35,Math.cos(a)*0.55,0.32,0.45,0.26); }
+
+  const head = joint(body,'head',0,5.55,0,V(0,2.4,0)); limbs.push(head);
+  egg(head,white,0,1.15,0,1.2,1.25,1.15);
+  for(let i=-2;i<=2;i++) egg(head,white,i*0.3,2.35-Math.abs(i)*0.14,-0.25,0.17,0.6,0.22).rotation.set(-0.5,0,-i*0.28);
+  [-1,1].forEach(s=>{
+    egg(head,flatMat(0xffd53d),s*0.5,1.35,0.98,0.3,0.32,0.14);
+    egg(head,flatMat(0x140b04),s*0.48,1.33,1.11,0.15,0.18,0.06);
+    egg(head,flatMat(0xffffff),s*0.42,1.42,1.17,0.055,0.055,0.02);
+    egg(head,white,s*0.55,1.77,0.98,0.45,0.13,0.18).rotation.z = s*0.02;
+  });
+  egg(head,beak,0,0.88,1.22,0.4,0.3,0.55);
+  const hook = part(head,new THREE.ConeGeometry(0.24,0.55,16),beak,0,0.68,1.68); hook.rotation.x = Math.PI-0.25;
+  egg(head,beak,0,0.52,1.14,0.27,0.13,0.36);
+
+  [-1,1].forEach(s=>{
+    const a = joint(body,'arm',s*1.2,4.9,0,V(s*0.8,-2.3,0)); limbs.push(a);
+    egg(a,suit,0,0,0,0.5,0.5,0.5);
+    stick(a,suit,V(0,0,0),V(s*0.45,-1.1,0),0.36,0.3);
+    stick(a,brown,V(s*0.45,-1.1,0),V(s*0.75,-1.9,0.1),0.36,0.28);
+    ring(a,gold,s*0.76,-1.95,0.1,0.28,0.08).rotation.x = Math.PI/2;
+    egg(a,beak,s*0.85,-2.3,0.1,0.3,0.36,0.28);
+
+    const l = joint(body,'leg',s*0.55,2.8,0,V(s*0.1,-2.8,0),s<0?0:Math.PI); limbs.push(l);
+    stick(l,brown,V(0,0,0),V(s*0.08,-1.5,0),0.52,0.34);
+    stick(l,beak,V(s*0.08,-1.4,0),V(s*0.1,-2.65,0),0.2);
+    [-0.45,0,0.45].forEach(d=>{
+      stick(l,beak,V(s*0.1,-2.7,0),V(s*0.1+d,-2.86,0.75-Math.abs(d)*0.4),0.16,0.11);
+      egg(l,claw,s*0.1+d,-2.9,0.84-Math.abs(d)*0.4,0.08,0.08,0.18);
+    });
+    stick(l,beak,V(s*0.1,-2.7,0),V(s*0.1,-2.86,-0.45),0.14,0.1);
+
+    // the big wings: a strong top edge with three layers of feathers
+    const w = joint(body,'wing',s*0.55,4.85,-0.75,V(s*4,1.5,0)); w.userData.side = s; limbs.push(w);
+    const top = [V(0,0,0),V(s*2.3,1.75,-0.1),V(s*4.5,2.35,-0.2)];
+    stick(w,dark,top[0],top[1],0.3,0.24); stick(w,dark,top[1],top[2],0.24,0.14);
+    const along = t=>t<0.5 ? top[0].clone().lerp(top[1],t*2) : top[1].clone().lerp(top[2],t*2-1);
+    const feather = (m,t,len,ang,wide,z)=>{
+      const p = along(t);
+      egg(w,m,p.x+s*Math.cos(ang)*len/2,p.y+Math.sin(ang)*len/2,p.z+z,len/2,wide,0.08).rotation.z = s*ang;
+    };
+    for(let i=0;i<11;i++){
+      const t = i/10, ang = -1.75+t*t*1.9, len = 2.3+t*1.7;
+      feather(i%2?brown:dark,t,len,ang,0.3,-0.1-i*0.008);
+      feather(tip,t,len*0.28,ang,0.17,-0.16-i*0.008);
+      w.children[w.children.length-1].position.x += s*Math.cos(ang)*len*0.36;
+      w.children[w.children.length-1].position.y += Math.sin(ang)*len*0.36;
+      w.children[w.children.length-1].position.z += 0.16;
+      feather(brown,t,len*0.55,ang,0.3,0.06);
+    }
+    for(let i=0;i<9;i++) feather(i%2?tip:white,i/9,0.85,-1.6+i*0.17,0.24,0.14);
+  });
+  // tail fan
+  for(let i=-2;i<=2;i++) egg(body,i%2?white:tip,i*0.34,2.15,-0.95-Math.abs(i)*0.02,0.24,1.0,0.08).rotation.z = i*0.24;
+  return {inner, limbs, mid:4.8, zones:{body:[suit], joints:[gold,beak], parts:[brown,dark]}, turned:0};
+}
+
+// our own bee: round striped body, big friendly eyes, four see-through wings and a soft little tail tip
+function beeFriend(){
+  const inner = new THREE.Group(), body = new THREE.Group(), limbs = [];
+  body.position.y = 0.6; inner.add(body);
+  const yellow = mat(0xffd027), black = mat(0x2b2118), cream = mat(0xfff0c0), pink = mat(0xef8b8b);
+  const glass = new THREE.MeshStandardMaterial({color:0xcdf1ff,transparent:true,opacity:0.65,roughness:0.15,side:THREE.DoubleSide});
+  egg(body,yellow,0,3.4,0,1.45,1.6,1.3);
+  [[3.95,1.38],[3.2,1.45],[2.45,1.17]].forEach(([y,r])=>{ const t = ring(body,black,0,y,0,r,0.17); t.rotation.x = Math.PI/2; t.scale.y = 0.9; });
+  part(body,new THREE.ConeGeometry(0.3,0.7,16),black,0,2.0,-1.1).rotation.x = -2.1;
+  const head = joint(body,'head',0,4.8,0.15,V(0,2.2,0)); limbs.push(head);
+  egg(head,yellow,0,1.15,0,1.35,1.25,1.2);
+  [-1,1].forEach(s=>{
+    egg(head,flatMat(0xffffff),s*0.5,1.3,1.05,0.36,0.42,0.14);
+    egg(head,flatMat(0x2b1a0e),s*0.47,1.27,1.17,0.23,0.29,0.07);
+    egg(head,flatMat(0xffffff),s*0.39,1.42,1.24,0.075,0.075,0.02);
+    egg(head,pink,s*0.9,0.82,0.86,0.22,0.14,0.1);
+    stick(head,black,V(s*0.4,2.2,0.1),V(s*0.85,3.15,0.2),0.07);
+    egg(head,black,s*0.88,3.22,0.2,0.22,0.22,0.22);
+  });
+  part(head,new THREE.TorusGeometry(0.34,0.06,8,20,Math.PI*0.75),flatMat(0x7a2a20),0,0.8,1.16).rotation.z = Math.PI*1.125;
+  [-1,1].forEach(s=>{
+    const a = joint(body,'arm',s*1.3,3.9,0.3,V(s*0.9,-1.2,0)); limbs.push(a);
+    stick(a,black,V(0,0,0),V(s*0.75,-0.95,0.15),0.17);
+    egg(a,cream,s*0.85,-1.1,0.18,0.3,0.3,0.28);
+    const l = joint(body,'leg',s*0.6,2.1,0,V(s*0.1,-1.5,0),s<0?0:Math.PI); limbs.push(l);
+    stick(l,black,V(0,0,0),V(s*0.15,-1.3,0),0.18);
+    egg(l,black,s*0.15,-1.45,0.2,0.34,0.24,0.46);
+    const w = joint(body,'wing',s*0.7,4.3,-1.05,V(s*3,1,0)); w.userData.side = s; limbs.push(w);
+    egg(w,glass,s*1.55,0.9,0,1.8,0.95,0.06).rotation.z = s*0.5;
+    egg(w,glass,s*1.15,-0.5,-0.05,1.2,0.65,0.06).rotation.z = -s*0.35;
+    stick(w,cream,V(0,0,0),V(s*2.7,1.55,0),0.05,0.02);
+  });
+  return {inner, limbs, mid:4.3, zones:{body:[yellow], joints:[black], parts:[cream,glass]}, turned:0};
+}
+
+const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero, eagle:eagleMan, bee:beeFriend};

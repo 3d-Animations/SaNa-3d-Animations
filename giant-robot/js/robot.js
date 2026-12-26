@@ -163,7 +163,7 @@ function newRing(colour){
 hero.blob = newBlob(); hero.ring = newRing(0xffe45c);
 function place(a=cur){
   a.obj.scale.setScalar(a.size);
-  const c = middle(a), y = c.y-a.mid*a.size;
+  const c = middle(a), y = a.name==='eagle'||a.name==='sky'||a.name==='bee' ? 0 : c.y-a.mid*a.size; // a flyer's shadow stays on the grass
   a.blob.position.set(c.x,y,c.z); a.blob.scale.set(6.5*a.size,1.5*a.size,1);
 }
 // turn the chosen one around its own middle
@@ -348,7 +348,7 @@ const STEPS = [
     point([x+(innerWidth*0.75-x)*t, y+(innerHeight*0.8-y)*t]); }],
   ['\u2795 Tap me, then pull a corner to resize', 3, ()=>point(chest())],
   ['\u{1F6B6} Speed: Slow, Medium, Normal, Fast', 3, ()=>point(onButton('pace'))],
-  ['\u{1F46A} Alone walk or Group walk, then Stop', 3, ()=>point(onButton('walkmode'))],
+  ['\u{1F46A} Alone walk or Group walk, Stop and Walk', 3, ()=>point(onButton('walkmode'))],
   ['\u21BA Reset: everyone stands apart', 3, ()=>point(onButton('reset'))],
   ['\u{1F50A} Sound: music and walking sounds', 3, ()=>point(onButton('sound'))],
   ['\u21BA Tap New to start again', 3, ()=>point(onButton('new'))],
@@ -417,7 +417,7 @@ function resetRobot(){
 }
 // New: friends go home to the row, the robot starts again
 $('new').onclick = ()=>{
-  stopDemo(); setRoam(null); actors.slice(1).forEach(a=>leave(a));
+  stopDemo(); setRoam(null); lastRoam = 'alone'; actors.slice(1).forEach(a=>leave(a));
   hero.on = true; hero.obj.visible = hero.blob.visible = true;
   select(hero); setPicked(false); setSize(0.7); marks(); resetRobot();
 };
@@ -432,10 +432,71 @@ function groundAt(x,y){
   const half = Math.max(0,(camera.position.z-z)*0.466*camera.aspect-2);
   return {x:clamp(ray.ray.origin.x+ray.ray.direction.x*t,-half,half), y:0, z};
 }
+// Flying friends go anywhere on the screen, as high as the top buttons, until they meet another friend
+const flies = a=>a.name==='eagle' || a.name==='sky' || a.name==='bee';
+// where to fly so that the whole friend ends up at (x,y) on the screen, never off it or under the buttons
+function airAt(x,y,a){
+  const box = screenBox(a), mid = middle(a), n = mid.clone().project(camera), [mx,my] = screenOf(mid);
+  const hw = (box.r-box.l)/2, hh = (box.b-box.t)/2, top = $('top').getBoundingClientRect().bottom;
+  const fit = (v,lo,hi)=>lo>hi ? (lo+hi)/2 : clamp(v,lo,hi);
+  const tx = fit(x,hw,innerWidth-hw)+mx-(box.l+box.r)/2, ty = fit(y,top+hh,innerHeight-hh)+my-(box.t+box.b)/2;
+  const to = new THREE.Vector3(tx/innerWidth*2-1, 1-ty/innerHeight*2, n.z).unproject(camera);
+  const spot_ = a.obj.position.clone().add(to.sub(mid)); spot_.y = Math.max(0,spot_.y); // the grass is the floor
+  return spot_;
+}
+// the middle part of a friend on the screen: wing tips may pass by each other
+function heart(a){
+  const b = screenBox(a), x = (b.l+b.r)/2, y = (b.t+b.b)/2;
+  return {x, y, w:(b.r-b.l)*0.22, h:(b.b-b.t)*0.32};
+}
+// the Sky picture has solid things in it: [across, down, size] in parts of the picture (clouds are soft)
+const SKY_THINGS = [[.097,.108,.044],[.926,.093,.04],[.733,.079,.044],[.22,.178,.022],[.757,.298,.025],[.076,.562,.026],
+  [.938,.477,.021],[.894,.635,.035],[.22,.742,.035],[.613,.174,.031],[.567,.746,.031],[.124,.371,.038]]; // sun, moon, planets, satellites, rocket
+function things(){ // where they are on this screen: the picture is centred and covers it
+  if(place_!=='space') return [];
+  const w = Math.max(innerWidth,innerHeight*1671/941), h = w*941/1671, left = (innerWidth-w)/2, up = (innerHeight-h)/2;
+  return SKY_THINGS.map(([x,y,r])=>({x:left+x*w, y:up+y*h, r:r*w}));
+}
+// what a flyer has just flown into: the middle of another friend, or of the moon and the like
+function bumps(a,from,me=heart(a)){
+  const closer = it=>Math.hypot(me.x-it.x,me.y-it.y)<Math.hypot(from.x-it.x,from.y-it.y); // only while coming nearer
+  const friend = actors.filter(o=>o!==a && o.on).map(heart)
+    .find(it=>Math.abs(me.x-it.x)<me.w+it.w && Math.abs(me.y-it.y)<me.h+it.h && closer(it));
+  return friend || things().find(it=>Math.hypot(Math.max(0,Math.abs(me.x-it.x)-me.w),Math.max(0,Math.abs(me.y-it.y)-me.h))<it.r && closer(it));
+}
+// Group or Alone walk: a flyer goes straight on until something is in its way (a friend, the top buttons,
+// a side of the screen or the grass), then it turns and flies another way
+function glide(a){
+  const b = screenBox(a), x = (b.l+b.r)/2, y = (b.t+b.b)/2, hw = (b.r-b.l)/2, hh = (b.b-b.t)/2;
+  const x0 = hw, x1 = Math.max(hw,innerWidth-hw), y0 = $('top').getBoundingClientRect().bottom+hh, y1 = Math.max(y0,innerHeight-hh);
+  let d = a.dir;
+  if(!d){ const t = Math.random()*Math.PI*2; d = a.dir = {x:Math.cos(t), y:-Math.abs(Math.sin(t))}; }
+  if(a.away){ // away from the friend it met
+    const me = heart(a), it = a.away, k = Math.hypot(me.x-it.x,me.y-it.y) || 1;
+    d.x = (me.x-it.x)/k; d.y = (me.y-it.y)/k; a.away = null;
+  }
+  if((x<=x0+8 && d.x<0) || (x>=x1-8 && d.x>0)) d.x = -d.x;
+  if((y<=y0+8 && d.y<0) || ((y>=y1-8 || a.obj.position.y<0.2) && d.y>0)) d.y = -d.y;
+  // a little change of course each time, so it visits the whole sky
+  const turn_ = Math.atan2(d.y,d.x)+(Math.random()-0.5)*0.7; d.x = Math.cos(turn_); d.y = Math.sin(turn_);
+  const far = (v,way,lo,hi)=>way>0.01 ? (hi-v)/way : way<-0.01 ? (lo-v)/way : 1e9;
+  let t = Math.min(far(x,d.x,x0,x1), far(y,d.y,y0,y1));
+  // look a little way ahead: if that way is blocked, keep turning until there is a clear one
+  const me = heart(a), aim_ = Math.atan2(d.y,d.x);
+  for(let k=0;k<12;k++){
+    const w = aim_+(k%2?-1:1)*Math.ceil(k/2)*0.52, dx_ = Math.cos(w), dy_ = Math.sin(w);
+    t = Math.min(far(x,dx_,x0,x1), far(y,dy_,y0,y1));
+    d.x = dx_; d.y = dy_;
+    if(t>30 && !(a.obj.position.y<0.2 && dy_>0) && !bumps(a,me,{x:me.x+dx_*30,y:me.y+dy_*30,w:me.w,h:me.h})) break;
+  }
+  t = clamp(t,0,Math.hypot(innerWidth,innerHeight));
+  walkTo(x+d.x*t, y+d.y*t, a);
+  a.pause = 0.05; // no waiting in the air
+}
 function walkTo(x,y,a=cur){
   if(a.hello){ endHello(a); a.hello = 0; }
-  upright(a); if(!a.goal){ footfall(a); speak(a); } rest(a); a.goal = groundAt(x,y);
-  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !roaming;
+  upright(a); if(!a.goal){ footfall(a); speak(a); } rest(a); a.turning = false; a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
+  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !roaming && !flies(a);
 }
 function stopWalk(a=cur){
   if(!a.goal) return;
@@ -449,7 +510,8 @@ function step(a,dt){
   const G = gait(a), m = Math.min(d,a.speed*G.pace*dt); // same speed on every screen
   const before = Math.floor(a.stride/Math.PI);
   a.stride += dt*8*G.beat*Math.max(0.6,a.speed/4.2); p.x += dx/d*m; p.y += dy/d*m; p.z += dz/d*m;
-  a.obj.rotation.set(0,Math.atan2(dx,dz),0); // face and body towards the ring
+  const way = Math.atan2(dx,dz); // face and body towards the ring; flyers stay half turned, so their wings show
+  a.obj.rotation.set(0,flies(a) ? clamp(way,-0.6,0.6) : way,0);
   const swing = Math.sin(a.stride)*0.5;
   let legs = 0, hands = 0;
   a.limbs.forEach(l=>{
@@ -463,6 +525,20 @@ function step(a,dt){
   if(Math.floor(a.stride/Math.PI)!==before) footfall(a);
   speak(a);
   place(a);
+  a.calm = Math.max(0,(a.calm||0)-dt); // just turned: give it a moment to fly clear
+  if(flies(a) && !a.calm){
+    const moved = new THREE.Vector3(dx/d*m,dy/d*m,dz/d*m);
+    p.sub(moved); const from = heart(a); p.add(moved);
+    const other = bumps(a,from);
+    if(other){
+      p.sub(moved); stopWalk(a); place(a); a.pause = 0.05; a.calm = 0.8;
+      if(roaming) a.away = other;
+      else if(!a.turning){ // sent by a tap: it turns off to one side
+        const me = heart(a), it = other, k = Math.hypot(me.x-it.x,me.y-it.y) || 1, hop = Math.min(innerWidth,innerHeight)*0.25;
+        walkTo(me.x+(me.x-it.x)/k*hop, me.y+(me.y-it.y)/k*hop, a); a.turning = true;
+      }
+    }
+  }
 }
 // friendly sounds, made on the spot: [from, to, start, length] in hertz and seconds
 const VOICES = {
@@ -471,6 +547,8 @@ const VOICES = {
   tiger:['sawtooth',[[170,120,0,.3],[130,80,.26,.35]]], sky:['sine',[[660,660,0,.14],[880,880,.13,.14],[1320,1320,.26,.3]]],
   bolt:['sine',[[220,440,0,.14],[440,330,.16,.14],[330,660,.32,.2]]], night:['sawtooth',[[220,160,0,.24],[180,120,.22,.3]]],
   vine:['triangle',[[520,520,0,.14],[660,660,.14,.14],[590,590,.28,.14],[780,780,.42,.24]]],
+  eagle:['sawtooth',[[1500,900,0,.18],[1350,700,.22,.34]]],
+  bee:['sawtooth',[[210,260,0,.18],[260,200,.18,.18],[220,270,.36,.2]]],
 };
 let audio = null, soundOn = true;
 try{ soundOn = localStorage.getItem('robotSound')!=='off'; }catch(e){}
@@ -547,6 +625,8 @@ const GAITS = {
   bolt: {pace:0.9, beat:0.8, step:['sine',[[180,520,0,.16]]], say:[1.5,1.15,['Boing, boing, boing!','Wind power, go!']]},
   night:{pace:0.7, beat:0.7, step:['sine',[[200,130,0,.08]]], say:[0.7,0.8,['Night tiger on the prowl!','Soft paws, quiet steps.']]},
   vine: {pace:1.1, beat:1.2, step:['triangle',[[520,780,0,.08]]], say:[1.4,1,['Hop, skip, jump!','La la la, off to the garden!']]},
+  eagle:{pace:1.4, beat:0.6, step:['sine',[[300,90,0,.2]]], say:[0.9,0.95,['Screee! Watch me soar!','Big wings, here I come!']]},
+  bee:  {pace:1.3, beat:1.4, step:['sawtooth',[[210,240,0,.09]]], say:[1.7,1,['Buzz, buzz! Here I fly!','I love the flowers!']]},
 };
 const gait = a=>GAITS[a.name] || GAITS.robot;
 let lastStep = 0, lastWords = 0, talking = null, lastTalker = -1;
@@ -605,11 +685,16 @@ function style(a){
   if(a.name==='cat'){ body.position.y = up*0.5; body.rotation.x = s*0.06; }                      // trot
   if(a.name==='tiger'){ body.position.y = up*2.2; body.rotation.x = -Math.cos(a.stride)*Math.sign(s)*0.28;
     arms.forEach(h=>h.rotation.x = -up*1.6); }                                                   // pounce
-  if(a.name==='sky'){ body.position.y = 2+s*0.4; body.rotation.x = 0.55;                         // fly
+  if(a.name==='sky'){ body.position.y = s*0.4; body.rotation.x = 0.4;                             // fly
     arms.forEach((h,i)=>h.rotation.set(-0.3,0,(i?1:-1)*(1.2+s*0.2)));
     a.limbs.forEach(l=>{ if(l.userData.limb==='leg') l.rotation.x = 0.35+s*0.1; }); }
   if(a.name==='bolt'){ body.position.y = up*1.5; body.rotation.z = s*0.2; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*up*0.9); } // bounce
   if(a.name==='night'){ body.position.y = -0.15+up*0.12; body.rotation.x = 0.2; if(head) head.rotation.y = Math.sin(a.stride/2)*0.5; } // prowl
+  if(a.name==='eagle'){ body.position.y = s*0.5; body.rotation.x = 0.3;                          // soar on big wings
+    a.limbs.forEach(l=>{ const k = l.userData.limb; if(k==='wing') l.rotation.set(0,l.userData.side*s*0.35,l.userData.side*s*0.5);
+      else if(k==='leg') l.rotation.x = 0.4+s*0.1; }); }
+  if(a.name==='bee'){ body.position.y = s*0.3; body.rotation.x = 0.2;                            // buzz
+    a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*Math.sin(a.stride*3)*0.7,l.userData.side*Math.sin(a.stride*3)*0.2); }); }
   if(a.name==='vine'){ body.position.y = up*1.1; body.rotation.y = s*0.25; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*(0.6+up*0.8)); } // skip
 }
 
@@ -752,9 +837,9 @@ document.querySelectorAll('#friends button').forEach(btn=>{
     if(!from || e.pointerId!==from.id) return;
     const dragged = !!ghost, x = e.clientX, y = e.clientY;
     done();
-    if(dragged){ if(!overRow(x,y)) enter(a,x,y); }
+    if(dragged){ if(!overRow(x,y)){ enter(a,x,y); if(flies(a) && y<innerHeight*0.6){ a.obj.position.copy(airAt(x,y,a)); place(a); } } }
     else if(a.on){ select(a); setPicked(true); sayHello(a); }
-    else { const i = actors.indexOf(a); enter(a,innerWidth*[0.5,0.18,0.82,0.3,0.72,0.1,0.9,0.4,0.62][i],innerHeight*[0.86,0.85,0.85,0.95,0.95,0.93,0.93,0.82,0.82][i]); }
+    else { const i = actors.indexOf(a); enter(a,innerWidth*[0.5,0.18,0.82,0.3,0.72,0.1,0.9,0.4,0.62,0.7,0.26][i],innerHeight*[0.86,0.85,0.85,0.95,0.95,0.93,0.93,0.82,0.82,0.86,0.66][i]); }
   };
   btn.onpointercancel = done;
   btn.onclick = e=>{ if(!e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
@@ -775,22 +860,33 @@ function walkButton(){
   $('walkmode').querySelector('i').textContent = group ? '\u{1F46A}' : '\u{1F6B6}';
   $('walkmode').querySelector('b').textContent = group ? 'Group walk' : 'Alone walk';
 }
+let lastRoam = 'alone', shownStop = null;
+function stopButton(){
+  const going = !!roaming || actors.some(a=>a.on && a.goal);
+  if(going===shownStop) return;
+  shownStop = going;
+  $('stopwalk').querySelector('i').textContent = going ? '\u{1F6D1}' : '\u{1F6B6}';
+  $('stopwalk').querySelector('b').textContent = going ? 'Stop' : 'Walk';
+  $('stopwalk').setAttribute('aria-label', going ? 'Stop walking' : 'Walk again');
+}
 function setRoam(mode){
+  if(mode) lastRoam = mode;
   if(mode!==roaming){ hush(); lastTalker = -1; lastWords = 0; }
   roaming = mode; if(mode==='all') sameSpeed();
   actors.forEach(a=>{ a.pause = undefined; stopWalk(a); });
   if(mode) setPicked(false);
-  walkButton(); buttons();
+  walkButton(); buttons(); stopButton();
 }
 $('walkmode').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(roaming==='alone' ? 'all' : 'alone'); };
-$('stopwalk').onclick = ()=>{ stopDemo(); closeMenus(); setRoam(null); };
+$('stopwalk').onclick = ()=>{ stopDemo(); closeMenus(); stopButton(); setRoam(shownStop ? null : lastRoam); };
 function roam(a,dt){
   if(!roaming || (roaming==='alone' && a!==cur) || !a.on || a.goal || a.hello || demo) return;
   if((picked && a===cur) || (drag && a===cur) || pinch) return; // it waits while the child holds it
   a.pause = (a.pause ?? Math.random())-dt;
   if(a.pause>0) return;
   a.pause = 0.4+Math.random()*1.6;
-  walkTo(innerWidth*(0.08+Math.random()*0.84), innerHeight*(0.62+Math.random()*0.32), a);
+  if(!flies(a)){ walkTo(innerWidth*(0.08+Math.random()*0.84), innerHeight*(0.62+Math.random()*0.32), a); return; }
+  glide(a);
 }
 // the rectangle round the chosen one: pull a corner to resize, touch outside to set
 const frame = $('frame');
@@ -952,5 +1048,10 @@ renderer.setAnimationLoop(t=>{
   if(demo) playDemo(dt);
   drawFrame();
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));
+  stopButton();
+  // a flyer resting up in the air keeps beating its wings
+  actors.forEach(a=>{ if(a.on && flies(a) && !a.goal && !a.hello && !demo && a.obj.position.y>0.5){
+    const beat = Math.sin(performance.now()/(a.name==='bee'?40:220))*0.3;
+    a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*beat,0); }); } });
   renderer.render(scene,camera);
 });
