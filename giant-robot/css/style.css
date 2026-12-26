@@ -208,3 +208,15 @@ body:has(#say.quiet) #top #bubble #sana{background:#d9dee4}
 #top #tools #dance[data-move="6"]{background:#0b7285;color:#fff}
 #top #tools #dance[data-move="7"]{background:#862e9c;color:#fff}
 #top #tools #dance[data-move="8"]{background:#c92a2a;color:#fff}
+/* the background tab says what it does */
+#top #head #bgbtn{font-size:13px;line-height:1.1}
+#top #head #bgbtn b{display:block}
+@media (max-width:600px),(max-height:500px){#top #head #bgbtn{font-size:9px}}
+/* the tips bar steps aside while a walk mode is on */
+#top #say.walking{display:none}
+
+/* every tab's words: one size, one bold weight */
+#top{--tab:12px}
+#top#top#top#top button,#top#top#top#top .livev,#top#top#top#top button b,#top#top#top#top button strong,#top#top#top#top button small,#top#top#top#top button .lbl,#top#top#top#top .livev span{font-family:"Trebuchet MS",sans-serif!important;font-size:var(--tab)!important;font-weight:bold!important;letter-spacing:0!important;line-height:1.1!important}
+#top#top#top#top #smaller,#top#top#top#top #bigger{font-size:24px!important}
+@media (max-width:600px),(max-height:500px){#top{--tab:9px}#top#top#top#top #smaller,#top#top#top#top #bigger{font-size:20px!important}}

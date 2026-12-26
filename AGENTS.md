@@ -39,7 +39,7 @@ Read this before changing anything. The owner writes short messages in simple En
 - Settings has walk speed and size. Demo shows kids all functions. New starts again.
 - Background drop-down beside the home button (not in Settings). Remember the choice. Own pictures are saved in the app.
 - Welcome page: health tips, install and offline instructions, Listen button, Share button, Uninstall steps, how to get a new update.
-- Each character walks in its own way, with its own step sound and spoken lines (one voice at a time; in Group walk each friend takes a turn, with steps and music quiet while it talks).
+- Each character walks in its own way, with its own step sound and spoken lines (walking has step sounds only, one friend at a time in turns; spoken lines only when the child carries or turns a friend; the tips bar hides in Alone and Group walk).
 - Make it lively and friendly: sounds (with off button), stars, gentle movement.
 
 ## Layout (standing rule: every page, now and later)
@@ -85,7 +85,11 @@ Applies to every device and both orientations.
 - V-0.12: All walk button added to the game row.
 - V-0.12: in All walk the Speed button sets one speed for everyone.
 - V-0.13: Speed label, Alone walk / Group walk toggle and a Stop button.
-- V-0.14: packed top buttons on all screens for a bigger play area; Layout rule added.
+- V-0.14: packed top buttons on all screens for a bigger play area; Tab words rule: every tab uses the same font size and the same bold weight.
+
+Cover rule: the "Coming soon" book uses the same cover style as the first book, with the green farm land picture.
+
+Layout rule added.
 - V-0.15: in Group walk the friends speak one after another; steps and music give way to the voice.
 - V-0.16: the Speed tab shows the word in use (Slow, Medium, Normal, Fast), no emoji; taps go round in that order.
 - V-0.17: the Stop tab toggles to Walk (same walk mode again); new own character Eagle Man with big wings.
@@ -96,3 +100,4 @@ Applies to every device and both orientations.
 - V-0.20: All tab places every friend at once, each in its own place.
 - V-0.21: the All tab says "All Friends" in words, no emoji.
 - V-0.22: Dance tab gives a different dance and tab colour on each tap, repeating round the eight dances; Stop ends it.
+- V-0.23: walking is step sounds only, each friend its own, heard in turns; tips bar hidden in walk modes; background tab says "Upload Image".

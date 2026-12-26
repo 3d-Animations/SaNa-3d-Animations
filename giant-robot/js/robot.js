@@ -498,8 +498,9 @@ function glide(a){
 }
 function walkTo(x,y,a=cur){
   if(a.hello){ endHello(a); a.hello = 0; }
-  upright(a); if(!a.goal){ footfall(a); speak(a); } rest(a); a.turning = false; a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
+  upright(a); const starting = !a.goal; rest(a); a.turning = false; a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
   a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !roaming && !flies(a);
+  if(starting) footfall(a);
 }
 function stopWalk(a=cur){
   if(!a.goal) return;
@@ -526,7 +527,6 @@ function step(a,dt){
   });
   style(a);
   if(Math.floor(a.stride/Math.PI)!==before) footfall(a);
-  speak(a);
   place(a);
   a.calm = Math.max(0,(a.calm||0)-dt); // just turned: give it a moment to fly clear
   if(flies(a) && !a.calm){
@@ -605,7 +605,7 @@ function music(){
   const Ctx = window.AudioContext || window.webkitAudioContext;
   if(!musicOn || document.hidden || !Ctx){ if(bus){ bus.disconnect(); bus = null; } return; }
   audio = audio || new Ctx(); if(audio.state==='suspended') audio.resume();
-  if(!bus){ bus = audio.createGain(); bus.gain.value = talking ? 0.15 : 1; bus.connect(output()); nextNote = audio.currentTime+0.05; }
+  if(!bus){ bus = audio.createGain(); bus.gain.value = 1; bus.connect(output()); nextNote = audio.currentTime+0.05; }
   const tune = TUNES[place_] || TUNES.meadow;
   if(nextNote<audio.currentTime) nextNote = audio.currentTime+0.05;
   while(nextNote<audio.currentTime+0.5){ // soft, so that steps and voices stay clear
@@ -622,59 +622,51 @@ soundButtons();
 // every character walks in its own way: pace (how fast), beat (how quick the feet go),
 // the sound of each step, and what it says [pitch, speaking speed, words]
 const GAITS = {
-  robot:{pace:1, beat:1, step:['square',[[240,160,0,.07]]], say:[1.2,1,['Beep beep! Here I go!','Left, right, left, right!']]},
-  tin:  {pace:0.75, beat:1.3, step:['square',[[900,600,0,.04],[500,350,.05,.04]]], say:[1.6,1.1,['Clink, clank, clink!','Wind me up and watch me go!']]},
-  tan:  {pace:0.65, beat:0.6, step:['sine',[[110,45,0,.22]]], say:[0.3,0.8,['Stomp! Stomp!','Big robot coming through!']]},
-  cat:  {pace:1.35, beat:1.7, step:['triangle',[[700,520,0,.05]]], say:[2,1.1,['Meow! Meow!','Purr, I am coming!']]},
-  tiger:{pace:1.5, beat:0.8, step:['sawtooth',[[150,80,0,.14]]], say:[0.5,0.9,['Roar! Watch me jump!','Grrrr! Here I come!']]},
-  sky:  {pace:1.25, beat:0.7, step:['sine',[[420,900,0,.22]]], say:[1.8,1.05,['Whee! I am flying!','Look at my rainbow wings!']]},
-  bolt: {pace:0.9, beat:0.8, step:['sine',[[180,520,0,.16]]], say:[1.5,1.15,['Boing, boing, boing!','Wind power, go!']]},
-  night:{pace:0.7, beat:0.7, step:['sine',[[200,130,0,.08]]], say:[0.7,0.8,['Night tiger on the prowl!','Soft paws, quiet steps.']]},
-  vine: {pace:1.1, beat:1.2, step:['triangle',[[520,780,0,.08]]], say:[1.4,1,['Hop, skip, jump!','La la la, off to the garden!']]},
-  eagle:{pace:1.4, beat:0.6, step:['sine',[[300,90,0,.2]]], say:[0.9,0.95,['Screee! Watch me soar!','Big wings, here I come!']]},
-  bee:  {pace:1.3, beat:1.4, step:['sawtooth',[[210,240,0,.09]]], say:[1.7,1,['Buzz, buzz! Here I fly!','I love the flowers!']]},
-  kitty:{pace:1.2, beat:1.5, step:['sine',[[520,380,0,.05]]], say:[1.6,1,['Mew, mew!','Purr, purr, play with me!']]},
-  guard:{pace:1.15, beat:1, step:['triangle',[[330,165,0,.08]]], say:[0.9,1,['Gold Guard on the way!','Ready to help!']]},
-  dino: {pace:0.8, beat:0.75, step:['sawtooth',[[95,50,0,.2]]], say:[0.6,0.85,['Raaar! Dino Bot is here!','Big feet, stomp, stomp!']]},
+  robot:{pace:1, beat:1, step:['square',[[240,160,0,.07],[320,320,.08,.05]]], say:[1.2,1,['Beep beep! Here I go!','Left, right, left, right!']]},
+  tin:  {pace:0.75, beat:1.3, step:['square',[[1400,1100,0,.03],[900,700,.07,.03],[1700,1300,.13,.03]]], say:[1.6,1.1,['Clink, clank, clink!','Wind me up and watch me go!']]},
+  tan:  {pace:0.65, beat:0.6, step:['sine',[[120,45,0,.3]]], say:[0.3,0.8,['Stomp! Stomp!','Big robot coming through!']]},
+  cat:  {pace:1.35, beat:1.7, step:['triangle',[[900,600,0,.05]]], say:[2,1.1,['Meow! Meow!','Purr, I am coming!']]},
+  tiger:{pace:1.5, beat:0.8, step:['sawtooth',[[170,70,0,.16],[120,60,.14,.12]]], say:[0.5,0.9,['Roar! Watch me jump!','Grrrr! Here I come!']]},
+  sky:  {pace:1.25, beat:0.7, step:['sine',[[500,1400,0,.3]]], say:[1.8,1.05,['Whee! I am flying!','Look at my rainbow wings!']]},
+  bolt: {pace:0.9, beat:0.8, step:['sine',[[150,700,0,.14],[700,300,.14,.1]]], say:[1.5,1.15,['Boing, boing, boing!','Wind power, go!']]},
+  night:{pace:0.7, beat:0.7, step:['triangle',[[240,150,0,.08],[190,120,.16,.08]]], say:[0.7,0.8,['Night tiger on the prowl!','Soft paws, quiet steps.']]},
+  vine: {pace:1.1, beat:1.2, step:['triangle',[[520,780,0,.07],[780,1040,.09,.07]]], say:[1.4,1,['Hop, skip, jump!','La la la, off to the garden!']]},
+  eagle:{pace:1.4, beat:0.6, step:['sine',[[700,180,0,.22],[600,150,.24,.2]]], say:[0.9,0.95,['Screee! Watch me soar!','Big wings, here I come!']]},
+  bee:  {pace:1.3, beat:1.4, step:['sawtooth',[[230,260,0,.08],[260,220,.08,.08],[220,250,.16,.08]]], say:[1.7,1,['Buzz, buzz! Here I fly!','I love the flowers!']]},
+  kitty:{pace:1.2, beat:1.5, step:['sine',[[1500,1900,0,.05],[1900,1500,.08,.05]]], say:[1.6,1,['Mew, mew!','Purr, purr, play with me!']]},
+  guard:{pace:1.15, beat:1, step:['square',[[660,660,0,.04],[990,990,.06,.04]]], say:[0.9,1,['Gold Guard on the way!','Ready to help!']]},
+  dino: {pace:0.8, beat:0.75, step:['sawtooth',[[80,40,0,.32],[55,35,.1,.24]]], say:[0.6,0.85,['Raaar! Dino Bot is here!','Big feet, stomp, stomp!']]},
 };
 const gait = a=>GAITS[a.name] || GAITS.robot;
-let lastStep = 0, lastWords = 0, talking = null, lastTalker = -1;
-function hush(){ endTalk(talking); if(window.speechSynthesis) speechSynthesis.cancel(); }
+let lastStep = 0, lastWords = 0, stepper = null, stepUntil = 0, lastStepper = -1;
+function hush(){ if(window.speechSynthesis) speechSynthesis.cancel(); }
 addEventListener('pagehide',hush);
-// while a friend is talking in Group walk, the steps wait and the music goes soft
-function quiet(on){ if(bus) bus.gain.value = on ? 0.15 : 1; }
-function endTalk(u){
-  if(!u || talking!==u) return;
-  talking = null; clearTimeout(u.spare); lastWords = performance.now(); quiet(false);
-}
-// whose turn is next: the friends on the land, one after another
-function nextTalker(){
-  for(let k=1;k<=actors.length;k++){
-    const i = (lastTalker+k)%actors.length;
-    if(actors[i].on){ lastTalker = i; return actors[i]; }
-  }
-}
-// one voice at a time. In Group walk everyone takes a turn, so each voice is heard clearly
+// a friend speaks while the child carries or turns it. Walking has no words, only the sound of the steps
 function speak(a){
-  const now = performance.now(), group = roaming==='all';
-  if(!soundOn || demo || !window.speechSynthesis || talking || speechSynthesis.speaking || now-lastWords<(group?900:2500)) return;
-  if(group) a = nextTalker() || a;
+  const now = performance.now();
+  if(roaming || !soundOn || demo || !window.speechSynthesis || speechSynthesis.speaking || now-lastWords<2500) return;
   lastWords = now;
   const [pitch,rate,words] = gait(a).say;
   a.line = ((a.line??-1)+1)%words.length;
   const u = new SpeechSynthesisUtterance(words[a.line]);
-  u.lang = 'en-US'; u.volume = 1;
-  u.pitch = group ? clamp(pitch,0.6,1.7) : pitch; u.rate = group ? Math.min(rate,0.95) : rate; // very high, low or fast is hard to follow
-  if(group){
-    talking = u; quiet(true);
-    u.onend = u.onerror = ()=>endTalk(u);
-    u.spare = setTimeout(()=>endTalk(u),6000); // some phones never say they have finished
-  }
+  u.lang = 'en-US'; u.pitch = pitch; u.rate = rate; u.volume = 1;
   speechSynthesis.speak(u);
+}
+// walkers take turns: one friend's steps are heard for a short while, then the next one's
+function hisTurn(a,now){
+  if(!a.goal) return true; // carried or turned by the child
+  if(!stepper || !stepper.goal || !stepper.on || now>stepUntil){
+    for(let k=1;k<=actors.length;k++){
+      const i = (lastStepper+k)%actors.length;
+      if(actors[i].on && actors[i].goal){ lastStepper = i; stepper = actors[i]; break; }
+    }
+    stepUntil = now+1800;
+  }
+  return a===stepper;
 }
 function footfall(a){
   const now = performance.now();
-  if(talking || now-lastStep<130) return;
+  if(!hisTurn(a,now) || now-lastStep<130) return;
   lastStep = now; const [wave,notes] = gait(a).step; sound(a.name,notes,wave);
 }
 // while the child carries, turns or bends a character
@@ -991,7 +983,7 @@ function stopButton(){
 function setRoam(mode){
   setDance(0); // walking, Stop, Reset and New end a dance
   if(mode) lastRoam = mode;
-  if(mode!==roaming){ hush(); lastTalker = -1; lastWords = 0; }
+  if(mode!==roaming){ hush(); stepper = null; lastStepper = -1; }
   roaming = mode; if(mode==='all') sameSpeed();
   actors.forEach(a=>{ a.pause = undefined; stopWalk(a); });
   if(mode) setPicked(false);
@@ -1178,6 +1170,8 @@ renderer.setAnimationLoop(t=>{
   drawFrame();
   const k = S(39)*(1+Math.sin(t*0.005)*0.1); core.scale.set(k,k,S(18));
   stopButton();
+  if(bus) bus.gain.value = actors.some(a=>a.on && a.goal) ? 0.35 : 1; // the steps come through
+  $('say').classList.toggle('walking',!!roaming);
   $('remove').disabled = !cur.on;
   $('clone').disabled = !cur.on || actors.filter(a=>a.on).length>=MOST;
   // a flyer resting up in the air keeps beating its wings

@@ -7,7 +7,7 @@ const playing = !!document.getElementById('friends'); // the game page: never re
 let online = navigator.onLine, percent = null, reg = null, applying = false, touched = false, note = '', timer;
 
 function show(){
-  labels.forEach(l=>{ l.textContent = (online?'Live':'Offline')+' V-'+APP.version; l.classList.toggle('off',!online); });
+  labels.forEach(l=>{ l.textContent = (online?'Live':'Offline')+' V\u2011'+APP.version; l.classList.toggle('off',!online); });
   const waiting = !!(reg && reg.waiting && reg.active);
   buttons.forEach(b=>{
     const loading = percent!==null && percent<100 && !waiting && !!(reg && reg.active);
