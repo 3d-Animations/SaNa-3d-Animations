@@ -13,6 +13,12 @@ A little book of 3D play-time games for children.
 
 More games soon.
 
+## Moving around
+
+- **Welcome page:** the covers are only to look at. Tap **Tap to play** to open the book page, then tap a book.
+- **Home (🏠) in a game:** back to the book page with all the books.
+- **← Back / Front →:** the book before or after. Before the first book is the welcome page; after the last is Coming soon.
+
 ## How to play Giant Robot
 
 One play mode: what your finger does decides what the robot does.

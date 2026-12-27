@@ -112,3 +112,9 @@ Layout rule added.
 - Top bar tabs: Home, Upload Image (saved pictures are shared by all books), Live version, Update, How to Play, Full screen, SaNa tips, Demo, New, Speed, Sound (Music and the game's own sounds), then the game's own tabs.
 - The scrolling tips bar is the third row. Every tab coloured; one font size and bold weight; rows filled; the play area sits below the bar.
 - V-0.30: 3D Aqua Pool has the common book settings.
+
+## Moving between books (standing rule)
+- Every book game has Back (bottom left) and Front (bottom right), made by nav.js from the order in books.js. Back from the first book: welcome page. Front from the last book: the "Coming soon" page.
+- The welcome page covers are only to look at (not tappable). "Tap to play" (after the grown-up sum, if locked) opens the book page (#books): every book and "Coming soon"; the tapped book opens its game.
+- The Home button on every book game opens that book page.
+- V-0.31: Back, Front and Home as above.

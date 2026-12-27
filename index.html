@@ -118,6 +118,7 @@
 <script src="version.js"></script>
 <script src="giant-robot/js/install.js"></script>
 <script src="app.js"></script>
+<script src="nav.js"></script>
 <script>
 const $ = id=>document.getElementById(id);
 // the welcome page is one screen: it is drawn at a fixed size, then fitted to the device
@@ -132,49 +133,47 @@ addEventListener('resize',fit); fit();
 // book covers, from books.js; the blank "coming soon" cover stays last
 const make = (tag,cls,text)=>{ const e = document.createElement(tag); if(cls) e.className = cls; if(text) e.textContent = text; return e; };
 const picture = src=>{ const i = make('img'); i.src = src; i.alt = ''; return i; };
-BOOKS.forEach((book,n)=>{
-  const b = make('button','cover');
+BOOKS.forEach(book=>{
+  const b = make('div','cover'); // only to look at: books open from the book page
   const art = make('span','art'); art.append(picture(book.cover), make('b','',book.name));
   b.append(art, make('small','',book.subtitle));
-  b.onclick = ()=>enter(n);
   $('shelf').insertBefore(b,$('shelf').querySelector('.blank'));
 });
 
-// welcome first; "#book" is the first book's page, "#book2" the second, and so on
+// welcome first; "#books" is the page with every book (tap one to play); "#soon" follows the last book
 function show(){
-  const m = location.hash.match(/^#book(\d*)$/), book = m && BOOKS[(+m[1]||1)-1];
-  welcome.hidden = !!book; $('book').hidden = !book; $('tip').hidden = true;
+  const books = /^#book(s|\d*)$/.test(location.hash), soon = location.hash==='#soon';
+  welcome.hidden = books || soon; $('book').hidden = !books && !soon; $('tip').hidden = true;
   document.querySelectorAll('.shade').forEach(s=>s.hidden = true);
-  if(!book) return;
+  if(!books && !soon) return;
   $('pages').textContent = '';
-  // the same covers as the welcome page: the book's own cover and titles, then the "Coming soon" book
-  book.games.forEach((g,i)=>{
-    const a = make('a','cover'); a.href = g.url; a.setAttribute('aria-label','Play '+g.name);
-    const art = make('span','art'); art.append(picture(i ? g.picture : book.cover), make('b','',i ? g.name : book.name));
-    a.append(art, make('small','',i ? g.about : book.subtitle));
+  if(books) BOOKS.forEach(book=>{
+    const a = make('a','cover'); a.href = book.games[0].url; a.setAttribute('aria-label','Play '+book.name);
+    const art = make('span','art'); art.append(picture(book.cover), make('b','',book.name));
+    a.append(art, make('small','',book.subtitle));
     $('pages').append(a);
   });
   $('pages').append(document.querySelector('#shelf .blank').cloneNode(true));
 }
-const openBook = n=>location.hash = 'book'+(n?n+1:'');
+const openBooks = ()=>location.hash = 'books';
 $('back').onclick = ()=>location.hash = '';
 addEventListener('hashchange',show); show();
 
 // Addition Lock: hold 5 seconds to switch. When on, a grown-up sum opens the book
-let locked = false, wanted = 0, answer = 0, held;
+let locked = false, answer = 0, held;
 try{ locked = localStorage.getItem('sanaLock')==='on'; }catch(e){}
 function lockShow(){
   $('lock').innerHTML = locked ? '&#128274;' : '&#128275;';
   $('lockword').innerHTML = (locked?'Grown-up Lock on':'Free Play')+'<br>Addition Lock &middot; Hold 5s';
 }
-function enter(n){
-  if(!locked){ openBook(n); return; }
+function enter(){
+  if(!locked){ openBooks(); return; }
   const a = 3+Math.floor(Math.random()*7), b = 3+Math.floor(Math.random()*7);
-  wanted = n; answer = a+b; $('sumtext').textContent = a+' + '+b+' = ?'; $('answer').value = ''; $('sumbox').hidden = false; $('answer').focus();
+  answer = a+b; $('sumtext').textContent = a+' + '+b+' = ?'; $('answer').value = ''; $('sumbox').hidden = false; $('answer').focus();
 }
 $('sumform').onsubmit = e=>{
   e.preventDefault();
-  if(+$('answer').value===answer){ $('sumbox').hidden = true; openBook(wanted); } else enter(wanted);
+  if(+$('answer').value===answer){ $('sumbox').hidden = true; openBooks(); } else enter();
 };
 const letGo = ()=>clearTimeout(held);
 const holdLock = ()=>{ letGo(); held = setTimeout(()=>{
@@ -185,7 +184,7 @@ $('lock').onpointerdown = holdLock;
 $('lock').onkeydown = e=>{ if((e.key==='Enter'||e.key===' ') && !e.repeat) holdLock(); };
 $('lock').onkeyup = letGo; $('lock').oncontextmenu = e=>e.preventDefault();
 lockShow();
-$('play').onclick = ()=>enter(0);
+$('play').onclick = enter;
 $('print').onclick = ()=>print();
 
 // windows over the page
