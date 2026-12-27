@@ -9,7 +9,7 @@ A little book of 3D play-time games for children.
 | Game | What you can do |
 |---|---|
 | Giant Robot | Move it, walk it, turn it and change its colors |
-| 3D Aqua Pool (Pinch and Slide) | Touch a friend and drag: only it follows; touch plain water: all dash to the shore and come back; pinch to resize |
+| 3D Aqua Pool (Pinch and Slide) | Touch a friend and drag: only it follows; tap plain water: all dash to the shore; tap again: all gather at the finger (turn by turn); pinch to resize |
 
 More games soon.
 

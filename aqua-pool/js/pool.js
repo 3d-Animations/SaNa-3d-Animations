@@ -1,5 +1,6 @@
 // 3D Aqua Pool: everyone moves on their own. Touch one and drag: only that one follows the finger.
-// Touch plain water: all the others dash out to the shore, then come back to their own ways.
+// Touch plain water: all the others dash to the shore. Touch again: they gather at the finger. And so on,
+// turn by turn. After a little wait they go back to their own ways.
 // Pinch a friend to change its size.
 (()=>{
 const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all places are measured on it
@@ -113,6 +114,14 @@ function touched(x,y){ // the swimmer under this place, the topmost first
   }
   return null;
 }
+let gatherNext = false; // the first touch on water sends them away, the next calls them, turn by turn
+// a ring of places round the finger, so everyone can be seen
+function gather(f){
+  all.filter(o=>!o.finger).forEach((o,k)=>{
+    const a = k*2.4, r = 60+Math.sqrt(k)*55;
+    o.flee = {to:inside(f.x+Math.cos(a)*r*1.15, f.y+Math.sin(a)*r*0.9), at:[f.x,f.y], finger:f, time:0, stay:3+Math.random()*1.5}; o.hop = 0;
+  });
+}
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown',e=>{
   e.preventDefault(); canvas.setPointerCapture?.(e.pointerId);
@@ -126,7 +135,10 @@ canvas.addEventListener('pointerdown',e=>{
   const f = {kind:s?'lead':'water',x,y,s};
   fingers.set(e.pointerId,f);
   if(s){ s.finger = f; s.flee = null; s.dart = 0; s.hop = 0; hello(s); ripple(s.x,s.y,0.7); return; }
-  ripple(x,y,1.6); ripple(x,y,2.6); splash();
+  ripple(x,y,1.6); ripple(x,y,2.6);
+  f.gather = gatherNext; gatherNext = !gatherNext;
+  if(f.gather){ bloop(); gather(f); return; }
+  splash();
   all.forEach(o=>{ if(!o.finger){ o.flee = {to:outFrom(x,y,o), time:0, stay:1+Math.random()*1.2}; o.hop = 0; } });
 });
 canvas.addEventListener('pointermove',e=>{
@@ -135,10 +147,11 @@ canvas.addEventListener('pointermove',e=>{
   if(f.kind==='pinch') f.s.size = Math.max(0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start));
   else if(f.kind==='lead' && Math.hypot(x-f.x,y-f.y)>12 && Math.random()<0.2) ripple(x,y,0.6);
   f.x = x; f.y = y;
+  if(f.kind==='water' && f.gather) gather(f); // while the finger stays down, they follow it
 });
 function lift(e){
   const f = fingers.get(e.pointerId); if(!f) return;
-  fingers.delete(e.pointerId);
+  fingers.delete(e.pointerId); f.up = true;
   if(f.kind!=='lead') return;
   const s = f.s; s.finger = null; s.to = away(f.x,f.y); s.dart = 1.4; s.rest = 2+Math.random()*3;
   for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
@@ -161,9 +174,10 @@ function hopAbout(s,dt){
 function move(s,dt){
   let goal = s.to, fast = 70*s.speed, look = null;
   if(s.finger){ goal = [s.finger.x,s.finger.y]; fast = 620; look = goal; }
-  else if(s.flee){ // out to the shore, a little wait there, then back to its own ways
-    goal = s.flee.to; fast = 430; s.flee.time += dt;
-    if(Math.hypot(goal[0]-s.x,goal[1]-s.y)<14 || s.flee.time>3){ s.flee.stay -= dt;
+  else if(s.flee){ // to the shore or to the finger, a little wait there, then back to its own ways
+    goal = s.flee.to; fast = 430; s.flee.time += dt; look = s.flee.at || null;
+    const held = s.flee.finger && !s.flee.finger.up; // waits as long as the child holds
+    if(!held && (Math.hypot(goal[0]-s.x,goal[1]-s.y)<14 || s.flee.time>3)){ s.flee.stay -= dt;
       if(s.flee.stay<=0){ s.flee = null; s.to = somewhere(); s.rest = 4+Math.random()*5; } }
   } else if(s.dart>0){ s.dart -= dt; fast = Math.max(110,420*s.speed); }
   else if(s.kind==='frog'){ hopAbout(s,dt); return; }
