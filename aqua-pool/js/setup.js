@@ -1,0 +1,153 @@
+// The common book settings in the top bar: background, menus, full screen, tips, demo, new, speed, sound.
+(()=>{
+const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span'), allTips = words.textContent;
+const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
+const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
+
+// menus
+const MENUS = [['howbtn','how'],['sound','sounds'],['bgbtn','bgs']];
+const drop = (btn,list,open)=>{ $(list).hidden = !open; $(btn).setAttribute('aria-expanded',open); };
+const closeMenus = ()=>MENUS.forEach(([b,l])=>drop(b,l,false));
+MENUS.forEach(([btn,list])=>$(btn).onclick = ()=>{ const open = $(list).hidden; closeMenus(); drop(btn,list,open); });
+document.querySelector('canvas').addEventListener('pointerdown',closeMenus);
+
+// sound: music and water sounds
+function soundButtons(){
+  const any = pool.soundOn || pool.musicOn;
+  $('sound').dataset.on = any; $('sound').querySelector('i').textContent = any ? '\u{1F50A}' : '\u{1F507}';
+  $('music').setAttribute('aria-pressed',pool.musicOn); $('steps').setAttribute('aria-pressed',pool.soundOn);
+}
+$('music').onclick = ()=>{ pool.musicOn = !pool.musicOn; soundButtons(); };
+$('steps').onclick = ()=>{ pool.soundOn = !pool.soundOn; soundButtons(); pool.bloop(); };
+soundButtons();
+
+// speed: equal steps, round and round
+const SPEEDS = [['Slow',0.625],['Medium',1],['Normal',1.6],['Fast',2.56]];
+function setSpeed(n){ const [name,k] = SPEEDS[n]; pool.pace = k; $('pace').dataset.step = name; $('pace').querySelector('strong').textContent = name; }
+let speed = SPEEDS.findIndex(s=>s[0]===read('aquaSpeed')); if(speed<0) speed = 1;
+setSpeed(speed);
+$('pace').onclick = ()=>{ closeMenus(); speed = (speed+1)%SPEEDS.length; setSpeed(speed); keep('aquaSpeed',SPEEDS[speed][0]); };
+
+// full screen and tips
+const full = on=>{ document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on); closeMenus(); pool.fit(); };
+$('full').onclick = ()=>{
+  const on = !document.body.classList.contains('full'), root = document.documentElement;
+  full(on);
+  const ask = on ? root.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen();
+  ask?.catch?.(()=>{});
+};
+document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement && document.body.classList.contains('full')) full(false); });
+$('sana').onclick = ()=>say.classList.toggle('quiet');
+$('new').onclick = ()=>{ closeMenus(); pool.restart(); };
+
+// Demo: a finger shows each touch. Any real touch ends it
+const finger = document.createElement('div'); finger.id = 'finger'; finger.textContent = '\u{1F446}'; finger.hidden = true; document.body.append(finger);
+let demo = null;
+const point = ([x,y])=>{ finger.hidden = false; const [a,b] = pool.toScreen({x,y}); finger.style.left = a+'px'; finger.style.top = b+'px'; };
+const clear = ()=>{ for(let r=0;r<400;r+=20) for(let k=0;k<12;k++){ const x = Math.cos(k)*r, y = Math.sin(k)*r; if(!pool.touched(x,y)) return [x,y]; } return [0,0]; };
+const friend = name=>pool.all.find(s=>s.name===name);
+const tap = gather=>({start(d){ pool.gatherNext = gather; d.at = clear(); pool.press('demo',...d.at); },
+  run(d,k){ point(d.at); if(k>0.2){ pool.release('demo'); finger.hidden = k>0.35; } }});
+const STEPS = [
+  ['\u{1F420} Touch a friend and drag: only that one follows', 4,
+    { start(d){ const s = friend('turtle'); d.from = [s.x,s.y]; pool.press('demo',s.x,s.y); },
+      run(d,k){ const p = [d.from[0]*(1-k), d.from[1]*(1-k)+120*Math.sin(k*Math.PI)]; pool.slide('demo',...p); point(p); if(k>=1) pool.release('demo'); }}],
+  ['\u{1F4A7} Tap the water: everyone goes to the shore', 4, tap(false)],
+  ['\u{1F4A7} Tap again: everyone gathers there', 4, tap(true)],
+  ['\u{1F90F} Pinch: hold a friend, use a second finger', 4,
+    { start(d){ const s = friend('goldfish'); d.s = s; pool.press('demo',s.x,s.y); pool.press('demo2',s.x+25,s.y); },
+      run(d,k){ pool.slide('demo2',d.s.x+25+90*Math.sin(Math.min(1,k*1.2)*Math.PI),d.s.y); point([d.s.x,d.s.y]); if(k>=1){ pool.release('demo2'); pool.release('demo'); d.s.size = 1; } }}],
+];
+function stopDemo(){
+  if(!demo) return;
+  cancelAnimationFrame(demo.frame); demo = null;
+  pool.release('demo2'); pool.release('demo'); pool.gatherNext = false; friend('goldfish').size = 1;
+  finger.hidden = true; words.textContent = allTips; say.classList.remove('demoing');
+  $('demo').setAttribute('aria-pressed',false); $('demo').querySelector('b').textContent = 'Demo';
+}
+function step(n){ if(n>=STEPS.length){ stopDemo(); return; } demo.n = n; demo.time = 0; words.textContent = STEPS[n][0]; STEPS[n][2].start(demo); }
+function play(now){
+  if(!demo) return;
+  const [,seconds,act] = STEPS[demo.n];
+  demo.time += Math.min(0.1,Math.max(0,(now-demo.last)/1000)); demo.last = now;
+  act.run(demo,Math.min(1,demo.time/seconds));
+  if(demo.time>=seconds) step(demo.n+1);
+  if(demo) demo.frame = requestAnimationFrame(play);
+}
+$('demo').onclick = ()=>{
+  if(demo){ stopDemo(); return; }
+  closeMenus(); pool.restart(); say.classList.remove('quiet'); say.classList.add('demoing');
+  $('demo').setAttribute('aria-pressed',true); $('demo').querySelector('b').textContent = 'Stop';
+  demo = {last:performance.now()}; step(0); demo.frame = requestAnimationFrame(play);
+};
+document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stopDemo(); },true);
+
+// background: the pond, a scene from the books, or the child's own picture (kept in the app for every book)
+const SCENES = {pondbg:null, meadow:'../giant-robot/assets/meadow.webp', house:'../giant-robot/assets/background.png', space:'../assets/space-sky.jpg'};
+function show(src){ // null: the pool itself
+  $('scene').hidden = !src; if(src) $('scene').style.backgroundImage = `url("${src}")`;
+  pool.showPond(!src);
+}
+function scenePick(name){ show(SCENES[name]); Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name)); }
+let pictures = [], chosen = null;
+const vault = new Promise(done=>{
+  try{
+    const open = indexedDB.open('sana-pictures',1);
+    open.onupgradeneeded = ()=>open.result.createObjectStore('pictures',{keyPath:'id'});
+    open.onsuccess = ()=>done(open.result); open.onerror = ()=>done(null);
+  }catch(e){ done(null); }
+});
+async function store(mode,work){
+  const db = await vault; if(!db) return false;
+  return new Promise(done=>{
+    try{ const t = db.transaction('pictures',mode), r = work(t.objectStore('pictures'));
+      t.oncomplete = ()=>done(r.result===undefined ? true : r.result); t.onerror = t.onabort = ()=>done(false); }catch(e){ done(false); }
+  });
+}
+const mark = ()=>document.querySelectorAll('#mine .pic').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===chosen));
+function usePicture(p){ chosen = p.id; show(p.src); Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',false)); mark(); keep('aquaScene','pic:'+p.id); }
+function listPictures(){
+  $('mine').textContent = '';
+  pictures.forEach((p,n)=>{
+    const item = document.createElement('div'), pick = document.createElement('button'), bin = document.createElement('button'), img = document.createElement('img');
+    pick.className = 'pic'; pick.dataset.id = p.id; pick.setAttribute('aria-label','My picture '+(n+1));
+    img.src = p.src; img.alt = ''; pick.append(img);
+    bin.className = 'bin'; bin.textContent = '\u2715'; bin.setAttribute('aria-label','Delete my picture '+(n+1));
+    pick.onclick = ()=>{ usePicture(p); closeMenus(); };
+    bin.onclick = async ()=>{
+      if(!confirm('Delete this picture?')) return;
+      await store('readwrite',s=>s.delete(p.id));
+      pictures = pictures.filter(o=>o!==p); listPictures();
+      if(chosen===p.id){ chosen = null; scenePick('pondbg'); keep('aquaScene','pondbg'); }
+    };
+    item.append(pick,bin); $('mine').append(item);
+  });
+  mark();
+}
+$('file').onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{ // made smaller first, so that it takes little room
+    const img = new Image();
+    img.onload = async ()=>{
+      const k = Math.min(1,1600/Math.max(img.width,img.height)), c = document.createElement('canvas');
+      c.width = img.width*k; c.height = img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      const p = {id:Date.now(), src:c.toDataURL('image/jpeg',0.82)};
+      const saved = await store('readwrite',s=>s.put(p));
+      pictures.push(p); listPictures(); usePicture(p); closeMenus();
+      if(!saved) alert('This device could not save the picture. It stays only until you close the app.');
+    };
+    img.src = r.result;
+  };
+  r.readAsDataURL(f); e.target.value = '';
+};
+Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep('aquaScene',n); closeMenus(); });
+const kept = read('aquaScene');
+scenePick(kept in SCENES ? kept : 'pondbg');
+(async()=>{
+  pictures = await store('readonly',s=>s.getAll()) || [];
+  listPictures();
+  const p = pictures.find(o=>'pic:'+o.id===kept);
+  if(p) usePicture(p);
+})();
+})();

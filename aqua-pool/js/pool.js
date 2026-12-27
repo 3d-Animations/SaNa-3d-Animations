@@ -4,7 +4,7 @@
 // Pinch a friend to change its size.
 (()=>{
 const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all places are measured on it
-const renderer = new T.WebGLRenderer({antialias:true});
+const renderer = new T.WebGLRenderer({antialias:true, alpha:true}); // clear, so another background can show through
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 if(T.SRGBColorSpace && 'outputColorSpace' in renderer) renderer.outputColorSpace = T.SRGBColorSpace; else renderer.outputEncoding = T.sRGBEncoding;
 document.body.prepend(renderer.domElement);
@@ -19,16 +19,19 @@ new T.TextureLoader().load('assets/pool.webp',t=>{ t.encoding = T.sRGBEncoding; 
 
 // the screen shows the picture edge to edge; on an upright screen the pool is turned to fill it
 let turn = 0, seen = {w:IW,h:IH};
+const bar = document.getElementById('top');
 function fit(){
-  const w = innerWidth, h = innerHeight;
+  const top = document.body.classList.contains('full') ? 0 : bar.offsetHeight, w = innerWidth, h = Math.max(100,innerHeight-top);
   renderer.setSize(w,h);
+  const c = renderer.domElement; c.style.top = top+'px';
+  document.getElementById('scene').style.top = top+'px';
   turn = h>w ? PI/2 : 0;
   const pw = turn?IH:IW, ph = turn?IW:IH, k = Math.max(w/pw,h/ph), vw = w/k, vh = h/k;
   camera.left = -vw/2; camera.right = vw/2; camera.top = vh/2; camera.bottom = -vh/2;
   camera.up.set(-Math.sin(turn),Math.cos(turn),0); camera.lookAt(0,0,0); camera.updateProjectionMatrix();
   seen = turn ? {w:vh,h:vw} : {w:vw,h:vh};
 }
-addEventListener('resize',fit); fit();
+addEventListener('resize',fit); fit(); new ResizeObserver(fit).observe(bar);
 // where swimmers may go: inside the rocks, and on the screen
 const room = ()=>({x:Math.min(IW/2-120,seen.w/2-45), y:Math.min(IH/2-85,seen.h/2-45)});
 const inside = (x,y)=>{ const r = room(); return [Math.max(-r.x,Math.min(r.x,x)), Math.max(-r.y,Math.min(r.y,y))]; };
@@ -44,7 +47,9 @@ function outFrom(x,y,s){
   const r = shore(), k = Math.min(dx ? (Math.sign(dx)*r.x-s.x)/dx : 1e9, dy ? (Math.sign(dy)*r.y-s.y)/dy : 1e9);
   return onShore(s.x+dx*Math.max(0,k), s.y+dy*Math.max(0,k));
 }
-const toPool = e=>{ const v = new T.Vector3(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2, 0).unproject(camera); return [v.x,v.y]; };
+const box = ()=>renderer.domElement.getBoundingClientRect();
+const toPool = e=>{ const r = box(), v = new T.Vector3((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2, 0).unproject(camera); return [v.x,v.y]; };
+const toScreen = s=>{ const r = box(), v = new T.Vector3(s.x,s.y,0).project(camera); return [r.left+(v.x+1)/2*r.width, r.top+(1-v.y)/2*r.height]; };
 
 // soft shade under each swimmer, on the pool floor
 const shade = document.createElement('canvas'); shade.width = shade.height = 64;
@@ -77,7 +82,27 @@ function ripple(x,y,big=1){
 
 // sounds, made here so nothing has to be downloaded
 let audio = null, soundOn = true;
-try{ soundOn = localStorage.getItem('aquaSound')!=='off'; }catch(e){}
+let musicOn = true, pace = 1, demoing = false;
+try{ soundOn = localStorage.getItem('aquaSound')!=='off'; musicOn = localStorage.getItem('aquaMusic')!=='off'; }catch(e){}
+// a slow little pond tune of our own
+const TUNE = [392,0,523,587,659,0,587,523,440,0,523,587,523,0,392,0];
+let nextNote = 0, noteNo = 0;
+function note(freq,at,long,loud){
+  const o = audio.createOscillator(), g = audio.createGain(); o.type = 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001,at); g.gain.exponentialRampToValueAtTime(loud,at+0.05); g.gain.exponentialRampToValueAtTime(0.0001,at+long);
+  o.connect(g).connect(audio.destination); o.start(at); o.stop(at+long+0.05);
+}
+function music(){
+  if(!musicOn || document.hidden || !audio) return;
+  if(nextNote<audio.currentTime) nextNote = audio.currentTime+0.05;
+  while(nextNote<audio.currentTime+0.6){ const f = TUNE[noteNo%TUNE.length];
+    if(f) note(f,nextNote,0.7,0.035); if(noteNo%4===0) note([131,110,87,98][(noteNo/4)%4],nextNote,1.9,0.045);
+    nextNote += 0.45; noteNo++; }
+}
+addEventListener('pointerdown',()=>{ // a browser only allows sound after a touch
+  try{ if(!audio) audio = new (window.AudioContext||window.webkitAudioContext)(); if(audio.state==='suspended') audio.resume(); }catch(e){}
+},true);
+setInterval(music,250);
 function tone(from,to,time,vol=0.12,type='sine',wait=0){
   if(!soundOn) return;
   try{
@@ -93,15 +118,6 @@ const splash = ()=>{ tone(700,180,0.25,0.08,'triangle'); tone(500,900,0.12,0.05,
 const hello = s=>{ if(s.kind==='frog'){ tone(190,120,0.12,0.12,'square'); tone(230,130,0.16,0.12,'square',0.17); }
   else if(s.floats){ const p = s===duckMum?1:2.2; tone(320*p,210*p,0.16,0.09,'sawtooth'); tone(330*p,200*p,0.16,0.09,'sawtooth',0.2); }
   else if(s.name==='snake') tone(1800,900,0.3,0.05,'sawtooth'); else bloop(); };
-const soundButton = document.getElementById('sound');
-const soundShow = ()=>{ soundButton.setAttribute('aria-pressed',soundOn); soundButton.innerHTML = soundOn?'&#128266;':'&#128263;'; };
-soundButton.onclick = ()=>{ soundOn = !soundOn; try{ localStorage.setItem('aquaSound',soundOn?'on':'off'); }catch(e){} soundShow(); bloop(); };
-soundShow();
-const fullButton = document.getElementById('full'), root = document.documentElement;
-if(!root.requestFullscreen) fullButton.hidden = true;
-fullButton.onclick = ()=>{ (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(()=>{}); };
-const hint = document.getElementById('hint'); let hintTimer = setTimeout(()=>hint.classList.add('gone'),9000);
-
 // fingers. kind 'lead': one friend follows it. kind 'pinch': resizing. kind 'water': a splash
 const fingers = new Map();
 function touched(x,y){ // the swimmer under this place, the topmost first
@@ -123,40 +139,40 @@ function gather(f){
   });
 }
 const canvas = renderer.domElement;
-canvas.addEventListener('pointerdown',e=>{
-  e.preventDefault(); canvas.setPointerCapture?.(e.pointerId);
-  clearTimeout(hintTimer); hint.classList.add('gone');
-  const [x,y] = toPool(e), s = touched(x,y);
+function press(id,x,y){
+  const s = touched(x,y);
   if(s && s.finger){ // a second finger on a held friend: pinch
     const a = s.finger;
-    fingers.set(e.pointerId,{kind:'pinch',x,y,s,other:a,start:Math.max(30,Math.hypot(x-a.x,y-a.y)),size:s.size});
+    fingers.set(id,{kind:'pinch',x,y,s,other:a,start:Math.max(30,Math.hypot(x-a.x,y-a.y)),size:s.size});
     return;
   }
   const f = {kind:s?'lead':'water',x,y,s};
-  fingers.set(e.pointerId,f);
+  fingers.set(id,f);
   if(s){ s.finger = f; s.flee = null; s.dart = 0; s.hop = 0; hello(s); ripple(s.x,s.y,0.7); return; }
   ripple(x,y,1.6); ripple(x,y,2.6);
   f.gather = gatherNext; gatherNext = !gatherNext;
   if(f.gather){ bloop(); gather(f); return; }
   splash();
   all.forEach(o=>{ if(!o.finger){ o.flee = {to:outFrom(x,y,o), time:0, stay:1+Math.random()*1.2}; o.hop = 0; } });
-});
-canvas.addEventListener('pointermove',e=>{
-  const f = fingers.get(e.pointerId); if(!f) return;
-  const [x,y] = toPool(e);
+}
+function slide(id,x,y){
+  const f = fingers.get(id); if(!f) return;
   if(f.kind==='pinch') f.s.size = Math.max(0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start));
   else if(f.kind==='lead' && Math.hypot(x-f.x,y-f.y)>12 && Math.random()<0.2) ripple(x,y,0.6);
   f.x = x; f.y = y;
   if(f.kind==='water' && f.gather) gather(f); // while the finger stays down, they follow it
-});
-function lift(e){
-  const f = fingers.get(e.pointerId); if(!f) return;
-  fingers.delete(e.pointerId); f.up = true;
+}
+function release(id){
+  const f = fingers.get(id); if(!f) return;
+  fingers.delete(id); f.up = true;
   if(f.kind!=='lead') return;
   const s = f.s; s.finger = null; s.to = away(f.x,f.y); s.dart = 1.4; s.rest = 2+Math.random()*3;
   for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
   ripple(f.x,f.y,1.3); bloop();
 }
+canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); canvas.setPointerCapture?.(e.pointerId); press(e.pointerId,...toPool(e)); });
+canvas.addEventListener('pointermove',e=>{ if(fingers.has(e.pointerId)) slide(e.pointerId,...toPool(e)); });
+const lift = e=>release(e.pointerId);
 addEventListener('pointerup',lift); addEventListener('pointercancel',lift);
 addEventListener('blur',()=>{ [...fingers.keys()].forEach(id=>lift({pointerId:id})); });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
@@ -198,12 +214,12 @@ function move(s,dt){
 let last = performance.now(), idle = 0;
 function update(dt){
   all.forEach((s,i)=>{
-    move(s,dt);
+    const d = s.finger ? dt : dt*pace; move(s,d);
     const swim = Math.min(1,s.v/260), z = s.floats ? 120+i : s.layer;
-    if(s.world) s.place(s.x,s.y,s.h,s.size,dt,swim,z);
+    if(s.world) s.place(s.x,s.y,s.h,s.size,d,swim,z);
     else {
       s.obj.position.set(s.x,s.y,s.hop?200:z); s.obj.scale.setScalar(s.size*(s.hop?1+0.45*Math.sin(Math.min(1,s.hop)*PI):1));
-      s.animate(dt,swim,s);
+      s.animate(d,swim,s);
       if(s.kind==='star'){ s.spin = (s.spin??s.h)+dt*(0.08+swim*1.5); s.obj.rotation.set(0,0,s.spin); }
       else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-s.size:s.size; }
       else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn), 0, s.h); // lean, so the back is up on the screen
@@ -224,5 +240,15 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.pool = {all,fingers,update,touched,toPool,toScreen:s=>{ const v = new T.Vector3(s.x,s.y,0).project(camera); return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]; }};
+// New: everyone back to the starting places
+function restart(){
+  fingers.clear(); gatherNext = false;
+  all.forEach(s=>{ const [x,y,h] = START[s.name]; Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0});
+    [s.x,s.y] = onShore(s.x,s.y); s.to = [s.x,s.y]; });
+}
+window.pool = {showPond:on=>{ water.visible = on; },all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,
+  get gatherNext(){ return gatherNext; }, set gatherNext(v){ gatherNext = v; },
+  get pace(){ return pace; }, set pace(v){ pace = v; },
+  get soundOn(){ return soundOn; }, set soundOn(v){ soundOn = v; try{ localStorage.setItem('aquaSound',v?'on':'off'); }catch(e){} },
+  get musicOn(){ return musicOn; }, set musicOn(v){ musicOn = v; try{ localStorage.setItem('aquaMusic',v?'on':'off'); }catch(e){} }};
 })();

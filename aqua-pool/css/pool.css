@@ -1,0 +1,59 @@
+/* the same top bar as in the Super Robots book: see AGENTS.md, "Common book settings" */
+html,body{margin:0;height:100%;overflow:hidden;background:#4fb3bd;font-family:"Trebuchet MS",sans-serif;font-weight:bold;color:#14363a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;left:0;z-index:1;touch-action:none}
+#scene{position:fixed;left:0;right:0;bottom:0;background:center/cover no-repeat}
+[hidden]{display:none!important}
+button{font:inherit;cursor:pointer;margin:0;border:2px solid #0002;border-radius:14px;color:#14363a;background:#fff;box-shadow:0 2px 0 #0002;padding:2px}
+#top{--w:56px;--h:52px;--tab:12px;position:fixed;top:0;left:0;right:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;padding:4px;padding-top:calc(4px + env(safe-area-inset-top));background:#dbeff2;border-bottom:2px solid #c9b98f;box-sizing:border-box}
+.tab{flex:1 0 var(--w);min-width:0;height:var(--h);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.tab.wide{flex:1.4 0 calc(var(--w)*1.4)}
+.br{display:none;flex-basis:100%;height:0;margin-top:-4px}
+@media (min-width:480px){.br{display:block}}
+.drop>button{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#top button,#top button b,#top button strong,#top button small,#top .lbl,#top .livev{font-family:"Trebuchet MS",sans-serif;font-size:var(--tab);font-weight:bold;line-height:1.1}
+#top i{font-style:normal;font-size:20px;line-height:22px}
+#home{border-radius:14px;background:#ffd6a5;text-decoration:none;font-size:20px}
+#bgbtn{background:#bde0fe}
+#top .livev{display:flex;flex-direction:row;border-radius:14px;padding:2px 4px;background:#d8f3dc;box-shadow:none;white-space:normal}
+#top .livev.off{background:#ffd8a8}
+#update{background:#8a5a2b;color:#fff}
+#howbtn{background:#e5d4ff}
+#full{background:#fff3a0}
+#full span{display:block;width:16px;height:16px;border:4px solid #14363a;border-radius:3px}
+#sana{background:#ffd1e8}
+#sana img{width:calc(var(--h) - 22px);height:calc(var(--h) - 22px)}
+body:has(#say.quiet) #sana{background:#d9dee4}
+#demo{background:#ffe45c}#demo[aria-pressed=true]{background:#d9480f;color:#fff}
+#new{background:#b2f2bb}
+#pace[data-step=Slow]{background:#c9f2c7}#pace[data-step=Medium]{background:#fff1a8}#pace[data-step=Normal]{background:#ffd29d}#pace[data-step=Fast]{background:#ffa8a8}
+#sound{background:#c0eb75}#sound[data-on=false]{background:#ced4da}
+#top button[aria-expanded=true]{background:#1f6b4f;color:#fff}
+.menu{position:absolute;top:calc(100% + 4px);z-index:8;margin:0;background:#fff;border-radius:16px;padding:10px;box-shadow:0 6px 20px #0005;max-width:min(320px,calc(100vw - 20px));max-height:65vh;overflow:auto;box-sizing:border-box;width:max-content;display:grid;gap:8px;text-align:left}
+#how{left:50%;transform:translateX(-50%);list-style:none;line-height:1.5;font-size:14px}
+#bgs{left:6px}#sounds{right:6px}
+#top .menu button{font-size:14px;padding:8px 14px}
+#top .menu button[aria-pressed=true]{background:#1f6b4f;color:#fff}
+#bgs .own{display:block;cursor:pointer;background:#ffe45c;border-radius:14px;padding:8px 14px;position:relative;font-size:14px}
+#bgs .own input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+#mine{display:grid;grid-template-columns:repeat(2,auto);gap:8px;justify-content:start}
+#mine:empty{display:none}
+#mine div{position:relative}
+#top #mine .pic{display:block;width:84px;height:56px;padding:2px}
+#mine img{display:block;width:100%;height:100%;object-fit:cover;border-radius:9px}
+#top #mine .pic[aria-pressed=true]{border:3px solid #1f6b4f}
+#top #mine .bin{position:absolute;top:-6px;right:-6px;width:24px;height:24px;padding:0;border-radius:50%;font-size:12px}
+/* the scrolling tips bar: the third row */
+#say{flex:1 1 100%;min-width:0;background:#fff8e6;border-radius:12px;padding:3px 12px;font-size:16px;box-shadow:0 2px 6px #0003;box-sizing:border-box}
+#say.quiet{display:none}
+#words{overflow:hidden;white-space:nowrap}
+#words span{display:inline-block;padding-left:100%;animation:scroll 30s linear infinite}
+@keyframes scroll{to{transform:translateX(-100%)}}
+#say.demoing #words{white-space:normal;text-align:center}
+#say.demoing #words span{animation:none;padding:0}
+#finger{position:fixed;z-index:6;font-size:48px;line-height:1;transform:translate(-40%,-8%);pointer-events:none;filter:drop-shadow(0 2px 3px #0008)}
+body.full #top{background:none;border:0;justify-content:flex-end;pointer-events:none}
+body.full #top>:not(#full){display:none}
+body.full #full{flex:0 0 44px;height:44px;opacity:.5;pointer-events:auto}
+@media (max-width:600px){#top{--w:38px;--h:40px;--tab:9px}#say{font-size:14px}#top i{font-size:16px;line-height:18px}}
+@media (max-height:500px){#top{--w:40px;--h:34px;--tab:9px;gap:3px}#say{font-size:13px;padding:1px 8px}#top button i{display:none}#sana img{width:20px;height:20px}#sana small{display:none}}
+@media (max-width:380px){#top{--w:36px;gap:3px}}

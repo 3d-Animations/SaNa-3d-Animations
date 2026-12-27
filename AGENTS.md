@@ -107,3 +107,8 @@ Layout rule added.
 - V-0.27: second book "3D Aqua Pool", sub title "Pinch and Slide" (aqua-pool/). Full screen. Pool picture from the owner's attached art with the swimmers lifted out; all 16 swimmers are our own 3D three.js models (js/swimmers.js). Touch water: all come; lift: they swim off; touch a swimmer and slide: it and any passed over follow; pinch: resize.
 - V-0.28 (replaces the V-0.27 touch rules): frogs, snails and starfish are 3D movers too (23 friends), lifted out of the pool picture. Drag moves only the touched friend; the rest move on their own. Touch on plain water: all dash to the shore, wait a moment, then go back to their own movement. Pinch resizes.
 - V-0.29: taps on plain water take turns: to the shore, then gather at the finger (they follow while it is held), and so on. After a few seconds they move on their own again. Drag one and pinch are unchanged.
+
+## Common book settings (standing rule: every book)
+- Top bar tabs: Home, Upload Image (saved pictures are shared by all books), Live version, Update, How to Play, Full screen, SaNa tips, Demo, New, Speed, Sound (Music and the game's own sounds), then the game's own tabs.
+- The scrolling tips bar is the third row. Every tab coloured; one font size and bold weight; rows filled; the play area sits below the bar.
+- V-0.30: 3D Aqua Pool has the common book settings.
