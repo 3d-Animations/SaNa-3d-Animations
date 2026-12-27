@@ -3,5 +3,8 @@
 self.BOOKS = [
   {"name":"Super Robots","subtitle":"Walking Robots","emoji":"🤖","cover":"assets/cover-super-robots.jpg","games":[
     {"name":"Giant Robot Spin","about":"walk, turn and play with 14 friends","url":"giant-robot/index.html","picture":"assets/cover-robot.jpg"}
+  ]},
+  {"name":"3D Aqua Pool","subtitle":"Pinch and Slide","emoji":"🐠","cover":"assets/cover-aqua-pool.jpg","games":[
+    {"name":"Aqua Pool","about":"call, lead and play with 16 pool friends","url":"aqua-pool/index.html","picture":"assets/cover-aqua-pool.jpg"}
   ]}
 ];

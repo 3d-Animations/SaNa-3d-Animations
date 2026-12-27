@@ -3,7 +3,7 @@
 const base = new URL('./',document.currentScript.src);
 const labels = [...document.querySelectorAll('.livev')], buttons = [...document.querySelectorAll('.upd')];
 const ready = document.getElementById('ready');
-const playing = !!document.getElementById('friends'); // the game page: never restart it by itself
+const playing = !!document.getElementById('friends') || !!document.body.dataset.playing; // the game page: never restart it by itself
 let online = navigator.onLine, percent = null, reg = null, applying = false, touched = false, note = '', timer;
 
 function show(){

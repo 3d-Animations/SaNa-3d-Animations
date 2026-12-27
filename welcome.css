@@ -125,3 +125,12 @@ button{font:inherit;cursor:pointer;border:0;color:#483575;background:#fff7e9;bor
 #book .cover{--cw:min(300px,calc(50vw - 20px),calc((100vh - 100px)*.83));width:var(--cw);height:calc(var(--cw)*1.2);text-decoration:none;text-shadow:none}
 #book .cover .art b{font-size:clamp(14px,calc(var(--cw)*.09),27px)}
 #book .cover small{font-size:clamp(12px,calc(var(--cw)*.075),22px)}
+/* three books side by side: two games and "Coming soon" */
+#shelf{gap:18px}
+#welcome:not(.tall) .cover{width:190px}
+.tall #shelf{gap:9px}
+#welcome.tall .cover{width:112px;height:164px}
+#welcome.tall .cover .art b{font-size:13px}
+#welcome.tall .cover small{font-size:11px;padding:4px 2px 5px;line-height:1.15}
+#book .cover{--cw:min(300px,calc(33vw - 20px),calc((100vh - 100px)*.83))}
+@media (orientation:portrait){#book .cover{--cw:min(300px,calc(50vw - 20px),calc((100vh - 130px)*.41))}}

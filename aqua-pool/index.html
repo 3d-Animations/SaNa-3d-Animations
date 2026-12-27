@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>3D Aqua Pool - Pinch and Slide</title>
+<meta name="theme-color" content="#2f9fb0">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../assets/app-180.png">
+<link rel="icon" href="../assets/app-192.png">
+<link rel="stylesheet" href="../app.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#4fb3bd;font-family:"Trebuchet MS",sans-serif;font-weight:bold;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas{display:block;position:fixed;inset:0;touch-action:none}
+[hidden]{display:none!important}
+.tabs{position:fixed;display:flex;gap:8px;z-index:2}
+#left{left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top))}
+#right{right:calc(8px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top))}
+#foot{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));align-items:center}
+.tabs button,.tabs a{font:inherit;font-size:22px;width:46px;height:46px;border:3px solid #fff;border-radius:14px;box-shadow:0 2px 6px #0005;cursor:pointer;display:grid;place-items:center;text-decoration:none;color:#14363a;padding:0}
+#home{background:#ffd8a8}#sound{background:#c0eb75}#sound[aria-pressed=false]{background:#dee2e6}#full{background:#ffe45c}
+#foot .livev{font-size:12px;padding:5px 9px}
+#foot button{width:auto;height:auto;font-size:12px;padding:6px 10px;background:#ffdf6e;border-radius:20px}
+#hint{position:fixed;left:50%;bottom:calc(52px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;text-align:center;background:#fff8e6ee;color:#14363a;border-radius:16px;padding:8px 14px;font-size:15px;box-shadow:0 2px 6px #0004;pointer-events:none;transition:opacity .8s}
+#hint.gone{opacity:0}
+</style>
+</head>
+<body data-playing="1">
+<div class="tabs" id="left"><a id="home" href="../index.html#book2" aria-label="Back to the book">&#127968;</a></div>
+<div class="tabs" id="right"><button id="sound" aria-label="Sound" aria-pressed="true">&#128266;</button><button id="full" aria-label="Full screen">&#9974;</button></div>
+<div class="tabs" id="foot"><span class="livev" role="status"></span><button class="upd" data-label="&#8635; Update"><i class="ring"></i><span class="lbl">&#8635; Update</span></button></div>
+<div id="hint">&#128167; Touch the water: everyone comes &middot; &#128032; Touch a friend and slide: it follows &middot; &#129295; Pinch a friend: bigger or smaller</div>
+<script src="../version.js"></script>
+<script src="../giant-robot/js/three.min.js"></script>
+<script src="js/swimmers.js"></script>
+<script src="js/pool.js"></script>
+<script src="../app.js"></script>
+</body>
+</html>
