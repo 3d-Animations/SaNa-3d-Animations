@@ -12,6 +12,13 @@ const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,1,3000)
 camera.position.z = 1500;
 scene.add(new T.HemisphereLight('#ffffff','#5f8f9a',0.85));
 const sun = new T.DirectionalLight('#fff6df',0.55); sun.position.set(-0.4,0.7,1); scene.add(sun);
+// real shadows on the pool floor for the finely made friends
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+const high = new T.DirectionalLight('#fff6df',0.2); high.position.set(160,320,1000); high.castShadow = true; scene.add(high);
+Object.assign(high.shadow.camera,{left:-800,right:800,top:800,bottom:-800,near:100,far:2000});
+high.shadow.mapSize.setScalar(Math.min(screen.width,screen.height)<700?1024:2048); high.shadow.radius = 4;
+const floor = new T.Mesh(new T.PlaneGeometry(1700,1700),new T.ShadowMaterial({color:'#06323a',opacity:0.34,depthWrite:false}));
+floor.position.z = -260; floor.receiveShadow = true; scene.add(floor);
 
 const water = new T.Mesh(new T.PlaneGeometry(IW,IH), new T.MeshBasicMaterial({color:'#4fb3bd'}));
 water.position.z = -400; scene.add(water);
@@ -224,6 +231,7 @@ function update(dt){
       else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-s.size:s.size; }
       else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn), 0, s.h); // lean, so the back is up on the screen
     }
+    if(s.real) s.shade.visible = false;
     const off = s.floats ? 34 : 55;
     s.shade.position.set(s.x-off*0.45+Math.sin(turn)*off*0.5, s.y-off, -390+i*0.1);
     s.shade.scale.set(s.len*s.size*(s.world?0.6:1.05), Math.max(s.len*0.34,s.wide*2)*s.size, 1); s.shade.rotation.z = s.upright?0:s.h;
