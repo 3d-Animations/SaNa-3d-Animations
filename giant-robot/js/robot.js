@@ -961,7 +961,7 @@ let dance = 0, beatTime = 0; // 0: nobody is dancing, 1 to 8: the dance in DANCE
 function setDance(n){
   if(!n && !dance) return;
   dance = n; beatTime = 0;
-  actors.forEach(a=>{ if(a.on) rest(a); });
+  actors.forEach(a=>{ a.turnWait = a.turning = undefined; if(a.on) rest(a); });
   $('dance').dataset.move = dance;
   $('dance').setAttribute('aria-pressed',!!dance);
   $('dance').querySelector('strong').textContent = DANCES[dance-1] || 'Off';
@@ -992,12 +992,25 @@ function danceStep(a,t){
   all('wing').forEach(w=>w.rotation.set(0,w.userData.side*Math.sin(t*2)*0.35,w.userData.side*s*0.4));
   all('tail').forEach(w=>w.rotation.set(0,Math.sin(t*2)*0.5,0));
 }
+// in the middle of any dance a friend suddenly turns all the way round, each at its own random moment
+const TURN_TIME = 1.1; // seconds for one full turn
+function fullTurn(a,dt){
+  if(a.turning===undefined){
+    a.turnWait = (a.turnWait ?? 0.8+Math.random()*4) - dt;
+    if(a.turnWait>0) return;
+    a.turning = 0; a.turnWay = Math.random()<0.5 ? -1 : 1;
+  }
+  a.turning += dt/TURN_TIME;
+  if(a.turning>=1){ a.turning = undefined; a.turnWait = 2+Math.random()*5; return; }
+  a.inner.rotation.y += a.turnWay*Math.PI*2*(1-Math.cos(a.turning*Math.PI))/2; // gentle start and finish
+}
 function playDance(dt){
   if(!dance || demo) return;
   beatTime += dt;
   actors.forEach((a,i)=>{
     if(!a.on || a.goal || a.hello || (a===cur && (pinch || (drag && drag.moved)))) return; // not while the child holds it
     danceStep(a,beatTime*4.2*Math.max(0.6,Math.min(1.8,a.speed/MEDIUM)));
+    fullTurn(a,dt);
   });
 }
 function setRoam(mode){

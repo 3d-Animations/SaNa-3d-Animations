@@ -103,3 +103,4 @@ Layout rule added.
 - V-0.23: walking is step sounds only, each friend its own, heard in turns; tips bar hidden in walk modes; background tab says "Upload Image".
 - V-0.24: walking is one tab only: Walk, then Alone walk, then Group walk, then stop. No separate Stop tab.
 - V-0.25: the scrolling tips bar is always in the third row on every device and orientation, also while walking; extra tabs use the third row too and the bar fills the rest (standing rule).
+- V-0.26: in every dance each friend makes a full turn now and then, at random moments.
