@@ -1,5 +1,6 @@
-// 3D Aqua Pool: touch the water and every swimmer comes; touch a swimmer and slide, and it follows
-// (as do those the finger passes over); lift, and they dart away. Pinch a swimmer to change its size.
+// 3D Aqua Pool: everyone moves on their own. Touch one and drag: only that one follows the finger.
+// Touch plain water: all the others dash out to the shore, then come back to their own ways.
+// Pinch a friend to change its size.
 (()=>{
 const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all places are measured on it
 const renderer = new T.WebGLRenderer({antialias:true});
@@ -33,6 +34,15 @@ const inside = (x,y)=>{ const r = room(); return [Math.max(-r.x,Math.min(r.x,x))
 const somewhere = ()=>{ const r = room(); return [(Math.random()*2-1)*r.x, (Math.random()*2-1)*r.y]; };
 // a place well away from where the finger was
 const away = (x,y)=>[1,2,3,4].map(somewhere).sort((a,b)=>Math.hypot(b[0]-x,b[1]-y)-Math.hypot(a[0]-x,a[1]-y))[0];
+// the shore: right out at the rocks, but still on the screen
+const shore = ()=>({x:Math.min(IW/2-55,seen.w/2-32), y:Math.min(IH/2-50,seen.h/2-32)});
+const onShore = (x,y)=>{ const r = shore(); return [Math.max(-r.x,Math.min(r.x,x)), Math.max(-r.y,Math.min(r.y,y))]; };
+// straight away from a touched place until the shore is reached
+function outFrom(x,y,s){
+  let dx = s.x-x, dy = s.y-y; if(!dx && !dy) dx = 1;
+  const r = shore(), k = Math.min(dx ? (Math.sign(dx)*r.x-s.x)/dx : 1e9, dy ? (Math.sign(dy)*r.y-s.y)/dy : 1e9);
+  return onShore(s.x+dx*Math.max(0,k), s.y+dy*Math.max(0,k));
+}
 const toPool = e=>{ const v = new T.Vector3(e.clientX/innerWidth*2-1, 1-e.clientY/innerHeight*2, 0).unproject(camera); return [v.x,v.y]; };
 
 // soft shade under each swimmer, on the pool floor
@@ -43,12 +53,13 @@ const shadeTex = new T.CanvasTexture(shade);
 // starting places, as in the picture: [x, y, heading] in picture places
 const START = {arowana:[490,230,-0.55],koi:[635,165,-1.1],redkoi:[760,215,-2.4],spotkoi:[590,575,0.85],goldfish:[445,355,-0.3],
   flowerhorn:[450,510,0.15],angelfish:[865,345,-2.7],angelfish2:[945,395,-2.7],tetra:[252,305,-0.3],tetra2:[265,352,0],
-  snake:[805,278,-2.7],duck:[870,480,2.9],duckling1:[975,550,2.9],duckling2:[1048,520,2.9],turtle:[778,605,1.75],seahorse:[1100,350,PI]};
+  snake:[805,278,-2.7],frog:[190,166,-0.6],frog2:[1262,678,2.4],snail:[274,456,0.2],snail2:[96,683,0.3],
+  starfish:[775,82,1.6],redstar:[1235,354,1.9],goldstar:[620,689,1.3],duck:[870,480,2.9],duckling1:[975,550,2.9],duckling2:[1048,520,2.9],turtle:[778,605,1.75],seahorse:[1100,350,PI]};
 const all = makeSwimmers();
 all.forEach((s,i)=>{
   const [x,y,h] = START[s.name];
-  Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, layer:-150+i*19});
-  [s.x,s.y] = inside(s.x,s.y); s.to = [s.x,s.y];
+  Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0, layer:s.kind==='star'?-330+i*8:s.kind==='snail'?-250+i*8:-150+i*12});
+  [s.x,s.y] = onShore(s.x,s.y); s.to = [s.x,s.y];
   scene.add(s.obj);
   s.shade = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}));
   s.shade.position.z = -390; scene.add(s.shade);
@@ -78,7 +89,8 @@ function tone(from,to,time,vol=0.12,type='sine',wait=0){
 }
 const bloop = ()=>tone(280,760,0.18);
 const splash = ()=>{ tone(700,180,0.25,0.08,'triangle'); tone(500,900,0.12,0.05,'sine',0.08); };
-const hello = s=>{ if(s.floats){ const p = s===duckMum?1:2.2; tone(320*p,210*p,0.16,0.09,'sawtooth'); tone(330*p,200*p,0.16,0.09,'sawtooth',0.2); }
+const hello = s=>{ if(s.kind==='frog'){ tone(190,120,0.12,0.12,'square'); tone(230,130,0.16,0.12,'square',0.17); }
+  else if(s.floats){ const p = s===duckMum?1:2.2; tone(320*p,210*p,0.16,0.09,'sawtooth'); tone(330*p,200*p,0.16,0.09,'sawtooth',0.2); }
   else if(s.name==='snake') tone(1800,900,0.3,0.05,'sawtooth'); else bloop(); };
 const soundButton = document.getElementById('sound');
 const soundShow = ()=>{ soundButton.setAttribute('aria-pressed',soundOn); soundButton.innerHTML = soundOn?'&#128266;':'&#128263;'; };
@@ -89,7 +101,7 @@ if(!root.requestFullscreen) fullButton.hidden = true;
 fullButton.onclick = ()=>{ (document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen()).catch(()=>{}); };
 const hint = document.getElementById('hint'); let hintTimer = setTimeout(()=>hint.classList.add('gone'),9000);
 
-// fingers. kind 'water': everyone comes. kind 'lead': the touched swimmers follow. kind 'pinch': resizing
+// fingers. kind 'lead': one friend follows it. kind 'pinch': resizing. kind 'water': a splash
 const fingers = new Map();
 function touched(x,y){ // the swimmer under this place, the topmost first
   for(let i=all.length-1;i>=0;i--){ const s = all[i];
@@ -101,93 +113,85 @@ function touched(x,y){ // the swimmer under this place, the topmost first
   }
   return null;
 }
-function join(finger,s){
-  if(s.finger) return;
-  s.finger = finger; finger.list.push(s); s.dart = 0; hello(s); ripple(s.x,s.y,0.7);
-}
 const canvas = renderer.domElement;
 canvas.addEventListener('pointerdown',e=>{
   e.preventDefault(); canvas.setPointerCapture?.(e.pointerId);
   clearTimeout(hintTimer); hint.classList.add('gone');
   const [x,y] = toPool(e), s = touched(x,y);
-  if(s && s.finger && s.finger.kind==='lead'){ // a second finger on a held swimmer: pinch
+  if(s && s.finger){ // a second finger on a held friend: pinch
     const a = s.finger;
     fingers.set(e.pointerId,{kind:'pinch',x,y,s,other:a,start:Math.max(30,Math.hypot(x-a.x,y-a.y)),size:s.size});
     return;
   }
-  const f = {kind:s?'lead':'water',x,y,list:[],path:[[x,y]],born:performance.now()};
+  const f = {kind:s?'lead':'water',x,y,s};
   fingers.set(e.pointerId,f);
-  if(s) join(f,s); else { ripple(x,y,1.6); bloop(); }
+  if(s){ s.finger = f; s.flee = null; s.dart = 0; s.hop = 0; hello(s); ripple(s.x,s.y,0.7); return; }
+  ripple(x,y,1.6); ripple(x,y,2.6); splash();
+  all.forEach(o=>{ if(!o.finger){ o.flee = {to:outFrom(x,y,o), time:0, stay:1+Math.random()*1.2}; o.hop = 0; } });
 });
 canvas.addEventListener('pointermove',e=>{
   const f = fingers.get(e.pointerId); if(!f) return;
   const [x,y] = toPool(e);
-  if(f.kind==='pinch'){ f.x = x; f.y = y;
-    f.s.size = Math.max(0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start)); return; }
-  // slide: look all along the way, so a quick finger misses no one
-  const steps = Math.ceil(Math.hypot(x-f.x,y-f.y)/25);
-  if(f.kind==='lead') for(let i=1;i<=steps;i++){ const s = touched(f.x+(x-f.x)*i/steps, f.y+(y-f.y)*i/steps); if(s) join(f,s); }
+  if(f.kind==='pinch') f.s.size = Math.max(0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start));
+  else if(f.kind==='lead' && Math.hypot(x-f.x,y-f.y)>12 && Math.random()<0.2) ripple(x,y,0.6);
   f.x = x; f.y = y;
-  const last = f.path[0];
-  if(Math.hypot(x-last[0],y-last[1])>8){ f.path.unshift([x,y]); if(f.path.length>260) f.path.pop(); if(Math.random()<0.25) ripple(x,y,0.6); }
 });
 function lift(e){
   const f = fingers.get(e.pointerId); if(!f) return;
   fingers.delete(e.pointerId);
-  if(f.kind==='pinch') return;
-  const scatter = f.kind==='lead' ? f.list : (waterFinger() ? [] : all.filter(s=>!s.finger));
-  scatter.forEach(s=>{ s.finger = null; s.to = away(f.x,f.y); s.dart = 1.4; s.rest = 2+Math.random()*3; });
+  if(f.kind!=='lead') return;
+  const s = f.s; s.finger = null; s.to = away(f.x,f.y); s.dart = 1.4; s.rest = 2+Math.random()*3;
   for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
-  if(scatter.length){ ripple(f.x,f.y,1.3); splash(); }
+  ripple(f.x,f.y,1.3); bloop();
 }
 addEventListener('pointerup',lift); addEventListener('pointercancel',lift);
 addEventListener('blur',()=>{ [...fingers.keys()].forEach(id=>lift({pointerId:id})); });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-const waterFinger = ()=>[...fingers.values()].filter(f=>f.kind==='water').pop();
 
-// the point a given distance back along the finger's trail
-function behind(f,far){
-  let [x,y] = [f.x,f.y];
-  for(const p of f.path){ const d = Math.hypot(p[0]-x,p[1]-y); if(d>=far) return [x+(p[0]-x)*far/d, y+(p[1]-y)*far/d]; far -= d; x = p[0]; y = p[1]; }
-  return [x,y];
+// frogs sit, then hop; everyone else glides
+function hopAbout(s,dt){
+  if(!s.hop){ s.rest -= dt; if(s.rest>0){ s.v = 0; return; }
+    const a = Math.random()*PI*2, far = 80+Math.random()*110;
+    s.from = [s.x,s.y]; s.to = onShore(s.x+Math.cos(a)*far, s.y+Math.sin(a)*far);
+    s.h = Math.atan2(s.to[1]-s.y,s.to[0]-s.x); s.hop = 0.001; }
+  s.hop += dt/0.55;
+  const k = Math.min(1,s.hop); s.x = s.from[0]+(s.to[0]-s.from[0])*k; s.y = s.from[1]+(s.to[1]-s.from[1])*k;
+  if(s.hop>=1){ s.hop = 0; s.rest = 1+Math.random()*3; ripple(s.x,s.y,0.5); }
 }
-function move(s,i,dt,gather,crowd){
-  let goal = s.to, fast = 70, look = null;
-  if(s.finger){
-    const f = s.finger; let far = 0;
-    for(const o of f.list){ if(o===s) break; far += o.len*o.size*0.55+25; }
-    if(far){ goal = behind(f,far); if(Math.hypot(goal[0]-f.x,goal[1]-f.y)<far*0.5) goal = [f.x-Math.cos(s.h)*far*0.6,f.y-Math.sin(s.h)*far*0.6]; }
-    else goal = [f.x,f.y];
-    fast = 520; look = [f.x,f.y];
-  } else if(gather){ // a ring of places round the finger, so everyone can be seen
-    const k = crowd.indexOf(s), a = k*2.4, r = 70+Math.sqrt(k)*58;
-    goal = inside(gather.x+Math.cos(a)*r*1.15, gather.y+Math.sin(a)*r*0.9);
-    fast = 330; look = [gather.x,gather.y]; s.dart = 0; s.rest = 1;
-  } else if(s.dart>0){ s.dart -= dt; fast = 420; }
+function move(s,dt){
+  let goal = s.to, fast = 70*s.speed, look = null;
+  if(s.finger){ goal = [s.finger.x,s.finger.y]; fast = 620; look = goal; }
+  else if(s.flee){ // out to the shore, a little wait there, then back to its own ways
+    goal = s.flee.to; fast = 430; s.flee.time += dt;
+    if(Math.hypot(goal[0]-s.x,goal[1]-s.y)<14 || s.flee.time>3){ s.flee.stay -= dt;
+      if(s.flee.stay<=0){ s.flee = null; s.to = somewhere(); s.rest = 4+Math.random()*5; } }
+  } else if(s.dart>0){ s.dart -= dt; fast = Math.max(110,420*s.speed); }
+  else if(s.kind==='frog'){ hopAbout(s,dt); return; }
   else if(s.rest<=0){ if(s.name.startsWith('duckling') && !duckMum.finger && Math.random()<0.8){
       const n = s.name.endsWith('1')?1:2; goal = s.to = inside(duckMum.x-Math.cos(duckMum.h)*95*n, duckMum.y-Math.sin(duckMum.h)*95*n); s.rest = 1.2; }
-    else { s.to = somewhere(); s.rest = 4+Math.random()*7; goal = s.to; } }
+    else { s.to = somewhere(); s.rest = s.kind ? 9+Math.random()*14 : 4+Math.random()*7; goal = s.to; } }
   s.rest -= dt;
+  const busy = s.finger || s.flee || s.dart>0;
   const dx = goal[0]-s.x, dy = goal[1]-s.y, far = Math.hypot(dx,dy);
-  const want = Math.min(fast*s.speed, far*2.6); s.v += (want-s.v)*Math.min(1,dt*(s.finger||gather||s.dart>0?7:2));
+  const want = Math.min(fast, far*(s.finger?6:2.6)); s.v += (want-s.v)*Math.min(1,dt*(busy?7:2));
   let face = null;
-  if(far>12) face = Math.atan2(dy,dx); else if(look) face = Math.atan2(look[1]-s.y,look[0]-s.x);
-  if(face!==null){ const d = Math.atan2(Math.sin(face-s.h),Math.cos(face-s.h)), most = dt*(s.finger||gather?7:s.dart>0?8:2.2);
+  if(far>12) face = Math.atan2(dy,dx); else if(look && far>4) face = Math.atan2(look[1]-s.y,look[0]-s.x);
+  if(face!==null){ const d = Math.atan2(Math.sin(face-s.h),Math.cos(face-s.h)), most = dt*(busy?8:2.2);
     s.h += Math.max(-most,Math.min(most,d)); }
   if(far>3){ const step = Math.min(far,s.v*dt); s.x += dx/far*step; s.y += dy/far*step; }
 }
 
 let last = performance.now(), idle = 0;
 function update(dt){
-  const gather = waterFinger(), crowd = gather ? all.filter(s=>!s.finger) : null;
   all.forEach((s,i)=>{
-    move(s,i,dt,s.finger?null:gather,crowd);
+    move(s,dt);
     const swim = Math.min(1,s.v/260), z = s.floats ? 120+i : s.layer;
     if(s.world) s.place(s.x,s.y,s.h,s.size,dt,swim,z);
     else {
-      s.animate(dt,swim);
-      s.obj.position.set(s.x,s.y,z); s.obj.scale.setScalar(s.size);
-      if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-s.size:s.size; }
+      s.obj.position.set(s.x,s.y,s.hop?200:z); s.obj.scale.setScalar(s.size*(s.hop?1+0.45*Math.sin(Math.min(1,s.hop)*PI):1));
+      s.animate(dt,swim,s);
+      if(s.kind==='star'){ s.spin = (s.spin??s.h)+dt*(0.08+swim*1.5); s.obj.rotation.set(0,0,s.spin); }
+      else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-s.size:s.size; }
       else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn), 0, s.h); // lean, so the back is up on the screen
     }
     const off = s.floats ? 34 : 55;
@@ -206,5 +210,5 @@ function frame(now){
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.pool = {all,fingers,update,toScreen:s=>{ const v = new T.Vector3(s.x,s.y,0).project(camera); return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]; }};
+window.pool = {all,fingers,update,touched,toPool,toScreen:s=>{ const v = new T.Vector3(s.x,s.y,0).project(camera); return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]; }};
 })();

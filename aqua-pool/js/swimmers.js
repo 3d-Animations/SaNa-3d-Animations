@@ -210,10 +210,55 @@ function seahorse(){
     t += dt*(2+swim*4); back.rotation.y = Math.sin(t*4)*0.6; inner.position.y = Math.sin(t)*4; inner.rotation.z = Math.sin(t*0.6)*0.08; }};
 }
 
-return [arowana,
+// a frog seen from above: legs tucked in, stretched out in a hop
+function frog(name){
+  const group = new T.Group(), green = '#2e8a14', dark = '#1c5e0c';
+  ball(group,green,25,20,14,-4,0,0); ball(group,green,17,18,12,16,0,4); ball(group,'#a9cc3a',17,14,6,20,0,-5);
+  for(const [x,y] of [[-10,9],[-2,-10],[6,6],[-18,-4]]) ball(group,dark,5,4,2,x,y,13);
+  for(const side of [-1,1]){ ball(group,green,8,8,8,22,side*12,13); eye(group,24,side*12,17,6); }
+  const limb = (x,side,a,long,wide)=>{ const p = new T.Group(); p.position.set(x,side*15,-3); ball(p,dark,long/2,wide,5,long/2,0,0);
+    const foot = new T.Group(); foot.position.x = long; ball(foot,green,13,3.5,3,10,0,0); for(const k of [-1,0,1]) ball(foot,'#8fb81e',3.5,3.5,2.5,21,k*6,0);
+    p.add(foot); p.rotation.z = side*a; p.userData = {side,a,foot}; group.add(p); return p; };
+  const back = [limb(-14,1,1.9,28,8),limb(-14,-1,1.9,28,8)]; limb(14,1,0.9,13,5); limb(14,-1,0.9,13,5);
+  back.forEach(p=>p.userData.foot.rotation.z = -p.userData.side*1.5);
+  let t = rnd()*6;
+  return {name, kind:'frog', obj:group, len:80, wide:36, tilt:0.2, speed:0.8, animate(dt,swim,s){
+    t += dt*3; const out = s && s.hop ? Math.sin(s.hop*PI) : Math.min(1,swim*1.4)*Math.abs(Math.sin(t*3));
+    back.forEach(p=>{ const u = p.userData; p.rotation.z = u.side*(u.a+out*0.95); u.foot.rotation.z = -u.side*(1.5-out*1.3); });
+    group.children[1].scale.x = 17*(1+Math.sin(t)*0.03); }};
+}
+// a snail: a coiled shell on a soft body with two eye stalks
+function snail(name){
+  const group = new T.Group(), skinColour = '#a8702f';
+  ball(group,skinColour,30,10,6,6,0,-6); ball(group,skinColour,11,11,9,30,0,-1);
+  const shell = new T.Group(); shell.position.set(-8,0,9); group.add(shell);
+  for(let i=0;i<44;i++){ const u = i/44, a = u*PI*5.2, r = 17*(1-u), size = 15*(1-u*0.72);
+    ball(shell,Math.floor(i/3)%2?'#2a1204':'#8a4a10',size,size,size*0.8,Math.cos(a)*r,Math.sin(a)*r,u*12); }
+  const stalks = [-1,1].map(side=>{ const p = new T.Group(); p.position.set(34,side*5,4); ball(p,skinColour,11,2,2,9,0,0); eye(p,19,side,1,4.5); p.rotation.z = side*0.45; group.add(p); return p; });
+  let t = rnd()*6;
+  const big = new T.Group(); big.add(...group.children); big.scale.setScalar(1.25); group.add(big);
+  return {name, kind:'snail', obj:group, len:100, wide:34, tilt:0.25, speed:0.22, animate(dt,swim){
+    t += dt*(1.5+swim*4); stalks.forEach((p,i)=>p.rotation.z = (i?1:-1)*(0.45+Math.sin(t+i)*0.18)); big.scale.x = 1.25*(1+Math.sin(t*2)*0.04); }};
+}
+// a starfish: five soft arms that curl as it creeps, with pale bumps
+function starfish(name,color,pale){
+  const group = new T.Group();
+  const arms = [0,1,2,3,4].map(i=>{ const a = new T.Group(); a.rotation.z = i*PI*2/5; group.add(a);
+    const joints = []; let at = a;
+    for(let k=0;k<4;k++){ const j = new T.Group(); j.position.x = k?12:6; at.add(j); at = j; joints.push(j);
+      const r = 13-k*2.6; ball(j,color,11,r,r*0.6,6,0,0); ball(j,pale,2.6,2.6,2,6,0,r*0.6); }
+    return joints; });
+  ball(group,color,18,18,11); ball(group,pale,4,4,3,0,0,11);
+  let t = rnd()*6;
+  return {name, kind:'star', obj:group, len:110, wide:52, tilt:0, speed:0.18, animate(dt,swim){
+    t += dt*(1.2+swim*5); arms.forEach((joints,i)=>joints.forEach((j,k)=>{ j.rotation.z = Math.sin(t+i*1.3+k*0.6)*(0.05+swim*0.1); })); }};
+}
+
+return [starfish('starfish','#c2410c','#ffb860'), starfish('redstar','#a80f14','#ff9a80'), starfish('goldstar','#c97704','#ffe070'), snail('snail'), snail('snail2'),
+  arowana,
   koi('koi',150,[[ORANGE,130,20,62],[ORANGE,350,235,50],[BLACK,245,40,34],[BLACK,330,160,24],[ORANGE,440,0,44]],1),
   koi('redkoi',158,[[RED,120,0,58],[RED,300,235,66],[RED,445,0,38],[RED,215,130,26]],1.05),
   koi('spotkoi',158,[[RED,140,230,52],[RED,370,10,70],[BLACK,230,20,30],[BLACK,110,70,22],[BLACK,310,215,24]],0.95),
   gold, flower, angel('angelfish',0.9), angel('angelfish2',1), tetra('tetra',1.5), tetra('tetra2',1.65),
-  snake(), mother, little(1), little(2), turtle(), seahorse()];
+  snake(), mother, little(1), little(2), turtle(), seahorse(), frog('frog'), frog('frog2')];
 }

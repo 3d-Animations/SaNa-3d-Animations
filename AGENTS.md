@@ -105,3 +105,4 @@ Layout rule added.
 - V-0.25: the scrolling tips bar is always in the third row on every device and orientation, also while walking; extra tabs use the third row too and the bar fills the rest (standing rule).
 - V-0.26: in every dance each friend makes a full turn now and then, at random moments.
 - V-0.27: second book "3D Aqua Pool", sub title "Pinch and Slide" (aqua-pool/). Full screen. Pool picture from the owner's attached art with the swimmers lifted out; all 16 swimmers are our own 3D three.js models (js/swimmers.js). Touch water: all come; lift: they swim off; touch a swimmer and slide: it and any passed over follow; pinch: resize.
+- V-0.28 (replaces the V-0.27 touch rules): frogs, snails and starfish are 3D movers too (23 friends), lifted out of the pool picture. Drag moves only the touched friend; the rest move on their own. Touch on plain water: all dash to the shore, wait a moment, then go back to their own movement. Pinch resizes.
