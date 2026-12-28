@@ -5,10 +5,6 @@ canvas{display:block;position:fixed;left:0;z-index:1;touch-action:none}
 [hidden]{display:none!important}
 button{font:inherit;cursor:pointer;margin:0;border:2px solid #0002;border-radius:14px;color:#14363a;background:#fff;box-shadow:0 2px 0 #0002;padding:2px}
 #top{--w:56px;--h:52px;--tab:12px;position:fixed;top:0;left:0;right:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;padding:4px;padding-top:calc(4px + env(safe-area-inset-top));background:#dbeff2;border-bottom:2px solid #c9b98f;box-sizing:border-box}
-.tab{flex:1 0 var(--w);min-width:0;height:var(--h);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
-.tab.wide{flex:1.4 0 calc(var(--w)*1.4)}
-.br{display:none;flex-basis:100%;height:0;margin-top:-4px}
-@media (min-width:480px){.br{display:block}}
 .drop>button{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #top button,#top button b,#top button strong,#top button small,#top .lbl,#top .livev{font-family:"Trebuchet MS",sans-serif;font-size:var(--tab);font-weight:bold;line-height:1.1}
 #top i{font-style:normal;font-size:20px;line-height:22px}

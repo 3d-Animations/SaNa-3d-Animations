@@ -453,26 +453,44 @@ function snake(){
   for(const side of [-1,1]) eye(head,13,side*10.5,7,4.6,side,'#e8c828','#3a4016').rotation.x = side*0.75;
   const tongue = new T.Group(); for(const s of [-1,1]) tongue.add(tube([[0,0,0],[9,0,0],[17,s*4,0]],0.9,'#e4334f')); tongue.position.set(30,0,-1); head.add(tongue);
   group.add(body,head);
-  let t = 0, tick = 0;
+  // Rounded bends keep the whole snake inside its ring without running a swim trail around it.
+  const foldedPath = new T.CatmullRomCurve3([
+    [-31,43],[-5,43],[33,43],[53,35],[45,19],[8,1],[-36,-17],
+    [-54,-31],[-43,-43],[-10,-44],[26,-44],[56,-42]
+  ].map(([x,y])=>new T.Vector3(x,y,0)));
+  const foldedLine = foldedPath.getSpacedPoints(N);
+  let t = 0, tick = 0, wasFolded = false, foldedScale = 0;
   return {name:'snake', obj:group, len:LEN, wide:30, speed:0.95, world:true, real:true,
     hit(x,y){ let best = 1e9; for(let i=0;i<trail.length;i+=3) best = Math.min(best,Math.hypot(trail[i].x-x,trail[i].y-y)); return best; },
-    mid(){ const p = trail[N>>1]; return p?[p.x,p.y]:null; },
-    place(x,y,h,scale,dt,swim,z,roll=0){
+    place(x,y,h,scale,dt,swim,z,roll=0,folded=false){
+      if (folded !== wasFolded) {
+        g.boundingSphere = null;
+        trail.length = 0;
+        wasFolded = folded;
+      }
+      if (folded && foldedScale === scale && g.boundingSphere) return;
+      foldedScale = folded ? scale : 0;
       t += dt*(2+swim*7); water.value += dt/all;
-      const gap = LEN*scale/N;
-      if(!trail.length) for(let i=0;i<=N;i++) trail.push({x:x-Math.cos(h)*gap*i, y:y-Math.sin(h)*gap*i});
-      trail[0].x = x; trail[0].y = y;
-      for(let i=1;i<=N;i++){ const a = trail[i-1], b = trail[i] || (trail[i] = {x:a.x,y:a.y}), dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy)||1; b.x = a.x+dx/d*gap; b.y = a.y+dy/d*gap; }
-      trail.length = N+1;
-      if(this.avoid) trail.forEach(p=>this.avoid(p));
-      const line = trail.map((p,i)=>{ const q = trail[Math.max(0,i-1)], r = trail[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, w = Math.sin(t-i*0.19)*Math.min(1,i/17)*20*scale;
-        return {x:p.x-(r.y-q.y)/d*w, y:p.y+(r.x-q.x)/d*w}; });
+      let line;
+      if (folded) {
+        line = foldedLine.map(p=>({x:p.x*scale,y:p.y*scale}));
+      } else {
+        const gap = LEN*scale/N;
+        if(!trail.length) for(let i=0;i<=N;i++) trail.push({x:x-Math.cos(h)*gap*i, y:y-Math.sin(h)*gap*i});
+        trail[0].x = x; trail[0].y = y;
+        for(let i=1;i<=N;i++){ const a = trail[i-1], b = trail[i] || (trail[i] = {x:a.x,y:a.y}), dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy)||1; b.x = a.x+dx/d*gap; b.y = a.y+dy/d*gap; }
+        trail.length = N+1;
+        if(this.avoid) trail.forEach(p=>this.avoid(p));
+        line = trail.map((p,i)=>{ const q = trail[Math.max(0,i-1)], r = trail[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, w = Math.sin(t-i*0.19)*Math.min(1,i/17)*20*scale;
+          return {x:p.x-(r.y-q.y)/d*w, y:p.y+(r.x-q.x)/d*w}; });
+      }
       for(let i=0;i<=N;i++){ const p = line[i], q = line[Math.max(0,i-1)], r = line[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, nx = -(r.y-q.y)/d, ny = (r.x-q.x)/d, u = i/N;
         const radius = (u<0.06 ? 9 : u<0.45 ? 9+4*Math.min(1,(u-0.06)/0.2) : Math.max(0.6,13*(1-(u-0.45)/0.57)))*scale;
         for(let j=0;j<=R;j++){ const a = j/R*PI*2+roll, k = (i*(R+1)+j)*3; pos[k] = p.x+nx*Math.sin(a)*radius; pos[k+1] = p.y+ny*Math.sin(a)*radius; pos[k+2] = z+Math.cos(a)*radius; } }
-      g.attributes.position.needsUpdate = true; if(tick++%2===0) g.computeVertexNormals();
-      head.position.set(x,y,z+1); head.rotation.z = Math.atan2(line[0].y-line[4].y,line[0].x-line[4].x); head.scale.setScalar(scale); head.rotation.order = 'ZXY'; head.rotation.x = roll;
-      tongue.visible = Math.sin(t*0.9)>0.55;
+      g.attributes.position.needsUpdate = true; if(folded || tick++%2===0) g.computeVertexNormals();
+      if (folded) g.boundingSphere = new T.Sphere(new T.Vector3(),110*scale);
+      head.position.set(line[0].x,line[0].y,z+1); head.rotation.z = Math.atan2(line[0].y-line[4].y,line[0].x-line[4].x); head.scale.setScalar(scale); head.rotation.order = 'ZXY'; head.rotation.x = roll;
+      tongue.visible = !folded && Math.sin(t*0.9)>0.55;
     }};
 }
 

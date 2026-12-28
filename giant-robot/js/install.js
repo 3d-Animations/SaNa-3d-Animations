@@ -1,9 +1,10 @@
 // "Install app": puts the robot on the home screen
 const installBtn = document.getElementById('install') || document.createElement('button'), tip = document.getElementById('tip');
+const installLabel = installBtn.querySelector('[data-install-label]') || installBtn;
 let offer = null;
-if(matchMedia('(display-mode: standalone)').matches || navigator.standalone) { installBtn.textContent = '\u2714 Installed'; installBtn.disabled = true; }
+if(matchMedia('(display-mode: standalone)').matches || navigator.standalone) { installLabel.textContent = '\u2714 Installed'; installBtn.disabled = true; }
 addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); offer = e; });
-addEventListener('appinstalled',()=>{ installBtn.textContent = '\u2714 Installed'; installBtn.disabled = true; tip.hidden = true; });
+addEventListener('appinstalled',()=>{ installLabel.textContent = '\u2714 Installed'; installBtn.disabled = true; tip.hidden = true; });
 installBtn.onclick = async ()=>{
   if(offer){ offer.prompt(); await offer.userChoice; offer = null; return; }
   const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);

@@ -1,0 +1,207 @@
+/* SaNa's shared playroom chrome around the two original 3D games. */
+body.book-shell{--three-ink:#173e35;--three-sky:#d6ebed;--three-edge:#8cae9f;--three-footer-height:44px}
+body.book-shell:not(.full) #top{display:grid;gap:0;padding:0;background:none;border:0;z-index:8}
+body.book-shell #top#top#top#top{--tab:clamp(12px,1.1vw,16px)}
+body.book-shell #top a,body.book-shell #top button,.three-footer :is(a,button){color:var(--three-ink)}
+body.book-shell #top .three-header{display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:6px;min-height:55px;padding:4px 8px;padding-top:max(4px,env(safe-area-inset-top));background:var(--three-sky);border-bottom:1px solid #95b9b7;pointer-events:auto}
+.three-header-start{display:flex;align-items:center;gap:6px}
+.three-brand{display:flex;align-items:center;gap:7px;flex:none;font:800 15px/1.05 "Trebuchet MS",system-ui,sans-serif;text-decoration:none}
+.three-brand img{width:43px;height:43px}
+.three-brand b,.three-brand small{display:block}
+.three-brand b{font-size:clamp(22px,1.8vw,34px);font-weight:900}
+.three-brand small{font-size:clamp(10px,1vw,14px);letter-spacing:1px;font-weight:750;margin-top:3px}
+.three-header .livev{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0!important;min-height:0}
+#top #home.three-home,#top .round.three-home{display:grid;place-items:center;flex:none;width:39px;height:39px;border:1px solid #ba9b55;border-radius:50%;background:#ffe17a}
+.three-home svg{width:24px;height:24px}
+.three-header-start .three-home{order:-1!important}
+#top .three-header #update,#top .three-header #howbtn{display:flex;align-items:center;justify-content:center;gap:4px;min-height:36px;width:auto;padding:4px 9px;border:1px solid #a77b55;border-radius:14px;white-space:nowrap}
+#top .three-header #update{background:#87582d;color:#fff9e5;box-shadow:0 2px 0 #ba9a6f}
+#top .three-header #howbtn{background:#f5d0e9;border-color:#ad6092;box-shadow:none}
+#top .three-header #howbtn[aria-expanded=true]{background:#8a3b71;color:white}
+.three-update-icon{display:flex;width:20px;height:20px}
+.upd.loading .three-update-icon{display:none}
+body.book-shell #top .three-book-title{display:block;margin:0;text-overflow:clip;overflow:visible;text-align:center;white-space:nowrap;font:900 clamp(17px,1.6vw,29px)/1.14 "Trebuchet MS",system-ui,sans-serif;color:#143c48}
+.three-ages{display:flex;align-items:center;justify-content:flex-end;gap:5px;font:800 clamp(11px,1vw,14px)/1.15 "Trebuchet MS",sans-serif}
+body.book-shell #top .three-age{min-width:28px;height:35px;padding:2px 5px;border:1px solid #73a89d;border-radius:10px;box-shadow:none;background:#aef0e9}
+body.book-shell #top .three-age[data-age="3"]{background:#c3e6f8;border-color:#5a9dbb}
+body.book-shell #top .three-age[data-age="4"]{background:#f5cce7;border-color:#b15b8e}
+body.book-shell #top .three-age[data-age="5"]{background:#bef2d5;border-color:#60a77d}
+body.book-shell #top .three-age[aria-checked=true]{background:#72cbb7;box-shadow:inset 0 0 0 2px #327d6c;border-color:#236f60}
+body.book-shell #top .three-age[aria-checked=true]::before{content:'✓';font-size:.8em;margin-right:2px}
+
+body.book-shell #top .three-companion{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:47px;padding:4px 8px;background:#49b8ef url("assets/shelf-farm.webp") center 3%/cover no-repeat;pointer-events:auto}
+body.book-shell #top .three-companion #sana{--tab:9px;box-sizing:border-box;align-content:center;grid-column:1;grid-row:1;order:0!important;display:grid;place-items:center;gap:1px;width:42px;height:42px;border-radius:12px;padding:2px;background:transparent;border:1px solid transparent;box-shadow:none;color:#173e35}
+body.book-shell #top .three-companion #sana img{display:block;width:27px;height:27px;object-fit:contain}
+body.book-shell #top .three-companion #sana small{font-size:9px!important;line-height:1!important}
+body.book-shell #top .three-companion #sana[aria-pressed=false]{background:#dcebed99}
+body.book-shell #top .three-companion #say{grid-column:2;grid-row:1;display:block;order:0!important;min-width:0;width:min(100%,770px);min-height:28px;margin:0 auto;flex-basis:auto!important;align-self:center;align-content:center;padding:3px 8px;overflow:hidden;color:#173e35;background:#fff5e1;border:1px solid #cba875;border-radius:6px;font:750 clamp(14px,1.4vw,23px)/1.14 "Trebuchet MS",system-ui,sans-serif;box-shadow:none}
+body.book-shell #top .three-companion #say.quiet{visibility:hidden}
+#words{container-type:inline-size}
+#say:not(.demoing) #words span{padding-inline:0;animation:sana-three-tips 40s 2s ease-in-out infinite alternate}
+#say.demoing #words{white-space:normal;text-align:center}
+#say.demoing #words span{animation:none;padding:0}
+@keyframes sana-three-tips{15%{transform:translateX(0)}85%,100%{transform:translateX(min(0px,calc(100cqw - 100%)))}}
+.three-round{grid-column:3;grid-row:1;display:flex;align-items:center;gap:5px}
+.three-round svg{width:19px;height:19px;flex:none}
+.three-action-icon{display:flex}
+#top .three-round #demo,#top .three-round #new{display:flex;align-items:center;justify-content:center;gap:4px;min-width:51px;height:36px;padding:4px 7px;border:1px solid #b29565;border-radius:16px;background:#ffeac4;white-space:nowrap;box-shadow:0 2px 0 #a89a77}
+#top .three-round #demo[aria-pressed=true]{background:#9c4532;color:white}
+#top .three-round #new{background:#bce7cd;border-color:#80a289;box-shadow:0 2px 0 #7ba68c}
+
+body.book-shell #top .three-tools{display:flex;align-items:stretch;flex-wrap:wrap;gap:4px;min-width:0;padding:4px 7px;background:#dbe9e0;border:1px solid #a7bdae;border-radius:10px 10px 0 0;pointer-events:auto}
+.three-tools .drop,#top .three-header .drop{position:static;display:flex;min-width:0}
+body.book-shell #top .three-tools{--tool-height:38px;--tool-padding:4px;--friend-width:30px}
+#top .three-tools>.drop{flex:1 0 58px}
+#top .three-tools #bgbtn{height:auto;min-height:var(--tool-height);min-width:0;padding:3px var(--tool-padding);border-radius:12px;background:#c3e5f5}
+body.aqua-shell #top .three-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#top .three-tools :is(#pace,#ring){flex-direction:column;gap:1px}
+#top .three-tools #dance{flex-direction:column;gap:1px}
+#top .three-tools #bgbtn[aria-expanded=true]{background:#2e709a;color:white}
+body.book-shell #top .three-tools #friends{display:contents}
+body.book-shell #top .three-tools #friends button{width:auto;height:var(--tool-height);min-width:0;max-width:none;padding:1px;margin:0;border-radius:10px;flex:1 0 var(--friend-width)}
+body.book-shell #top .three-tools #friends img{width:100%;height:100%;object-fit:contain}
+#top .three-friend-actions{display:flex;align-items:stretch;gap:inherit;flex:1 0 auto}
+#top .three-tools>button,#top .three-friend-actions>button{display:flex;align-items:center;justify-content:center;gap:4px;width:auto;min-width:0;max-width:none;min-height:var(--tool-height);height:auto;padding:3px var(--tool-padding);border:1px solid #8ba695;border-radius:11px;flex:1 0 auto;color:#173e35;font-weight:800;text-align:center}
+#top .three-tools :is(b,strong){white-space:normal;overflow-wrap:break-word}
+#top .three-tools #all{flex:1 0 auto;height:auto;max-width:none}
+#top .three-tools #walkmode{min-width:89px}
+#top .three-tools #dance{min-width:75px}
+#top .three-tools button i:not(.sw){font-style:normal;font-size:17px;line-height:1}
+#top .three-tools .sw{width:17px;height:17px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #32453e80;flex:none}
+#top .three-tools #all,#top .three-tools #cbody,#top .three-tools #reset{background:#f6d3e0}
+#top .three-tools #cjoints{background:#c8e7f6}
+#top .three-tools #cparts{background:#e7d6f1}
+#top .three-tools #pace[data-step=Slow]{background:#cef0c9}
+#top .three-tools #pace[data-step=Medium]{background:#fff0ba}
+#top .three-tools #pace[data-step=Normal]{background:#f8d9b8}
+#top .three-tools #pace[data-step=Fast]{background:#f9b8b9}
+#top .three-tools #walkmode{background:#a9e4ad}
+#top .three-tools #walkmode[data-mode=alone]{background:#176b79;color:#fff}
+#top .three-tools #walkmode[data-mode=all]{background:#6447ae;color:#fff}
+#top .three-tools #walkmode[data-mode=dance]{background:#b94f54;color:#fff}
+#top .three-tools #dance{background:#eed3f5}
+#top .three-tools #dance[aria-pressed=true]{background:#805ab4;color:#fff}
+#top .three-tools #clone{background:#b4eaf0}
+#top .three-tools #remove{background:#f8d1bb}
+#top .three-tools #ring-all{background:#d7cdf5}
+#top .three-tools #ring{background:#d9e7ff}
+#top .three-tools #ring[aria-pressed=true]{background:#ffd23f}
+#top .three-tools button:disabled{opacity:.48}
+body.book-shell #top :is(#how,#bgs){position:absolute;top:calc(100% + 3px);left:7px;transform:none;max-height:min(64vh,410px);overflow:auto;pointer-events:auto;padding:8px 11px;z-index:10;background:#fffaf0;color:#173e35}
+#top .three-common-help{background:#f4d8eb;border:1px solid #ad6092;border-radius:8px;padding:5px 7px;margin-top:3px}
+#top .three-ages button:focus-visible,.three-footer :is(a,button):focus-visible{outline:3px solid #216c9e;outline-offset:2px}
+
+.three-footer{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);align-items:center;gap:6px;padding:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));background:#b4cd73 url("assets/shelf-farm.webp") center 96%/cover;border:1px solid #d9e5b9;border-radius:0 0 12px 12px;font:800 clamp(13px,1.15vw,20px)/1.1 "Trebuchet MS",system-ui,sans-serif}
+.three-footer-mid{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0}
+.three-footer .three-control{display:inline-flex;position:static;align-items:center;justify-content:center;gap:4px;min-height:36px;min-width:0;width:auto;padding:4px 8px;margin:0;text-decoration:none;white-space:nowrap;border:1.5px solid #80613b;border-radius:9px;background:#ffe17a;box-shadow:none;font:inherit}
+.three-footer :is(a,button) svg{width:21px;height:21px;flex:none;display:block}
+.three-footer #goback{justify-self:start;background:#ffe17a}
+.three-footer #gofront{justify-self:end;background:#ffe17a}
+.three-footer #full{order:0!important;background:#dacafa;border-color:#7b54ae}
+.three-footer #full span{width:auto;height:auto;display:inline;margin:0;border:0;background:none}
+.three-footer #sound{background:#f9e4c2;border-color:#b08249;color:#173e35}
+.three-footer #sound[aria-expanded=true]{background:#ffe1a4;color:#173e35}
+.three-footer #sound b{display:flex;align-items:center;gap:3px}
+.three-footer .three-hidden-sound-icon{display:none}
+.three-footer .three-print{background:#edf8f2;border-color:#628d83}
+.three-sound-host{position:relative}
+.three-footer #sounds{position:absolute;display:grid;align-items:stretch;gap:5px;inset:auto auto calc(100% + 6px) 50%;transform:translateX(-50%);width:max-content;max-width:min(90vw,235px);height:auto;z-index:10;margin:0;padding:7px;border:1px solid #9fb6a6;border-radius:11px;background:#fffaf0;box-shadow:0 4px 9px #173e3566}
+.three-footer #sounds button{display:flex;align-items:center;justify-content:flex-start;gap:5px;min-height:38px;padding:4px 7px;border:1px solid #9cb8a2;border-radius:9px;background:#e9f2e9;color:#173e35;font:800 14px "Trebuchet MS",sans-serif}
+.three-footer #sounds button[aria-pressed=true]{background:#b1ebbe;border-color:#508965}
+.three-footer #sounds #music[aria-pressed=true]{background:#f4c3e4;border-color:#b16a98}
+.three-footer #sounds #book-touch[aria-pressed=true]{background:#f6d9a5;border-color:#9f7947}
+
+body.book-shell.full #top{display:none}
+body.book-shell.full .three-footer{background:none;border:0;pointer-events:none;display:flex;justify-content:flex-end}
+body.book-shell.full :is(#goback,#gofront,.three-games,.three-sound-host,.three-print){display:none}
+body.book-shell.full .three-footer #full{pointer-events:auto}
+#book-play-lock{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(var(--three-footer-height) + 5px);z-index:30}
+#book-shell-status{position:fixed;z-index:31;max-width:calc(100vw - 30px);bottom:calc(var(--three-footer-height) + 8px);left:50%;transform:translateX(-50%);margin:0;padding:7px 12px;border-radius:10px;background:#fff1d5;color:#48321c;font:700 14px/1.2 "Trebuchet MS",sans-serif;pointer-events:none;text-align:center}
+body[data-book-locked] :is(.three-footer,#top){filter:saturate(.55)}
+.book-touch-wave{position:fixed;z-index:7;width:47px;height:47px;border:3px solid #fff4b2;box-shadow:0 0 0 2px #305c6433;border-radius:50%;transform:translate(-50%,-50%) scale(.28);pointer-events:none;animation:book-wave .42s ease-out forwards}
+@keyframes book-wave{to{transform:translate(-50%,-50%) scale(1.25);opacity:0}}
+#book-print-view{display:none}
+@media print{
+  body.book-shell> :not(#book-print-view){display:none!important}
+  body.book-shell{height:auto;overflow:visible;background:white;color:#14363a}
+  #book-print-view{display:block!important;text-align:center}
+  #book-print-view h1{display:block;margin:0 0 12px;white-space:normal}
+  #book-print-view img{max-width:100%;max-height:85vh;object-fit:contain}
+}
+#book-export-dialog{width:min(640px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 34px);box-sizing:border-box;padding:12px;background:#fff4e0;color:#284047;border:1px solid #a8bebf;border-radius:15px}
+#book-export-dialog::backdrop{background:#20343ac7}
+#book-export-dialog h2{font:800 20px/1.2 "Trebuchet MS",sans-serif;margin:0 0 8px}
+#book-export-dialog img{width:100%;max-height:calc(100dvh - 140px);object-fit:contain;display:block;background:#d6e7e7;border-radius:8px}
+#book-export-dialog div{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-top:10px}
+#book-export-dialog a,#book-export-dialog button{display:inline-block;padding:8px 11px;border-radius:10px;font:700 14px/1.2 "Trebuchet MS",sans-serif}
+#book-export-dialog a{color:#183b31;background:#c8ebd9;text-decoration:none}
+#book-export-dialog button{background:#ffe08d;color:#432b18}
+
+@media(max-width:840px){
+  body.book-shell #top .three-header{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"start ages" "title title";gap:3px}
+  .three-header-start{grid-area:start}
+  body.book-shell #top .three-book-title{grid-area:title;font-size:17px}
+  .three-ages{grid-area:ages}
+  .three-brand small{display:none}
+}
+@media(max-width:760px){
+  .three-footer{grid-template-columns:repeat(6,minmax(0,1fr));align-items:stretch;font-size:clamp(11px,2.1vw,13px);gap:4px;padding-inline:4px}
+  .three-footer-mid{display:contents}
+  .three-footer .three-control{flex-direction:column;gap:2px;width:100%;min-height:44px;height:100%;padding:3px 1px;white-space:normal;text-align:center}
+  .three-footer .three-control svg{width:17px;height:17px}
+  .three-footer #sound b{flex-wrap:wrap;justify-content:center;gap:2px}
+  .three-footer #sound b span{flex-basis:100%}
+  .three-footer #sound b svg{width:14px;height:14px}
+  body.book-shell.full .three-footer #full{width:auto;min-height:36px;height:auto;padding:4px 8px}
+}
+@media(max-width:510px){
+  .three-brand{gap:0}
+  .three-brand img{width:29px;height:29px}
+  .three-brand span{display:none}
+  .three-header-start{gap:3px}
+  #top #home.three-home,#top .round.three-home{width:33px;height:33px}
+  .three-home svg{width:20px;height:20px}
+  #top .three-header #update,#top .three-header #howbtn{padding:2px 4px;min-height:31px}
+  body.book-shell #top#top#top#top{--tab:11px}
+  .three-update-icon{width:14px;height:14px}
+  .three-ages{gap:2px}
+  .three-ages>span{display:none}
+  body.book-shell #top .three-age{height:30px;min-width:22px;padding:1px 3px}
+  body.book-shell #top .three-companion{gap:4px;padding:3px 5px;min-height:39px}
+  body.book-shell #top .three-companion #sana{width:31px;height:37px}
+  body.book-shell #top .three-companion #sana img{width:22px;height:22px}
+  body.book-shell #top .three-companion #say{font-size:13px;padding:3px 5px;min-height:20px}
+  #top .three-round #demo,#top .three-round #new{min-width:37px;height:30px;padding:2px 4px}
+  .three-round svg{width:14px;height:14px}
+  body.book-shell #top .three-tools{--tool-height:32px;--tool-padding:4px;--friend-width:31px;gap:3px;padding:3px 4px}
+  #top .three-tools #walkmode{min-width:78px}
+  #top .three-tools #dance{min-width:65px}
+  #top .three-tools button i:not(.sw){font-size:13px}
+  #top .three-tools .sw{width:13px;height:13px}
+  .three-lock{width:36px;min-width:36px;height:36px}
+  .three-lock svg{width:24px!important;height:24px!important}
+}
+@media(max-height:410px) and (orientation:landscape){
+  body.book-shell #top#top#top#top{--tab:11px}
+  body.book-shell #top .three-header{grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr);grid-template-areas:"start title ages";min-height:36px;padding:2px 6px}
+  body.book-shell #top .three-book-title{font-size:14px}
+  .three-brand img{width:30px;height:30px}
+  .three-brand b{font-size:19px}
+  #top #home.three-home,#top .round.three-home{width:31px;height:31px}
+  #top .three-header #update,#top .three-header #howbtn{min-height:30px}
+  body.book-shell #top .three-age{height:29px}
+  body.book-shell #top .three-companion{padding:2px 5px;min-height:34px}
+  body.book-shell #top .three-companion #sana{height:31px}
+  body.book-shell #top .three-companion #sana img{width:20px;height:20px}
+  body.book-shell #top .three-companion #sana small{display:none}
+  #top .three-round #demo,#top .three-round #new{height:29px}
+  body.book-shell #top .three-tools{--tool-height:30px;--tool-padding:4px;--friend-width:30px;gap:3px;padding:3px 5px}
+  #top .three-tools #walkmode{min-width:78px}
+  #top .three-tools #dance{min-width:65px}
+  #top .three-tools button i:not(.sw){font-size:12px}
+  #top .three-tools .sw{width:13px;height:13px}
+  .three-footer .three-control{min-height:30px}
+}
+@media(prefers-reduced-motion:reduce){
+  #say:not(.demoing) #words span,.upd.new{animation:none}
+}

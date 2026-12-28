@@ -1,0 +1,218 @@
+.guide-list{list-style:none;padding:0;margin:0}
+.guide-visuals{display:flex;align-items:center;flex-wrap:wrap;gap:5px;min-width:0}
+.guide-chip{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0;border:1px solid #8eaa92;border-radius:8px;background:#e9f4e9;color:#173e35;font-weight:900;line-height:1.2;text-align:center;box-sizing:border-box}
+.guide-chip svg{width:21px;height:21px;flex:none}
+.guide-copy p{margin:0;overflow-wrap:anywhere}
+/* Welcome-to-library overview, using the same control illustrations as How to Play. */
+#common-controls {
+  box-sizing: border-box;
+  width: min(1280px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(96dvh, 870px);
+  margin: auto;
+  padding: 0;
+  border: 2px solid #8cae97;
+  border-radius: 18px;
+  background: #fffdf6;
+  color: #173e35;
+  box-shadow: 0 18px 55px #112b2770;
+  font: 16px/1.4 system-ui, sans-serif;
+  overflow: hidden;
+}
+#common-controls[open] { display: flex; flex-direction: column; }
+#common-controls::backdrop { background: #153933b8; }
+#common-controls header {
+  padding: 14px 20px 12px;
+  background: #d9eff1;
+  border-bottom: 1px solid #a9c8be;
+}
+#common-controls h2 { margin: 0; font-size: clamp(21px, 4vw, 29px); line-height: 1.15; }
+#common-controls header p { margin: 4px 0 0; font-size: 16px; }
+.common-controls-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 12px 16px;
+}
+#common-controls .guide-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+}
+#common-controls .guide-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 46%) minmax(0,1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid #b6cbbb;
+  border-radius: 9px;
+  background: #fffaf0;
+}
+#common-controls .guide-copy h3 {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#common-controls .guide-copy p { font-size: 16px; line-height: 1.3; }
+#common-controls .guide-chip {
+  font-size: 16px;
+  min-height: 31px;
+  padding: 3px 6px;
+}
+#common-controls .guide-chip .guide-art { width: 23px; height: 23px; }
+#common-controls footer {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: #f2f7ed;
+  border-top: 1px solid #b6cbbb;
+}
+#common-controls footer p { margin: 0; font-size: 16px; }
+#common-controls-timer { font-weight: 800; }
+#common-controls-go {
+  flex: none;
+  min-height: 48px;
+  padding: 10px 17px;
+  border: 2px solid #ad8c3b;
+  border-radius: 12px;
+  background: #ffe17a;
+  color: #173e35;
+  font: 800 17px/1.2 system-ui, sans-serif;
+  box-shadow: 0 3px 0 #ad8c3b;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+#common-controls-go[data-held] { background: #a7dfbd; border-color: #3c8061; box-shadow: 0 3px 0 #3c8061; }
+#common-controls-go:focus-visible { outline: 3px solid #216c9e; outline-offset: 2px; }
+@media (max-width: 900px) {
+  #common-controls .guide-row { grid-template-columns: minmax(112px, 40%) minmax(0,1fr); }
+}
+@media (max-width: 550px) {
+  #common-controls { width: calc(100vw - 16px); max-height: 95dvh; }
+  #common-controls header, #common-controls footer { padding: 10px 12px; }
+  #common-controls .common-controls-scroll { padding: 8px 10px; }
+  #common-controls .guide-list { grid-template-columns: minmax(0,1fr); }
+  #common-controls .guide-row { display: grid; grid-template-columns: minmax(104px, 37%) minmax(0,1fr); align-items: start; gap: 8px; }
+  #common-controls .guide-chip { font-size: 16px; padding: 3px 5px; }
+  #common-controls footer { flex-direction: column; align-items: stretch; gap: 7px; }
+  #common-controls-go { width: 100%; }
+}
+@media (max-height: 430px) {
+  #common-controls { max-height: 96dvh; }
+  #common-controls header, #common-controls footer { padding-block: 6px; }
+  #common-controls header p { display: none; }
+  #common-controls footer p { line-height: 1.2; }
+}
+/* Keep the floating control inside the visible, safe-area-adjusted playroom. */
+.sana-hold-lock {
+  --lock-color: #1f6741;
+  --sana-toggle-top: var(--lock-color);
+  --sana-toggle-bottom: var(--lock-color);
+  --sana-toggle-edge: #fff9e9;
+  --sana-toggle-ink: white;
+  position: relative;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid #fff9e9;
+  border-radius: 50%;
+  background: var(--lock-color);
+  color: white;
+  box-shadow: 0 2px 5px #173e3555;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+#app #play-lock { position: absolute; right: 8px; bottom: var(--lock-bottom, 8px); }
+.sana-hold-lock[hidden] { display: none !important; }
+.sana-hold-lock[aria-pressed="true"] { --lock-color: #ad362e; }
+.sana-hold-lock svg { width: 29px !important; height: 29px !important; position: relative; }
+.sana-hold-lock .lock-closed, .sana-hold-lock[aria-pressed="true"] .lock-open { display: none; }
+.sana-hold-lock[aria-pressed="true"] .lock-closed { display: inline; }
+/* The large ring and countdown sit beyond a thumb covering the 44px button. */
+.sana-hold-lock .lock-hold-feedback {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sana-hold-lock[data-holding] .lock-hold-feedback { display: block; }
+.sana-hold-lock[data-holding]::before {
+  content: '';
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+  background: conic-gradient(from 225deg, #ffdc54 var(--hold-progress, 0turn), #fff9e9bd 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 0);
+  pointer-events: none;
+}
+.sana-hold-lock .lock-wave {
+  position: absolute;
+  inset: -52px;
+  border: 4px solid #ffdc54;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #244b35, inset 0 0 0 2px #fff9e9;
+  animation: play-lock-wave 1.4s ease-out infinite;
+}
+.sana-hold-lock .lock-wave:nth-child(2) { animation-delay: -.7s; }
+@keyframes play-lock-wave {
+  from { transform: scale(.58); opacity: .95; }
+  to { transform: scale(1.05); opacity: .15; }
+}
+.sana-hold-lock .lock-countdown {
+  position: absolute;
+  right: calc(100% + 35px);
+  bottom: calc(100% + 14px);
+  min-width: 78px;
+  padding: 7px 9px;
+  border: 2px solid #fff9e9;
+  border-radius: 12px;
+  background: #174c3b;
+  color: white;
+  box-shadow: 0 2px 5px #10262388;
+  font: 800 17px/1.15 system-ui, sans-serif;
+  text-align: center;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sana-hold-lock .lock-wave { animation: none; opacity: .8; transform: scale(.9); }
+  .sana-hold-lock .lock-wave:nth-child(2) { transform: scale(1.05); opacity: .55; }
+}
+.sana-hold-lock:focus-visible { outline: 3px solid #ffc94c; outline-offset: 2px; }
+html.sana-play-locked, html.sana-play-locked body { overscroll-behavior: none; }
+#app.play-locked :is(#game-back, #game-front, #game-home, #playroom-fit-actions,
+  #game-mid-controls, #game-session-actions, #show-me, #play-levels,
+  #white-board-clear, #glossy-clear, #robot-clear, #puzzle-remove,
+  .screen-export-trigger) { display: none !important; }
+#app.play-locked .play-navigation { display: none !important; }
+#app.play-locked #play-lock { bottom: 8px; }
+
+#common-controls .guide-chip[data-color="peach"]{background:#f9e0b9;border-color:#a6753f}
+#common-controls .guide-chip[data-color="green"]{background:#9be8aa;border-color:#478b61}
+#common-controls .guide-chip[data-color="pink"]{background:#f4c8e6;border-color:#ae5b92}
+#common-controls .guide-chip[data-color="violet"]{background:#d5b9f6;border-color:#8153a7}
+#common-controls .guide-chip[data-color="yellow"]{background:#ffe17a;border-color:#ae874d}
+#common-controls .guide-chip[data-color="teal"]{background:#b6f2ea;border-color:#6b9d97}
+#common-controls .guide-chip[data-color="blue"]{background:#c8e9f9;border-color:#7597b3}
+#common-controls .guide-chip[data-color="mint"]{background:#c7e8cd;border-color:#7da18e}
+#common-controls .guide-chip[data-color="darkgreen"]{background:#1f6741;color:#fff;border-color:#1f6741}
+#common-controls .guide-chip[data-color="red"]{background:#ad362e;color:#fff;border-color:#ad362e}
+#common-controls .guide-chip[data-color="brown"]{background:#87582d;color:#fff;border-color:#ba976f}
+#common-controls .guide-chip img{width:21px;height:21px;object-fit:contain}
