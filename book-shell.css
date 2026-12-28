@@ -111,13 +111,25 @@ body.book-shell #top :is(#how,#bgs){position:absolute;top:calc(100% + 3px);left:
 .three-footer #sounds #music[aria-pressed=true]{background:#f4c3e4;border-color:#b16a98}
 .three-footer #sounds #book-touch[aria-pressed=true]{background:#f6d9a5;border-color:#9f7947}
 
-body.book-shell.full #top{display:none}
-body.book-shell.full .three-footer{background:none;border:0;pointer-events:none;display:flex;justify-content:flex-end}
-body.book-shell.full :is(#goback,#gofront,.three-games,.three-sound-host,.three-print){display:none}
-body.book-shell.full .three-footer #full{pointer-events:auto}
+body.book-shell.playroom-fit:not(.full) #top :is(.three-header,.three-companion),
+body.book-shell.playroom-fit:not(.full) #top .three-tools>.drop{display:none}
+body.book-shell.aqua-shell.playroom-fit:not(.full) #top .three-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.book-shell.playroom-fit:not(.full) .three-footer{
+  display:flex;justify-content:center;background:none;border:0;pointer-events:none
+}
+body.book-shell.playroom-fit:not(.full) .three-footer-mid{display:flex}
+body.book-shell.playroom-fit:not(.full) .three-footer .three-control:not(#full),
+body.book-shell.playroom-fit:not(.full) .three-sound-host{display:none}
+body.book-shell.playroom-fit:not(.full) .three-footer #full{
+  width:auto;height:auto;min-height:36px;padding:4px 8px;pointer-events:auto
+}
+body.book-shell.full :is(#top,.three-footer){display:none!important}
+body.book-shell.full #book-play-lock{bottom:max(8px,env(safe-area-inset-bottom))}
+body.book-shell.full #book-shell-status{
+  width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)
+}
 #book-play-lock{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(var(--three-footer-height) + 5px);z-index:30}
 #book-shell-status{position:fixed;z-index:31;max-width:calc(100vw - 30px);bottom:calc(var(--three-footer-height) + 8px);left:50%;transform:translateX(-50%);margin:0;padding:7px 12px;border-radius:10px;background:#fff1d5;color:#48321c;font:700 14px/1.2 "Trebuchet MS",sans-serif;pointer-events:none;text-align:center}
-body[data-book-locked] :is(.three-footer,#top){filter:saturate(.55)}
 .book-touch-wave{position:fixed;z-index:7;width:47px;height:47px;border:3px solid #fff4b2;box-shadow:0 0 0 2px #305c6433;border-radius:50%;transform:translate(-50%,-50%) scale(.28);pointer-events:none;animation:book-wave .42s ease-out forwards}
 @keyframes book-wave{to{transform:translate(-50%,-50%) scale(1.25);opacity:0}}
 #book-print-view{display:none}
@@ -152,7 +164,6 @@ body[data-book-locked] :is(.three-footer,#top){filter:saturate(.55)}
   .three-footer #sound b{flex-wrap:wrap;justify-content:center;gap:2px}
   .three-footer #sound b span{flex-basis:100%}
   .three-footer #sound b svg{width:14px;height:14px}
-  body.book-shell.full .three-footer #full{width:auto;min-height:36px;height:auto;padding:4px 8px}
 }
 @media(max-width:510px){
   .three-brand{gap:0}
