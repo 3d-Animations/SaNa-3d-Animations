@@ -217,11 +217,14 @@
   const exportDownload = exportDialog.querySelector('a');
   exportDownload.download = game.replaceAll(' ','-') + '.png';
   document.body.append(footer,lock,notice,printView,exportDialog);
+  document.body.classList.add('book-shell-ready');
   const placeLock = () => document.body.style.setProperty('--three-footer-height',footer.offsetHeight+'px');
   new ResizeObserver(placeLock).observe(footer);
   placeLock();
 
   let locked = false;
+  let fitMode = false;
+  let ownsFullscreen = false;
   let idleTimer;
   let noticeTimer;
   function tell(message) {
@@ -235,16 +238,63 @@
     clearTimeout(idleTimer);
     idleTimer = setTimeout(()=>setLock(false),15*60*1000);
   }
+  function closePlayroomMenus() {
+    closeSound();
+    for (const id of ['howbtn','bgbtn']) {
+      const control = find(id);
+      if (control.getAttribute('aria-expanded') === 'true') control.click();
+    }
+  }
+
+  function fitPlayroom(on) {
+    if (locked) return;
+    closePlayroomMenus();
+    fitMode = on;
+    document.body.classList.toggle('playroom-fit',on);
+    fit.setAttribute('aria-pressed',String(on));
+    window.pool?.fit();
+  }
+
+  function leaveFullscreen() {
+    const element = document.fullscreenElement || document.webkitFullscreenElement;
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (ownsFullscreen && element === document.documentElement && exit) {
+      Promise.resolve(exit.call(document)).catch(()=>{});
+    }
+    ownsFullscreen = false;
+  }
+
+  function enterFullscreen() {
+    const root = document.documentElement;
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (!request || document.fullscreenElement || document.webkitFullscreenElement) return;
+    ownsFullscreen = true;
+    try {
+      Promise.resolve(request.call(root)).then(()=>{
+        if (!locked) leaveFullscreen();
+      }).catch(()=>{ ownsFullscreen = false; });
+    } catch {
+      ownsFullscreen = false;
+    }
+  }
+
   function setLock(on) {
+    closePlayroomMenus();
     locked = on;
     top.inert = footer.inert = on;
+    document.body.classList.toggle('full',on);
     document.body.toggleAttribute('data-book-locked',on);
     lock.setAttribute('aria-pressed',String(on));
     lock.setAttribute('aria-label',(on ? 'Unlock playroom' : 'Lock playroom')+' · Hold 3 seconds');
     lock.title = lock.getAttribute('aria-label');
     clearTimeout(idleTimer);
-    closeSound();
-    if (on) refreshIdle();
+    window.pool?.fit();
+    if (on) {
+      refreshIdle();
+      enterFullscreen();
+    } else {
+      leaveFullscreen();
+    }
   }
   window.SaNaHoldLock(lock,{holdMs:3000,onComplete:()=>{
     setLock(!locked);
@@ -254,8 +304,10 @@
 
   const canvas = document.querySelector('canvas');
   let lastWave = -Infinity;
+  for (const event of ['pointerdown','pointermove','pointerup','keydown']) {
+    document.addEventListener(event,refreshIdle,{capture:true,passive:true});
+  }
   canvas.addEventListener('pointerdown',event=>{
-    refreshIdle();
     if (!touch && !locked) return;
     if (touch && event.pointerType !== 'mouse') navigator.vibrate?.(16);
     if (motion.matches || performance.now()-lastWave<90) return;
@@ -311,6 +363,13 @@
     fit.setAttribute('aria-label',name);
     fit.title = name;
   }
+  fit.addEventListener('click',()=>fitPlayroom(!fitMode));
+  document.addEventListener('keydown',event=>{
+    if (event.key === 'Escape' && fitMode && !locked && !event.defaultPrevented && !exportDialog.open) {
+      fitPlayroom(false);
+      fit.focus({preventScroll:true});
+    }
+  });
   new MutationObserver(syncFit).observe(fit,{attributes:true,attributeFilter:['aria-pressed']});
   syncFit();
 

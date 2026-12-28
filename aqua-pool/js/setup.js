@@ -39,15 +39,6 @@ $('ring-all').onclick = ()=>{
   pool.ringAll();
 };
 
-// full screen and tips
-const full = on=>{ document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on); closeMenus(); pool.fit(); };
-$('full').onclick = ()=>{
-  const on = !document.body.classList.contains('full'), root = document.documentElement;
-  full(on);
-  const ask = on ? root.requestFullscreen?.() : document.fullscreenElement && document.exitFullscreen();
-  ask?.catch?.(()=>{});
-};
-document.addEventListener('fullscreenchange',()=>{ if(!document.fullscreenElement && document.body.classList.contains('full')) full(false); });
 $('sana').onclick = ()=>say.classList.toggle('quiet');
 $('new').onclick = ()=>{ closeMenus(); pool.restart(); };
 

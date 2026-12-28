@@ -4,10 +4,11 @@
 // Pinch a friend to change its size.
 (()=>{
 const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all places are measured on it
-const renderer = new T.WebGLRenderer({antialias:true, alpha:true}); // clear, so another background can show through
+const canvas = document.getElementById('pool-canvas');
+// A fixed canvas lets the shared controls mount before the Three.js scene is built.
+const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 if(T.SRGBColorSpace && 'outputColorSpace' in renderer) renderer.outputColorSpace = T.SRGBColorSpace; else renderer.outputEncoding = T.sRGBEncoding;
-document.body.prepend(renderer.domElement);
 const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,1,3000);
 camera.position.z = 1500;
 scene.add(new T.HemisphereLight('#ffffff','#5f8f9a',0.66));
@@ -20,6 +21,7 @@ high.shadow.mapSize.setScalar(Math.min(screen.width,screen.height)<700?1024:2048
 const floor = new T.Mesh(new T.PlaneGeometry(1700,1700),new T.ShadowMaterial({color:'#06323a',opacity:0.34,depthWrite:false}));
 floor.position.z = -260; floor.receiveShadow = true; scene.add(floor);
 
+let pondReady = false;
 const water = new T.Mesh(new T.PlaneGeometry(IW,IH), new T.MeshBasicMaterial({color:'#4fb3bd'}));
 water.position.z = -400; scene.add(water);
 function loadPondTexture(source) {
@@ -28,7 +30,8 @@ function loadPondTexture(source) {
     water.material.map = texture;
     water.material.color.set('#fff');
     water.material.needsUpdate = true;
-  });
+    pondReady = true;
+  }, undefined, ()=>{ pondReady = true; });
 }
 // WebGL cannot read a sibling image under file://. A local script can supply the same image as a data URL.
 if (location.protocol === 'file:') {
@@ -38,6 +41,7 @@ if (location.protocol === 'file:') {
     loadPondTexture(window.SaNaPondFile);
     delete window.SaNaPondFile;
   };
+  portableTexture.onerror = ()=>{ pondReady = true; };
   document.head.append(portableTexture);
 } else {
   loadPondTexture('assets/pool.webp');
@@ -328,7 +332,6 @@ function gather(f){
     o.flee = {to:inside(f.x+Math.cos(a)*r*1.15, f.y+Math.sin(a)*r*0.9), at:[f.x,f.y], finger:f, time:0, stay:3+Math.random()*1.5}; o.hop = 0;
   });
 }
-const canvas = renderer.domElement;
 function press(id,x,y){
   const held = ringUnder(x,y);
   if(held){
@@ -518,6 +521,10 @@ function update(dt){
 function frame(now){
   update(Math.min(0.05,(now-last)/1000)); last = now;
   renderer.render(scene,camera);
+  if (pondReady && !document.body.classList.contains('pond-ready')) {
+    document.body.classList.add('pond-ready');
+    document.getElementById('pond-opening').hidden = true;
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
