@@ -416,22 +416,6 @@ $('demo').onclick = ()=>{
 // touching anything else ends the demo first
 document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stopDemo(); },true);
 
-// full screen: only the play area and the small square
-function setFull(on){
-  document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on); placeSay();
-  closeMenus(); tipOff();
-}
-$('full').onclick = ()=>{
-  const on = !document.body.classList.contains('full'), root = document.documentElement;
-  setFull(on);
-  const go = on ? root.requestFullscreen || root.webkitRequestFullscreen
-                : (document.fullscreenElement || document.webkitFullscreenElement) && (document.exitFullscreen || document.webkitExitFullscreen);
-  if(go){ const p = go.call(on ? root : document); if(p) p.catch(()=>{}); }
-};
-['fullscreenchange','webkitfullscreenchange'].forEach(n=>document.addEventListener(n,()=>{
-  if(!document.fullscreenElement && !document.webkitFullscreenElement) setFull(false);
-}));
-
 function setSize(v,a=cur){ a.size = clamp(v,0.2,1.2); place(a); }
 function rest(a){
   a.limbs.forEach(l=>{ l.rotation.set(0,0,0); if(l.userData.base) l.position.copy(l.userData.base); });
