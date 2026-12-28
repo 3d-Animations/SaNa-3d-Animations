@@ -313,6 +313,7 @@ function duck(name){
   const eyes = [-1,1].map(s=>baby ? eye(inner,47,s*19.5,45,5.6,s,'#241405','#e0a818') : eye(inner,64,s*13.4,57,4,s,'#3a2410','#0c2c1e'));
   const wake = [0,1].map(()=>{ const m = new T.Mesh(new T.RingGeometry(0.93,1,64),new T.MeshBasicMaterial({color:'#eafeff',transparent:true,depthWrite:false})); m.position.z = -14; group.add(m); return m; });
   if(baby) group.children.forEach(c=>c.scale.multiplyScalar(0.55));
+  group.userData.wake = wake;
   let t = rnd()*6;
   return {name, obj:group, len:baby?82:150, wide:baby?25:45, tilt:1.12, speed:baby?1:0.8, floats:true, real:true, animate(dt,swim){
     t += dt*(2+swim*6); water.value += dt/all;
@@ -455,7 +456,7 @@ function snake(){
   let t = 0, tick = 0;
   return {name:'snake', obj:group, len:LEN, wide:30, speed:0.95, world:true, real:true,
     hit(x,y){ let best = 1e9; for(let i=0;i<trail.length;i+=3) best = Math.min(best,Math.hypot(trail[i].x-x,trail[i].y-y)); return best; },
-    place(x,y,h,scale,dt,swim,z){
+    place(x,y,h,scale,dt,swim,z,roll=0){
       t += dt*(2+swim*7); water.value += dt/all;
       const gap = LEN*scale/N;
       if(!trail.length) for(let i=0;i<=N;i++) trail.push({x:x-Math.cos(h)*gap*i, y:y-Math.sin(h)*gap*i});
@@ -466,9 +467,9 @@ function snake(){
         return {x:p.x-(r.y-q.y)/d*w, y:p.y+(r.x-q.x)/d*w}; });
       for(let i=0;i<=N;i++){ const p = line[i], q = line[Math.max(0,i-1)], r = line[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, nx = -(r.y-q.y)/d, ny = (r.x-q.x)/d, u = i/N;
         const radius = (u<0.06 ? 9 : u<0.45 ? 9+4*Math.min(1,(u-0.06)/0.2) : Math.max(0.6,13*(1-(u-0.45)/0.57)))*scale;
-        for(let j=0;j<=R;j++){ const a = j/R*PI*2, k = (i*(R+1)+j)*3; pos[k] = p.x+nx*Math.sin(a)*radius; pos[k+1] = p.y+ny*Math.sin(a)*radius; pos[k+2] = z+Math.cos(a)*radius; } }
+        for(let j=0;j<=R;j++){ const a = j/R*PI*2+roll, k = (i*(R+1)+j)*3; pos[k] = p.x+nx*Math.sin(a)*radius; pos[k+1] = p.y+ny*Math.sin(a)*radius; pos[k+2] = z+Math.cos(a)*radius; } }
       g.attributes.position.needsUpdate = true; if(tick++%2===0) g.computeVertexNormals();
-      head.position.set(x,y,z+1); head.rotation.z = Math.atan2(line[0].y-line[4].y,line[0].x-line[4].x); head.scale.setScalar(scale);
+      head.position.set(x,y,z+1); head.rotation.z = Math.atan2(line[0].y-line[4].y,line[0].x-line[4].x); head.scale.setScalar(scale); head.rotation.order = 'ZXY'; head.rotation.x = roll;
       tongue.visible = Math.sin(t*0.9)>0.55;
     }};
 }
@@ -490,6 +491,11 @@ function turtle(){
     top:curve([[0,3],[0.12,17],[0.35,30],[0.6,32],[0.82,24],[0.95,13],[1,4]]), bot:curve([[0,2],[0.2,8],[0.6,10],[1,3]])},mat(Object.assign({roughness:0.55,clearcoat:0.25},shellSkin,{bumpScale:1.4})));
   { const p = shell.geometry.attributes.position, uv = shell.geometry.attributes.uv; for(let i=0;i<p.count;i++) uv.setXY(i,p.getX(i)/124+0.5,p.getY(i)/110+0.5); }
   group.add(shell);
+  const under = painted('plastron',512,512,(g)=>{ fill(g,'#d8cc86',512,512); g.strokeStyle = '#8a7c38'; g.lineWidth = 6;
+    for(const x of [70,150,250,350,430]){ g.beginPath(); g.moveTo(x,0); g.quadraticCurveTo(x+24,256,x,512); g.stroke(); } g.beginPath(); g.moveTo(0,256); g.lineTo(512,256); g.stroke(); speckle(g,512,512,'#b0a05a66',260,6); });
+  const belly = loft(116,{wide:curve([[0,4],[0.15,28],[0.45,45],[0.7,41],[0.9,24],[1,7]]), top:curve([[0,1],[1,1]]), bot:curve([[0,3],[0.2,11],[0.6,13],[1,4]])},mat(Object.assign({roughness:0.5},under)));
+  { const p = belly.geometry.attributes.position, uv = belly.geometry.attributes.uv; for(let i=0;i<p.count;i++) uv.setXY(i,p.getX(i)/116+0.5,p.getY(i)/92+0.5); }
+  solid(group,belly,0,0,-1.5);
   const skin = scaly(), hide = ()=>mat(Object.assign({roughness:0.45},skin));
   const head = new T.Group(); head.position.set(60,0,0); group.add(head);
   solid(head,sweep([[-8,0,0],[12,0,3],[28,0,7],[42,0,5]],curve2([[0,13,11],[0.3,10,9],[0.62,16,13],[0.85,13,11],[1,4,3]]),hide()));
@@ -543,6 +549,7 @@ function frog(name){
     speckle(g,w,h,'#2a5c0e55',420,3); for(let i=0;i<30;i++){ const x = rnd()*w*0.62, y = h/2+(rnd()-0.5)*h*0.66; oval(g,'#1f4c0a',x,y,13,9); oval(g,'#326e12',x,y,7,5); }
     for(const y of [h*0.33,h*0.67]){ g.strokeStyle = '#d8d478'; g.lineWidth = 7; g.beginPath(); g.moveTo(40,y); g.quadraticCurveTo(w*0.45,y+(y<h/2?-14:14),w*0.64,y); g.stroke(); } });
   solid(inner,shadowed(new T.Mesh(g3,mat({map:top.map,bumpMap:top.bumpMap,bumpScale:0.9,roughness:0.45,clearcoat:0.35}))));
+  lump(inner,'#e4dc98',27,16,9,1,0,-7.5,{roughness:0.6,clearcoat:0.15});
   for(const side of [-1,1]){ eye(inner,20,side*17,14,6.8,side,'#d0581c','#3f8c16').rotation.x = side*0.5; lump(inner,'#173c06',1.3,1.3,1,31,side*4,10); }
   const limb = (x,side,angle,a,b,w)=>{ const hip = new T.Group(); hip.position.set(x,side*14,-2);
     solid(hip,sweep([[0,0,0],[a*0.5,side*2,3],[a,0,1]],curve2([[0,w*0.7,w*0.6],[0.4,w,w*0.75],[1,w*0.45,w*0.4]]),skin(),20,16));
@@ -597,6 +604,10 @@ function starfish(name,colour,deep,pale){
   for(let i=0;i<NR;i++) for(let j=0;j<NA;j++){ const a = i*(NA+1)+j, b = a+NA+1; index.push(a,b,a+1, b,b+1,a+1); }
   const g = new T.BufferGeometry(); g.setIndex(index); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); g.computeVertexNormals();
   const body = shadowed(new T.Mesh(g,mat(Object.assign({roughness:0.6,clearcoat:0.3},skin,{bumpScale:2.5})))); body.frustumCulled = false; group.add(body);
+  const feet = painted(name+'under',256,256,(g)=>{ fill(g,pale,256,256); speckle(g,256,256,deep+'55',300,3); g.strokeStyle = deep; g.lineWidth = 7; g.lineCap = 'round';
+    for(let i=0;i<5;i++){ const a = i*PI*2/5; g.beginPath(); g.moveTo(128,128); g.lineTo(128+Math.cos(a)*112,128-Math.sin(a)*112); g.stroke(); for(let r=26;r<112;r+=13) for(const s of [-1,1]) oval(g,'#fff6dc',128+Math.cos(a)*r-s*Math.sin(a)*8,128-Math.sin(a)*r-s*Math.cos(a)*8,3,3); }
+    oval(g,deep,128,128,12,12); });
+  group.add(new T.Mesh(g,mat({map:feet.map,side:T.BackSide,roughness:0.7})));
   const knobs = []; for(let i=0;i<5;i++) for(const [d,side] of [[14,0],[24,0],[34,0],[43,0],[51,0],[20,1],[20,-1],[31,1],[31,-1]]){
     const a = i*PI*2/5+side*3.6/d, s = Math.max(0.9,2.1-d/36); knobs.push([lump(group,pale,s,s,s*0.8,0,0,0,{roughness:0.5}),d,a]); }
   let t = rnd()*6;

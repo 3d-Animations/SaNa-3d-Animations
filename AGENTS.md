@@ -124,3 +124,6 @@ Layout rule added.
 ## Pictures before download (standing rule)
 - Every swimmer and character must look 3D and lifelike, like the base picture of its book.
 - Before giving a download zip with new or changed models: take screenshots of what three.js draws, set them beside the base picture, fix what does not match, and show the owner that sheet with the zip.
+
+## Aqua Pool turning (V-0.34)
+- A dragged (held) friend turns over at an even rate set by the Speed tab: rolls (back, tummy), then spins (front, side, tail). Let go and it rights itself. Every new friend needs a painted tummy/underside.

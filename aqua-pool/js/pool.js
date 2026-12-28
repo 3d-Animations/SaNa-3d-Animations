@@ -71,7 +71,7 @@ const START = {arowana:[490,230,-0.55],koi:[635,165,-1.1],redkoi:[760,215,-2.4],
 const all = makeSwimmers();
 all.forEach((s,i)=>{
   const [x,y,h] = START[s.name];
-  Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0, layer:s.kind==='star'?-330+i*8:s.kind==='snail'?-250+i*8:-150+i*12});
+  Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0, roll:0, spin3:0, layer:s.kind==='star'?-330+i*8:s.kind==='snail'?-250+i*8:-150+i*12});
   [s.x,s.y] = onShore(s.x,s.y); s.to = [s.x,s.y];
   scene.add(s.obj);
   s.shade = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}));
@@ -230,17 +230,41 @@ function apart(dt){
   }
 }
 let last = performance.now(), idle = 0;
+// a held friend turns over to show itself: first rolling (back, side, tummy, side), then spinning
+// round (front, side, tail), and so on. Always at an even rate, set by the Speed tab. Let go and it rights itself
+const TURN = PI*2, TURNRATE = 1.15; // radians a second at Medium: once round in about five and a half
+function turning(s,dt){
+  if(s.finger){
+    if(!s.turning){ s.turning = true; s.turned = s.roll; }
+    s.turned += dt*TURNRATE*pace;
+    const k = s.turned%TURN, spinning = Math.floor(s.turned/TURN)%2===1;
+    s.roll = spinning ? 0 : k; s.spin3 = spinning ? k : 0;
+  } else { s.turning = false;
+    const home = a=>{ if(!a) return 0; const d = a>PI ? TURN-a : -a, most = dt*Math.max(3,TURNRATE*pace*2); return Math.abs(d)<=most ? 0 : (a+Math.sign(d)*most+TURN)%TURN; };
+    s.roll = home(s.roll); s.spin3 = home(s.spin3); }
+}
+const along = new T.Vector3(), upward = new T.Vector3(), q = new T.Quaternion();
+function show3d(s){
+  if(s.obj.userData.wake) s.obj.userData.wake.forEach(m=>m.visible = !s.roll && !s.spin3);
+  upward.set(-Math.sin(turn),Math.cos(turn),0); // up the screen
+  if(s.upright) along.set(Math.cos(turn),Math.sin(turn),0); else along.set(Math.cos(s.h),Math.sin(s.h),0);
+  if(s.roll) s.obj.quaternion.premultiply(q.setFromAxisAngle(along,s.roll));
+  if(s.spin3) s.obj.quaternion.premultiply(q.setFromAxisAngle(upward,s.spin3));
+}
 function update(dt){
   all.forEach((s,i)=>{
     const d = s.finger ? dt : dt*pace; move(s,d);
-    const swim = Math.min(1,s.v/260), z = s.floats ? 120+i : s.layer;
-    if(s.world) s.place(s.x,s.y,s.h,s.size,d,swim,z);
+    turning(s,dt);
+    // a friend that is turning over is lifted above the others, so it is seen whole
+    const swim = Math.min(1,s.v/260), z = s.finger||s.roll||s.spin3 ? 220 : s.floats ? 120+i : s.layer;
+    if(s.world) s.place(s.x,s.y,s.h,s.size,d,swim,z,s.roll||s.spin3);
     else {
       s.obj.position.set(s.x,s.y,s.hop?200:z); s.obj.scale.setScalar(s.size*(s.hop?1+0.45*Math.sin(Math.min(1,s.hop)*PI):1));
       s.animate(d,swim,s);
       if(s.kind==='star'){ s.spin = (s.spin??s.h)+dt*(0.08+swim*1.5); s.obj.rotation.set(0,0,s.spin); }
       else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-s.size:s.size; }
       else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn), 0, s.h); // lean, so the back is up on the screen
+      show3d(s);
     }
     if(s.real) s.shade.visible = false;
     const off = s.floats ? 34 : 55;
@@ -263,7 +287,7 @@ requestAnimationFrame(frame);
 // New: everyone back to the starting places
 function restart(){
   fingers.clear(); gatherNext = false;
-  all.forEach(s=>{ const [x,y,h] = START[s.name]; Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0});
+  all.forEach(s=>{ const [x,y,h] = START[s.name]; Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0, roll:0, spin3:0, turning:false});
     [s.x,s.y] = onShore(s.x,s.y); s.to = [s.x,s.y]; });
 }
 window.pool = {showPond:on=>{ water.visible = on; },all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,
