@@ -6,8 +6,11 @@ Read this before changing anything. The owner writes short messages in simple En
 - A book of 3D play games for young children, played by touch or mouse.
 - Repository: https://github.com/3d-Animations/SaNa-3d-Animations
 - Live app: https://3d-animations.github.io/SaNa-3d-Animations/ (GitHub Pages, branch main, root)
-- The owner uploads by hand: Add file > Upload files. No direct push.
-- Look and style follow the owner's SaNaToddler app: https://github.com/SaNaToddler
+- Verify the organization, repository, branch, and Pages URL before packaging or publishing. SaNa 3D Animations and SaNaToddler are separate projects. SaNaToddler belongs to https://github.com/SaNaToddler/sanatoddler.github.io and is served at https://sanatoddler.github.io/.
+- Keep standalone tests in a separate folder on a dedicated local origin. Publish after the owner authorizes publication.
+- Keep the bundled Three.js library, game modules, game assets and routes when changing the shared UI.
+- Authorized releases go only to the verified organization repository on main. GitHub Pages publishes from main. Check that the live version and the changed game files match the release after each deployment.
+- The welcome and book shelf use the owner's SaNaToddler layout, colors and control placement as the visual reference. Use the SaNa 3D mascot and book catalogue. Reference: https://sanatoddler.github.io/
 
 ## How to work
 - Big or unclear change: first say what you understood, and wait for a yes. Small clear change: just do it.
@@ -133,3 +136,11 @@ Layout rule added.
 - Ring tab On: tap a friend to ring it, tap again to free it. Several at once. A ringed friend stays in one place, others cannot enter, water touches leave it alone.
 - Slide on a ringed friend to turn it in 3D; slide round the ring's edge to spin it. It keeps the angle until freed.
 - Ring tab Off, New and Demo remove every ring.
+
+- V-0.36: standalone UI review copy. Shared welcome, cover sizing, SaNa tips, Fit playroom, Play Tools and Play Lock. The 3D games use the original Three.js library and gameplay code.
+
+- V-0.37: SaNaToddler-matched welcome and shelf for SaNa 3D. Shared sound, music and touch feedback connect the shelf to both original Three.js games.
+
+- V-0.38: local test with the owner-supplied family photo and SaNaToddler-style Common Game Controls, play header and footer. The 3D books keep their original models and gameplay. Confirm parent permission before publishing the family photo.
+- V-0.39 standalone test: Aqua Pool uses the same pond artwork in the browser preview and when opened directly from the extracted folder. Keep Upload Image, Speed and Ring readable and fill the toolbar rows in both books.
+- V-0.40: Aqua Pool Ring All gives all 23 swimmers moving guard rings. Fit their models by a common scale, preserve clearance between rings, and keep the snake in a calm folded Z pose. Touch a ringed swimmer to pause and turn it. A second tap on its body releases it.
