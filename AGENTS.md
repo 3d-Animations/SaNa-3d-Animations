@@ -118,4 +118,9 @@ Layout rule added.
 - The welcome page covers are only to look at (not tappable). "Tap to play" (after the grown-up sum, if locked) opens the book page (#books): every book and "Coming soon"; the tapped book opens its game.
 - The Home button on every book game opens that book page.
 - V-0.31: Back, Front and Home as above.
-- V-0.32: Aqua Pool finer 3D samples (arowana, flowerhorn, duck) in aqua-pool/js/real.js. Goal: play creatures as rich as the book cover. Do the other creatures only after the owner approves the samples; then remake the cover from the game creatures.
+- V-0.32: Aqua Pool finer 3D samples (arowana, flowerhorn, duck).
+- V-0.33: every Aqua Pool friend remade in detailed 3D (aqua-pool/js/swimmers.js); friends nudge apart so they do not pile up.
+
+## Pictures before download (standing rule)
+- Every swimmer and character must look 3D and lifelike, like the base picture of its book.
+- Before giving a download zip with new or changed models: take screenshots of what three.js draws, set them beside the base picture, fix what does not match, and show the owner that sheet with the zip.

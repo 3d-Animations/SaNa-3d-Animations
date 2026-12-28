@@ -1,264 +1,624 @@
-// Every swimmer is our own 3D model, drawn here. Each faces +x; z is up, towards the child.
-// makeSwimmers() gives [{name, obj, len, wide, tilt, speed, animate(t,swim), ...}]
-function makeSwimmers(){
+// Every swimmer is our own 3D model, drawn here: smooth shaped bodies, painted skin, curved see-through fins,
+// glassy eyes, wet shine, moving water light and real shadows. Each faces +x; z is up, towards the child.
+// makeSwimmers() gives [{name, obj, len, wide, tilt, speed, animate(dt,swim,s), ...}]
+var makeSwimmers;
+(()=>{
 const T = THREE, PI = Math.PI;
-let seed = 11; const rnd = ()=>(seed = (seed*16807)%2147483647)/2147483647; // same patterns every time
-const mat = (color,extra)=>new T.MeshStandardMaterial(Object.assign({color,roughness:0.45,metalness:0.05},extra));
-const ball = (parent,color,rx,ry,rz,x=0,y=0,z=0,extra)=>{ const m = new T.Mesh(new T.SphereGeometry(1,24,18),mat(color,extra));
-  m.scale.set(rx,ry,rz); m.position.set(x,y,z); parent.add(m); return m; };
-function eye(parent,x,y,z,r){ ball(parent,'#fff',r,r,r,x,y,z); ball(parent,'#111',r*0.62,r*0.62,r*0.62,x+r*0.3,y+Math.sign(y||1)*r*0.25,z+r*0.55);
-  ball(parent,'#fff',r*0.18,r*0.18,r*0.18,x+r*0.55,y+Math.sign(y||1)*r*0.2,z+r*1.05); }
-// a skin picture: across = tail (left) to nose (right), down = round the body
-function skin(paint){ const c = document.createElement('canvas'); c.width = 512; c.height = 256; paint(c.getContext('2d'),512,256);
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.encoding = T.sRGBEncoding; return t; }
-const fill = (g,color,w,h)=>{ g.fillStyle = color; g.fillRect(0,0,w,h); };
-function blob(g,color,x,y,r){ g.fillStyle = color;
-  for(const yy of [y-256,y,y+256]){ g.beginPath(); for(let i=0;i<=14;i++){ const a = i/14*PI*2, k = r*(0.75+0.45*Math.abs(Math.sin(i*2.3+x)));
-    g.lineTo(x+Math.cos(a)*k*1.3, yy+Math.sin(a)*k); } g.fill(); } }
-function scales(g,line,size,from=0,to=440){ g.strokeStyle = line; g.lineWidth = Math.max(1.5,size/9);
-  for(let x=from,n=0;x<to;x+=size*0.75,n++) for(let y=-(n%2)*size/2;y<256;y+=size){ g.beginPath(); g.arc(x,y+size/2,size/2,-PI/2,PI/2); g.stroke(); } }
+const water = {value:0}; // the clock for the light that ripples over everyone
+let seed = 5; const rnd = ()=>(seed = (seed*16807)%2147483647)/2147483647;
 
-// a fish body: wide = half width, high = half height at each place along it (u: 0 tail, 1 nose)
-function body(len,wide,high,texture){
-  const NU = 40, NV = 28, pos = [], uv = [], index = [];
+// a smooth curve through [u,value] knots (no flat spots, no lumps)
+const curve = k=>u=>{
+  let i = 0; while(i<k.length-2 && u>k[i+1][0]) i++;
+  const [x1,y1] = k[i], [x2,y2] = k[i+1], a = k[i-1]||k[i], b = k[i+2]||k[i+1], h = x2-x1, t = Math.max(0,Math.min(1,(u-x1)/h));
+  const m1 = (y2-a[1])/(x2-a[0])*h, m2 = (b[1]-y1)/(b[0]-x1)*h, t2 = t*t, t3 = t2*t;
+  return (2*t3-3*t2+1)*y1+(t3-2*t2+t)*m1+(-2*t3+3*t2)*y2+(t3-t2)*m2;
+};
+function canvas(w,h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return [c,c.getContext('2d')]; }
+function tex(c,colour){ const t = new T.CanvasTexture(c); if(colour) t.encoding = T.sRGBEncoding; t.anisotropy = 4; return t; }
+
+// a little sky to shine in the wet skin
+let sky;
+function env(){
+  if(sky) return sky;
+  const [c,g] = canvas(256,128), l = g.createLinearGradient(0,0,0,128);
+  [[0,'#ffffff'],[0.35,'#bfe6f2'],[0.55,'#5a9aa0'],[1,'#3a5a48']].forEach(s=>l.addColorStop(...s)); g.fillStyle = l; g.fillRect(0,0,256,128);
+  g.fillStyle = '#fff'; for(const [x,y,r] of [[60,30,16],[170,22,10]]){ g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+  sky = tex(c,true); sky.mapping = T.EquirectangularReflectionMapping; return sky;
+}
+function mat(o){
+  const m = new T.MeshPhysicalMaterial(Object.assign({roughness:0.45,metalness:0.06,clearcoat:0.45,clearcoatRoughness:0.22,envMap:env(),envMapIntensity:0.2},o));
+  m.onBeforeCompile = s=>{ // bright water lines sliding over the skin
+    s.uniforms.uWater = water;
+    s.vertexShader = 'varying vec3 vPool;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvPool = (modelMatrix*vec4(transformed,1.0)).xyz;');
+    s.fragmentShader = 'uniform float uWater; varying vec3 vPool;\n'+s.fragmentShader.replace('#include <dithering_fragment>',`#include <dithering_fragment>
+      vec2 p = vPool.xy*0.045;
+      p += vec2(sin(p.y*1.3+uWater),cos(p.x*1.1-uWater*0.8));
+      float line = pow(1.0-abs(sin(p.x)+sin(p.y))*0.5,6.0);
+      gl_FragColor.rgb += vec3(0.07,0.09,0.08)*line;`);
+  };
+  return m;
+}
+const shadowed = m=>{ m.castShadow = true; return m; };
+
+// ---- painting ----
+// skin canvas: across = tail to nose. The top half is one side (back to belly); the other side mirrors it.
+const SW = 1024, SH = 256;
+function skins(paint,fine=1){
+  const [c,g] = canvas(SW*fine,SH*2*fine), [bc,bg] = canvas(SW*fine,SH*2*fine);
+  const [h,hg] = canvas(SW*fine,SH*fine), [b,hb] = canvas(SW*fine,SH*fine);
+  hg.scale(fine,fine); hb.scale(fine,fine); g.scale(fine,fine); bg.scale(fine,fine);
+  hb.fillStyle = '#808080'; hb.fillRect(0,0,SW,SH);
+  paint(hg,hb);
+  for(const [to,from] of [[g,h],[bg,b]]){ to.drawImage(from,0,0,SW,SH); to.save(); to.translate(0,SH*2); to.scale(1,-1); to.drawImage(from,0,0,SW,SH); to.restore(); }
+  return {map:tex(c,true), bumpMap:tex(bc), bumpScale:1.6};
+}
+const bands = (g,stops,w=SW,h=SH)=>{ const l = g.createLinearGradient(0,0,0,h); stops.forEach(s=>l.addColorStop(...s)); g.fillStyle = l; g.fillRect(0,0,w,h); };
+function oval(g,fill,x,y,rx,ry){ g.fillStyle = fill; g.beginPath(); g.ellipse(x,y,rx,ry,0,0,PI*2); g.fill(); }
+function glow(g,x,y,rx,ry,colour){ g.save(); g.translate(x,y); g.scale(rx,ry); const r = g.createRadialGradient(0,0,0,0,0,1);
+  r.addColorStop(0,colour); r.addColorStop(1,colour.slice(0,7)+'00'); g.fillStyle = r; g.fillRect(-1,-1,2,2); g.restore(); }
+// overlapping scales, each with its own rounded shading, edge and glint
+function scales(g,b,{rx,ry,from,to,edge='#00000070',shine='#ffffff66',top=0,bottom=SH}){
+  for(let x=from,n=0;x<to;x+=rx*1.15,n++) for(let y=top+(n%2)*ry;y<bottom+ry;y+=ry*2){
+    const fade = Math.min(1,(to-x)/(rx*4),(x-from)/(rx*3)+0.3);
+    const arc = (c,style,width,a=-PI*0.55,z=PI*0.55,dx=0)=>{ c.strokeStyle = style; c.lineWidth = width; c.beginPath(); c.ellipse(x+dx,y,rx,ry,0,a,z); c.stroke(); };
+    g.globalAlpha = fade;
+    const r = g.createRadialGradient(x+rx*0.2,y-ry*0.3,0,x,y,rx*1.1); r.addColorStop(0,shine); r.addColorStop(0.55,'#ffffff00'); r.addColorStop(1,'#00000030');
+    g.fillStyle = r; g.beginPath(); g.ellipse(x,y,rx,ry,0,-PI/2,PI/2); g.fill();
+    arc(g,edge,Math.max(2,rx*0.13)); arc(g,shine,Math.max(1,rx*0.08),-PI*0.4,PI*0.25,-rx*0.14);
+    g.globalAlpha = 1;
+    const br = b.createRadialGradient(x,y,0,x,y,rx*1.1); br.addColorStop(0,'#c8c8c8'); br.addColorStop(1,'#505050');
+    b.globalAlpha = fade; b.fillStyle = br; b.beginPath(); b.ellipse(x,y,rx,ry,0,-PI/2,PI/2); b.fill(); b.globalAlpha = 1;
+  }
+}
+function gill(g,b,x,dark){ for(const [c,w,dx] of [[g,9,0],[b,12,0]]){ c.strokeStyle = c===g?dark:'#303030'; c.lineWidth = w; c.beginPath(); c.moveTo(x+30,18); c.quadraticCurveTo(x-55,SH*0.55,x+38,SH-22); c.stroke(); }
+  g.strokeStyle = '#ffffff55'; g.lineWidth = 4; g.beginPath(); g.moveTo(x+40,24); g.quadraticCurveTo(x-42,SH*0.55,x+48,SH-28); g.stroke(); }
+
+// ---- shapes ----
+// a lofted body: at each place u (0 tail, 1 nose) a half width, height above and depth below the middle line
+function loft(len,{wide,top,bot,mid=()=>0},material){
+  const NU = 72, NV = 40, pos = [], uv = [], index = [];
   for(let i=0;i<=NU;i++){ const u = i/NU;
-    for(let j=0;j<=NV;j++){ const a = j/NV*PI*2; // a=0 is the back, on top
-      pos.push((u-0.5)*len, Math.sin(a)*wide(u), Math.cos(a)*high(u)); uv.push(u,1-j/NV); } }
+    for(let j=0;j<=NV;j++){ const a = j/NV*PI*2, c = Math.cos(a);
+      pos.push((u-0.5)*len, Math.sin(a)*Math.max(0.2,wide(u)), mid(u)+c*Math.max(0.2,c>=0?top(u):bot(u))); uv.push(u,1-j/NV); } }
   for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a = i*(NV+1)+j, b = a+NV+1; index.push(a,a+1,b, b,a+1,b+1); }
   const g = new T.BufferGeometry(); g.setIndex(index);
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
-  return new T.Mesh(g,mat('#fff',{map:texture,side:T.DoubleSide}));
+  return shadowed(new T.Mesh(g,material));
 }
-// a flat fin from points; see-through like a real one, with thin rays
-function fin(points,color,opacity=0.85){
-  const s = new T.Shape(); s.moveTo(...points[0]);
-  for(let i=1;i<points.length;i+=2) s.quadraticCurveTo(...points[i],...points[(i+1)%points.length]);
-  const m = new T.Mesh(new T.ShapeGeometry(s,10),mat(color,{side:T.DoubleSide,transparent:true,opacity}));
-  const tips = []; points.forEach((p,i)=>{ if(i && i%2===0) tips.push(0,0,0.4, p[0]*0.9,p[1]*0.9,0.4); });
-  const rays = new T.BufferGeometry(); rays.setAttribute('position',new T.Float32BufferAttribute(tips,3));
-  m.add(new T.LineSegments(rays,new T.LineBasicMaterial({color:'#000',transparent:true,opacity:0.18})));
+// a fin's skin: fine rays fanning from its root (bottom of the canvas) to its edge
+function rays(inner,outer,ray,{spiky=0,dots}={}){
+  const [c,g] = canvas(256,256), l = g.createLinearGradient(0,256,0,0); l.addColorStop(0,inner); l.addColorStop(1,outer);
+  g.fillStyle = l; g.beginPath(); g.moveTo(0,256); g.lineTo(0,14);
+  for(let i=0;i<16;i++) g.quadraticCurveTo(i*16+8,spiky?34+spiky:-6,(i+1)*16,12);
+  g.lineTo(256,256); g.fill();
+  g.globalCompositeOperation = 'source-atop';
+  for(let i=0;i<=22;i++){ const x = i/22*256; g.strokeStyle = ray; g.lineWidth = 3; g.beginPath(); g.moveTo(x,256); g.quadraticCurveTo(x-6,128,x,0); g.stroke();
+    g.strokeStyle = '#ffffff55'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x+4,256); g.quadraticCurveTo(x-2,128,x+5,0); g.stroke(); }
+  if(dots) for(let i=0;i<70;i++) oval(g,dots,rnd()*256,40+rnd()*200,3,5);
+  return tex(c,true);
+}
+// a curved fin between its root and its edge (lists of [x,z] or [x,y,z]); it ripples as it swims
+function fin(root,edge,map,opacity=0.93){
+  const path = list=>new T.CatmullRomCurve3(list.map(p=>p.length===2?new T.Vector3(p[0],0,p[1]):new T.Vector3(...p)));
+  const a = path(root), b = path(edge), N = 24, M = 8, pos = [], uv = [], index = [];
+  for(let i=0;i<=N;i++){ const s = i/N, p = a.getPoint(s), q = b.getPoint(s);
+    for(let j=0;j<=M;j++){ const r = j/M; pos.push(p.x+(q.x-p.x)*r, p.y+(q.y-p.y)*r, p.z+(q.z-p.z)*r); uv.push(s,r); } }
+  for(let i=0;i<N;i++) for(let j=0;j<M;j++){ const k = i*(M+1)+j, l = k+M+1; index.push(k,l,k+1, k+1,l,l+1); }
+  const g = new T.BufferGeometry(); g.setIndex(index);
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.computeVertexNormals();
+  const m = shadowed(new T.Mesh(g,mat({map,side:T.DoubleSide,transparent:true,opacity,alphaTest:0.15,roughness:0.45,clearcoat:0.4})));
+  m.userData = {base:g.attributes.position.array.slice()};
   return m;
 }
-const smooth = (u,list)=>{ // value along the body from [u,value] pairs
-  for(let i=1;i<list.length;i++) if(u<=list[i][0]){ const [a,va] = list[i-1], [b,vb] = list[i], k = (u-a)/(b-a); return va+(vb-va)*k*k*(3-2*k); }
-  return list[list.length-1][1]; };
+// a glassy eye looking out of one side: rim, coloured ring, dark middle and two glints
+function eye(parent,x,y,z,r,side,iris,rim){
+  const e = new T.Group(); e.position.set(x,y,z); e.rotation.z = -side*0.18; parent.add(e);
+  const disc = (colour,rad,depth,dx=0,dz=0,o)=>{ const m = new T.Mesh(new T.SphereGeometry(1,28,18),mat(Object.assign({color:colour},o)));
+    m.scale.set(rad,rad*0.45,rad); m.position.set(dx,side*depth,dz); e.add(m); return m; };
+  const ring = new T.Mesh(new T.TorusGeometry(r*1.0,r*0.09,10,32),mat({color:rim,roughness:0.5,clearcoat:0.2})); ring.rotation.x = PI/2; ring.position.y = side*r*0.12; e.add(ring);
+  disc(iris,r,0,0,0,{roughness:0.15,clearcoat:1});
+  disc('#0b0b0d',r*0.6,r*0.22,0,0,{roughness:0.05,clearcoat:1});
+  const glint = (dx,dz,s)=>{ const m = new T.Mesh(new T.SphereGeometry(s,10,8),new T.MeshBasicMaterial({color:'#fff'})); m.position.set(dx,side*r*0.52,dz); e.add(m); };
+  glint(r*0.2,r*0.24,r*0.14); glint(-r*0.2,-r*0.18,r*0.07);
+  e.userData.side = side; return e;
+}
+const look = new T.Vector3();
+const facing = eyes=>eyes.forEach(e=>{ e.parent.updateWorldMatrix(true,false); e.visible = look.set(0,e.userData.side,0).transformDirection(e.parent.matrixWorld).z>-0.2; });
+function tube(points,r,colour){ const m = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),16,r,8),mat({color:colour})); return shadowed(m); }
 
-function fish(o){
-  const L = o.len, W = u=>smooth(u,[[0,3],[0.1,o.w*0.28],[0.62,o.w],[0.82,o.w*0.85],[0.95,o.w*0.5],[1,1]]);
-  const H = u=>smooth(u,o.high || [[0,5],[0.1,o.h*0.3],[0.55,o.h],[0.82,o.h*0.8],[0.95,o.h*0.45],[1,1]]);
-  const group = new T.Group(), skinMesh = body(L,W,H,skin(o.paint)); group.add(skinMesh);
-  const base = skinMesh.geometry.attributes.position.array.slice();
-  const parts = []; // things that wag along with the body: [object, x]
-  const add = (m,x,y=0,z=0)=>{ m.position.set(x,y,z); group.add(m); parts.push([m,x,y]); return m; };
-  // tail: stands up from the body, so it shows from the side and, leaning, from above
-  const s = o.tail || 1, t = L*0.24*s;
-  const tail = add(fin([[t*0.15,0],[-t*0.2,t*0.45],[-t,t*0.62*(o.tailHigh||1)],[-t*0.7,t*0.15],[-t*(o.fork??0.55),0],[-t*0.7,-t*0.15],[-t,-t*0.62*(o.tailHigh||1)],[-t*0.2,-t*0.45]],o.fin),-L*0.47);
-  tail.rotation.x = PI*0.32;
-  o.fins(group,add,H,W,fin);
-  for(const side of [-1,1]){
-    eye(group,L*0.36,side*W(0.86)*0.88,H(0.86)*0.35,o.eye||L*0.028);
-    const p = fin([[0,0],[-L*0.02,L*0.11],[-L*0.15,L*0.13],[-L*0.1,L*0.05],[-L*0.08,0]],o.fin,0.75);
-    p.scale.y = side; p.userData.flap = side; add(p,L*0.19,side*W(0.69)*0.85,-H(0.69)*0.25);
-  }
-  if(o.more) o.more(group,add,H,W,ball);
+// ---- the swimming fish: body and everything on it wave together; it leans into turns ----
+function swimmer(o,build){
+  const group = new T.Group(), inner = new T.Group(); group.add(inner);
+  const {body,parts,fins,flaps} = build(inner);
+  const eyes = []; inner.traverse(m=>{ if(m.userData.side) eyes.push(m); });
+  const base = body.geometry.attributes.position.array.slice(), L = o.len;
   const wave = (x,phase,amp)=>{ const back = 0.5-x/L; return Math.sin(phase-back*4.2)*amp*back*back*L; };
-  let phase = rnd()*6;
-  return {name:o.name, obj:group, len:L, wide:o.reach||o.w*1.4, tilt:o.tilt, speed:o.speed, animate(dt,swim){
-    phase += dt*(3+swim*9);
-    const amp = 0.06+swim*0.07, p = skinMesh.geometry.attributes.position, a = p.array;
+  let phase = rnd()*6, last = null, bank = 0, tick = 0;
+  return Object.assign(o,{obj:group, real:true, animate(dt,swim,s){
+    phase += dt*(3+swim*9); water.value += dt/all;
+    const amp = 0.06+swim*0.07;
+    if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-0.5,Math.min(0.5,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
+    inner.rotation.x = bank+Math.sin(phase*0.5)*0.05;
+    const p = body.geometry.attributes.position, a = p.array;
     for(let i=0;i<a.length;i+=3) a[i+1] = base[i+1]+wave(base[i],phase,amp);
     p.needsUpdate = true;
-    for(const [m,x,y] of parts){ m.position.y = y+wave(x,phase,amp);
-      if(m.userData.flap) m.rotation.z = m.userData.flap*Math.sin(phase*0.8)*0.3;
-      else m.rotation.z = Math.atan((wave(x+3,phase,amp)-wave(x-3,phase,amp))/6)*(x<0?1.3:1); }
-  }};
+    for(const m of fins){ const q = m.geometry.attributes.position, v = q.array, b = m.userData.base, uv = m.geometry.attributes.uv.array;
+      for(let i=0,k=0;i<v.length;i+=3,k+=2){ const r = uv[k+1];
+        v[i+1] = b[i+1]+wave(Math.max(-L*0.75,b[i]),phase,amp)+Math.sin(phase*1.6-uv[k]*5-r*2)*r*r*L*0.018; }
+      q.needsUpdate = true; if(tick%3===0) m.geometry.computeVertexNormals(); }
+    tick++;
+    for(const [m,x,y] of parts) m.position.y = y+wave(x,phase,amp);
+    for(const [m,side] of flaps) m.rotation.z = side*(0.28+Math.sin(phase*0.9)*0.22);
+    facing(eyes);
+  }});
 }
-// a fin standing up along the back (or hanging below the belly when high is negative)
-const crest = (add,fin,color,from,to,base,high,opacity)=>{ const len = to-from;
-  const m = fin([[0,0],[len*0.55,high*0.15],[len,0],[len*0.55,high*1.1],[len*0.02,high],[-len*0.12,high*0.3]],color,opacity);
-  m.rotation.x = PI/2; return add(m,from,0,base); };
+let all = 1; // how many friends share the water clock
 
-const koi = (name,len,patches,speed)=>fish({name,len,w:len*0.13,h:len*0.125,fin:'#f3ead9',tilt:0.3,speed,
-  paint(g,w,h){ fill(g,'#fbf7ee',w,h); patches.forEach(([c,x,y,r])=>blob(g,c,x,y,r)); scales(g,'#00000018',26); },
-  fins(group,add,H,W,fin){ crest(add,fin,'#f3ead9',-len*0.18,len*0.14,H(0.5)*0.9,len*0.09,0.8); },
-  more(group,add,H,W){ for(const side of [-1,1]){ const b = new T.Mesh(new T.CylinderGeometry(len*0.006,len*0.002,len*0.09,6),mat('#e8d3b0'));
-    b.rotation.z = -PI/2+side*0.5; add(b,len*0.51,side*len*0.04,-2); } } });
-const RED = '#e8401f', BLACK = '#1d1a1c', ORANGE = '#f5851f';
+function arowana(){
+  const L = 300, X = u=>(u-0.5)*L, deep = f=>u=>f(u)*1.2;
+  const wide = curve([[0,3],[0.15,10],[0.4,19],[0.65,23],[0.82,22],[0.93,16],[1,4]]);
+  const top = deep(curve([[0,10],[0.15,17],[0.4,27],[0.65,31],[0.82,28],[0.93,20],[1,9]]));
+  const bot = deep(curve([[0,10],[0.15,21],[0.4,39],[0.65,45],[0.82,38],[0.93,21],[1,2]]));
+  const skin = skins((g,b)=>{
+    bands(g,[[0,'#33300e'],[0.14,'#6a520e'],[0.36,'#a87a12'],[0.6,'#d6a830'],[0.82,'#c8a448'],[1,'#94803c']]);
+    scales(g,b,{rx:36,ry:28,from:40,to:760,edge:'#5c430e99',shine:'#ffe680aa',top:6});
+    glow(g,520,130,330,46,'#fff6c055'); glow(g,500,0,600,50,'#1f2a1088');
+    // the bony head, smooth, with its plates
+    const h = g.createLinearGradient(0,0,0,SH); h.addColorStop(0,'#5a5a30'); h.addColorStop(0.35,'#c2a64c'); h.addColorStop(0.62,'#f0dc9a'); h.addColorStop(1,'#d8d2b4');
+    g.fillStyle = h; g.beginPath(); g.moveTo(SW,0); g.lineTo(770,0); g.quadraticCurveTo(720,130,775,SH); g.lineTo(SW,SH); g.fill();
+    gill(g,b,772,'#6b4c12'); glow(g,830,150,60,70,'#ffe68a99');
+    g.strokeStyle = '#6b4c12aa'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(800,190); g.quadraticCurveTo(880,215,960,160); g.stroke();
+    g.beginPath(); g.moveTo(SW,108); g.quadraticCurveTo(960,128,905,170); g.stroke(); // the long upturned mouth
+  });
+  const flesh = rays('#c3a94e','#e8d9a0','#7a5c14aa'), dark = rays('#8d7a30','#c9a44a','#5c430ecc'), rosy = rays('#b9984a','#d88a5a','#7a3a14aa');
+  return swimmer({name:'arowana',len:L,wide:55,tilt:1.0,speed:0.9},inner=>{
+    const body = loft(L,{wide,top,bot},mat(Object.assign({color:'#ffffff',metalness:0.3,roughness:0.36,envMapIntensity:0.18},skin))); inner.add(body);
+    const fins = [
+      fin([[X(0.03),8],[X(0),0],[X(0.03),-8]],[[X(0)-30,34],[X(0)-58,0],[X(0)-30,-34]],rosy),
+      fin([[X(0.04),top(0.04)-2],[X(0.2),top(0.2)-2],[X(0.36),top(0.36)-3]],[[X(0.0)-18,top(0)+18],[X(0.13),top(0.13)+25],[X(0.34),top(0.34)+3]],dark),
+      fin([[X(0.04),-bot(0.04)+2],[X(0.28),-bot(0.28)+2],[X(0.54),-bot(0.54)+3]],[[X(0)-18,-bot(0)-18],[X(0.18),-bot(0.18)-27],[X(0.52),-bot(0.52)-4]],dark)];
+    const parts = [], flaps = [];
+    for(const side of [-1,1]){
+      const pec = new T.Group(); pec.position.set(X(0.72),side*wide(0.72)*0.85,-bot(0.72)*0.62);
+      const f = fin([[6,0,3],[0,0,-2],[-8,0,-8]],[[-26,side*14,-18],[-74,side*24,-30],[-60,side*14,-6]],flesh); pec.add(f); inner.add(pec); parts.push([pec,X(0.72),pec.position.y]); flaps.push([pec,side]);
+      const z = 7, u = 0.905, y = wide(u)*Math.sqrt(1-Math.pow(z/top(u),2));
+      parts.push([eye(inner,X(u),side*y*0.96,z,12.5,side,'#f0b020','#4a3608'),X(u),side*y*0.94]);
+      const bar = tube([[X(0.99),side*3,7],[X(1)+16,side*9,6],[X(1)+25,side*16,-2]],1.6,'#a88a34'); inner.add(bar); parts.push([bar,X(1),0]);
+    }
+    inner.add(...fins);
+    return {body,parts,fins,flaps};
+  });
+}
 
-const arowana = fish({name:'arowana',len:300,w:30,h:40,fin:'#b9a34a',tilt:0.6,speed:0.9,tail:0.95,fork:1.05,eye:9,reach:55,
-  high:[[0,7],[0.12,20],[0.55,40],[0.85,34],[0.96,20],[1,4]],
-  paint(g,w,h){ const c = g.createLinearGradient(0,0,0,h); [[0,'#6f6a2e'],[0.25,'#c9ab45'],[0.5,'#f2e3a0'],[0.75,'#c9ab45'],[1,'#6f6a2e']].forEach(s=>c.addColorStop(...s));
-    fill(g,c,w,h); scales(g,'#5a4a1299',38,0,400); g.strokeStyle = '#5a4a12'; g.lineWidth = 6; g.beginPath(); g.moveTo(410,0); g.quadraticCurveTo(370,128,410,256); g.stroke(); },
-  fins(group,add,H,W,fin){ crest(add,fin,'#a68f3c',-140,-40,22,34,0.9); crest(add,fin,'#a68f3c',-140,-10,-22,-34,0.9); },
-  more(group,add){ for(const side of [-1,1]){ const b = new T.Mesh(new T.CylinderGeometry(1.8,0.6,30,6),mat('#8d7a2e'));
-    b.rotation.z = -PI/2+side*0.45; add(b,160,side*9,6); } } });
+function flowerhorn(){
+  const L = 215, X = u=>(u-0.5)*L;
+  const wide = curve([[0,4],[0.1,8],[0.3,20],[0.5,28],[0.66,29],[0.8,29],[0.9,23],[0.96,12],[1,2]]);
+  const top = curve([[0,14],[0.1,17],[0.3,41],[0.5,55],[0.65,55],[0.72,54],[0.8,52],[0.86,44],[0.91,33],[0.95,23],[0.98,15],[1,6]]);
+  const bot = curve([[0,14],[0.1,16],[0.3,39],[0.5,50],[0.65,49],[0.78,42],[0.9,26],[0.96,17],[1,8]]);
+  const skin = skins((g,b)=>{
+    bands(g,[[0,'#7a0c26'],[0.18,'#c41e38'],[0.45,'#dc3440'],[0.7,'#ea6058'],[1,'#f09a86']]);
+    scales(g,b,{rx:24,ry:15,from:30,to:720,edge:'#8a123488',shine:'#ffd9d0aa'});
+    for(let i=0;i<190;i++){ const x = 60+rnd()*640, y = 40+rnd()*190; oval(g,i%3?'#cfe9ffdd':'#7cc4ffdd',x,y,7,4.5); }
+    for(let x=120,n=0;x<700;x+=50,n++){ const y = 118+Math.sin(n*1.9)*8; glow(g,x,y,34,28,'#140a1cff'); oval(g,'#160c1e',x,y,19,15); oval(g,'#e8f4ffcc',x+22,y+2,5,8); }
+    glow(g,330,150,300,60,'#ff9a5a55');
+    // the face and the great forehead
+    const f = g.createLinearGradient(0,0,0,SH); f.addColorStop(0,'#d42a44'); f.addColorStop(0.5,'#f0645c'); f.addColorStop(1,'#f8b09a');
+    for(let k=0;k<12;k++){ const x = 680+k*12; g.fillStyle = f; g.globalAlpha = k<11?0.22:1; g.beginPath(); g.moveTo(SW,0); g.lineTo(x+20,0); g.quadraticCurveTo(x-45,140,x+30,SH); g.lineTo(SW,SH); g.fill(); } g.globalAlpha = 1;
+    g.strokeStyle = '#ffd0c8aa'; g.lineWidth = 3.5;
+    for(let x=700,n=0;x<990;x+=30,n++) for(let y=(n%2)*13;y<84;y+=26){ g.globalAlpha = Math.max(0,1-y/95);
+      g.beginPath(); for(let i=0;i<=6;i++) g.lineTo(x+Math.cos(i*PI/3)*21,y+Math.sin(i*PI/3)*15); g.stroke();
+      b.fillStyle = '#b8b8b8'; b.beginPath(); b.ellipse(x,y,15,10,0,0,7); b.fill(); } g.globalAlpha = 1;
+    glow(g,860,0,190,110,'#ff3050aa'); glow(g,850,26,80,30,'#ffd0d8bb');
+    g.globalAlpha = 0.55; gill(g,b,768,'#8a1430'); g.globalAlpha = 1;
+    g.strokeStyle = '#8a1430'; g.lineWidth = 6; g.beginPath(); g.moveTo(SW,168); g.quadraticCurveTo(985,172,955,196); g.stroke();
+  });
+  let humpAt;
+  const back = rays('#c22a44','#8a5090','#4a2a70cc',{dots:'#aee0ffcc'}), tailskin = rays('#e03c58','#a83a70','#7a1c48bb',{dots:'#cfe9ffcc'}), pale = rays('#f58a86','#f7b6a8','#b8405899');
+  return swimmer({name:'flowerhorn',len:L,wide:68,tilt:1.22,speed:0.85},inner=>{
+    const body = loft(L,{wide,top,bot},mat(Object.assign({color:'#ffffff'},skin))); inner.add(body);
+    { const [hc,hg] = canvas(512,256), l = hg.createLinearGradient(0,0,0,256); l.addColorStop(0,'#f0405a'); l.addColorStop(0.5,'#d82c48'); l.addColorStop(1,'#d23c4c'); hg.fillStyle = l; hg.fillRect(0,0,512,256);
+      hg.strokeStyle = '#ffc4bcaa'; hg.lineWidth = 3;
+      for(let x=0,n=0;x<=520;x+=27,n++) for(let y=(n%2)*16;y<230;y+=32){ hg.beginPath(); for(let i=0;i<=6;i++) hg.lineTo(x+Math.cos(i*PI/3)*18,y+Math.sin(i*PI/3)*18); hg.stroke(); }
+      const map = tex(hc,true), hump = shadowed(new T.Mesh(new T.SphereGeometry(1,48,32),mat({map,bumpMap:map,bumpScale:0.8,roughness:0.32})));
+      hump.rotation.x = PI/2; hump.scale.set(35,32,29); hump.position.set(X(0.83),0,40); inner.add(hump); humpAt = [hump,X(0.83),0]; }
+    const fins = [
+      fin([[X(0.035),11],[X(0),0],[X(0.035),-11]],[[X(0)-34,44],[X(0)-55,4],[X(0)-34,-44]],tailskin),
+      fin([[X(0.12),top(0.12)-3],[X(0.36),top(0.36)-4],[X(0.65),top(0.65)-4]],[[X(0)-30,top(0.1)+28],[X(0.24),top(0.3)+34],[X(0.66),top(0.66)+11]],back),
+      fin([[X(0.12),-bot(0.12)+3],[X(0.3),-bot(0.3)+4],[X(0.52),-bot(0.52)+4]],[[X(0)-22,-bot(0.1)-32],[X(0.18),-bot(0.3)-32],[X(0.5),-bot(0.5)-9]],back),
+      fin([[X(0.68),-bot(0.68)+4],[X(0.64),-bot(0.64)+3],[X(0.6),-bot(0.6)+3]],[[X(0.6),-bot(0.6)-22],[X(0.48),-bot(0.5)-30],[X(0.42),-bot(0.5)-22]],back)];
+    const parts = [], flaps = [];
+    for(const side of [-1,1]){
+      const pec = new T.Group(); pec.position.set(X(0.68),side*wide(0.68)*0.97,-14);
+      pec.add(fin([[3,0,8],[0,0,0],[3,0,-8]],[[-30,side*8,20],[-44,side*12,-2],[-28,side*8,-22]],pale,0.8)); inner.add(pec); parts.push([pec,X(0.68),pec.position.y]); flaps.push([pec,side]);
+      const u = 0.87, z = 14, y = wide(u)*Math.sqrt(1-Math.pow(z/top(u),2));
+      parts.push([eye(inner,X(u),side*y*0.95,z,9.5,side,'#c8281e','#f0776a'),X(u),side*y*0.95]);
+    }
+    const lips = [[2.8,-1,'#e8636c'],[2.4,-8,'#d65562']].map(([r,z,c])=>{ const m = tube([[X(0.96),-7,z-2],[X(1)+1,0,z],[X(0.96),7,z-2]],r,c); inner.add(m); parts.push([m,X(1),0]); return m; });
+    parts.push(humpAt); inner.add(...fins);
+    return {body,parts,fins,flaps};
+  });
+}
 
-const gold = fish({name:'goldfish',len:165,w:22,h:30,fin:'#ff9a3c',tilt:0.65,speed:1.15,tail:1.25,
-  paint(g,w,h){ const c = g.createLinearGradient(0,0,0,h); [[0,'#e2540c'],[0.3,'#ff8a1f'],[0.5,'#ffd9a0'],[0.7,'#ff8a1f'],[1,'#e2540c']].forEach(s=>c.addColorStop(...s));
-    fill(g,c,w,h); scales(g,'#b8420955',24); blob(g,'#ffb52e',300,30,34); },
-  fins(group,add,H,W,fin){ crest(add,fin,'#ff8a2a',-35,30,26,28); crest(add,fin,'#ff9a3c',-48,-14,-18,-20); } });
+// ---- one continuous surface: rounded shapes melted into each other, then skinned ----
+const blobs = {};
+function blob(key,parts,k,step,lo,hi){
+  if(blobs[key]) return blobs[key];
+  const dist = (x,y,z)=>{ let d = 1e9;
+    for(const p of parts){ let e;
+      if(p.length===6){ const a = (x-p[0])/p[3], b = (y-p[1])/p[4], c = (z-p[2])/p[5], k0 = Math.hypot(a,b,c), k1 = Math.hypot(a/p[3],b/p[4],c/p[5]); e = k1 ? k0*(k0-1)/k1 : -p[3]; }
+      else{ const ax = p[3]-p[0], ay = p[4]-p[1], az = p[5]-p[2], t = Math.max(0,Math.min(1,((x-p[0])*ax+(y-p[1])*ay+(z-p[2])*az)/(ax*ax+ay*ay+az*az))); e = Math.hypot(x-p[0]-ax*t,y-p[1]-ay*t,z-p[2]-az*t)-(p[6]+(p[7]-p[6])*t); }
+      const h = Math.max(k-Math.abs(d-e),0)/k; d = Math.min(d,e)-h*h*k*0.25; }
+    return d; };
+  const n = [0,1,2].map(i=>Math.ceil((hi[i]-lo[i])/step)+1), [nx,ny,nz] = n, val = new Float32Array(nx*ny*nz), at = (i,j,l)=>i+nx*(j+ny*l);
+  for(let l=0;l<nz;l++) for(let j=0;j<ny;j++) for(let i=0;i<nx;i++) val[at(i,j,l)] = dist(lo[0]+i*step,lo[1]+j*step,lo[2]+l*step);
+  const cell = new Int32Array(nx*ny*nz).fill(-1), pos = [], nor = [], uv = [], index = [];
+  for(let l=0;l<nz-1;l++) for(let j=0;j<ny-1;j++) for(let i=0;i<nx-1;i++){
+    let sx = 0, sy = 0, sz = 0, c = 0;
+    for(let a=0;a<8;a++) for(const bit of [1,2,4]){ if(a&bit) continue; const b = a|bit;
+      const va = val[at(i+(a&1),j+(a>>1&1),l+(a>>2))], vb = val[at(i+(b&1),j+(b>>1&1),l+(b>>2))];
+      if((va<0)===(vb<0)) continue; const t = va/(va-vb);
+      sx += (a&1)+((b&1)-(a&1))*t; sy += (a>>1&1)+((b>>1&1)-(a>>1&1))*t; sz += (a>>2)+((b>>2)-(a>>2))*t; c++; }
+    if(!c) continue;
+    const x = lo[0]+(i+sx/c)*step, y = lo[1]+(j+sy/c)*step, z = lo[2]+(l+sz/c)*step, e = 0.6;
+    cell[at(i,j,l)] = pos.length/3; pos.push(x,y,z);
+    const g = new T.Vector3(dist(x+e,y,z)-dist(x-e,y,z), dist(x,y+e,z)-dist(x,y-e,z), dist(x,y,z+e)-dist(x,y,z-e)).normalize(); nor.push(g.x,g.y,g.z);
+  }
+  const quad = (a,b,c,d,flip)=>{ if(a<0||b<0||c<0||d<0) return; if(flip) index.push(a,c,b, a,d,c); else index.push(a,b,c, a,c,d); };
+  for(let l=1;l<nz-1;l++) for(let j=1;j<ny-1;j++) for(let i=1;i<nx-1;i++){
+    const v = val[at(i,j,l)]<0;
+    if(v!==(val[at(i+1,j,l)]<0)) quad(cell[at(i,j-1,l-1)],cell[at(i,j,l-1)],cell[at(i,j,l)],cell[at(i,j-1,l)],!v);
+    if(v!==(val[at(i,j+1,l)]<0)) quad(cell[at(i-1,j,l-1)],cell[at(i-1,j,l)],cell[at(i,j,l)],cell[at(i,j,l-1)],!v);
+    if(v!==(val[at(i,j,l+1)]<0)) quad(cell[at(i-1,j-1,l)],cell[at(i,j-1,l)],cell[at(i,j,l)],cell[at(i-1,j,l)],!v);
+  }
+  const g = new T.BufferGeometry(); g.setIndex(index);
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new T.Float32BufferAttribute(nor,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv.length?uv:new Array(pos.length/3*2).fill(0),2));
+  return blobs[key] = g;
+}
+// lay a flat painting on a surface, seen from the side (x,z) or from above (x,y)
+function laid(g,lo,hi,axis){ const p = g.attributes.position, uv = g.attributes.uv; for(let i=0;i<p.count;i++) uv.setXY(i,(p.getX(i)-lo[0])/(hi[0]-lo[0]),((axis===2?p.getZ(i):p.getY(i))-lo[axis])/(hi[axis]-lo[axis])); return g; }
 
-const flower = fish({name:'flowerhorn',len:215,w:30,h:62,fin:'#c94a78',tilt:0.95,speed:0.85,tail:0.95,tailHigh:1.15,fork:1.15,eye:9,reach:68,
-  high:[[0,9],[0.14,27],[0.45,60],[0.7,62],[0.88,44],[0.97,22],[1,3]],
-  paint(g,w,h){ fill(g,'#e8456a',w,h); blob(g,'#f27a94',300,70,50); blob(g,'#f27a94',300,190,50); scales(g,'#8c1c4466',22,0,370);
-    for(let i=0;i<150;i++){ g.fillStyle = i%3? '#bfe6ff' : '#7ab8ff'; g.beginPath(); g.arc(30+rnd()*330,rnd()*256,2+rnd()*2.5,0,7); g.fill(); }
-    for(const y of [64,192]) for(let x=60;x<380;x+=38) blob(g,'#1d1a2c',x,y,11); },
-  fins(group,add,H,W,fin){ crest(add,fin,'#a4579b',-92,20,42,44,0.9); crest(add,fin,'#a4579b',-92,-6,-40,-40,0.9); },
-  more(group,add){ const hump = new T.Group(); ball(hump,'#ff4f74',40,27,33,0,0,0,{roughness:0.3});
-    for(let i=0;i<46;i++){ const a = rnd()*PI*2, b = rnd()*1.3; ball(hump,'#ff8da6',4,4,4,Math.cos(a)*Math.sin(b)*38,Math.sin(a)*Math.sin(b)*26,Math.cos(b)*31); }
-    add(hump,62,0,42); ball(group,'#d9355a',13,10,8,104,0,-6); } });
+// ---- ducks: body, neck, head and tail are one shape; the painting goes on from the side ----
+function duck(name){
+  const baby = name!=='duck', group = new T.Group(), inner = new T.Group(); group.add(inner);
+  const lo = [-82,-38,-30], hi = [84,38,72], W = 1024, H = 640, X = x=>(x-lo[0])/(hi[0]-lo[0])*W, Y = z=>H-(z-lo[2])/(hi[2]-lo[2])*H;
+  const parts = baby ? [[-8,0,2,42,32,27],[14,0,4,28,28,24],[-36,0,8,-60,0,22,15,3],[18,0,12,32,0,32,21,18],[36,0,39,24,22,23]]
+    : [[-10,0,2,52,33,26],[20,0,3,30,29,24],[-42,0,8,-76,0,24,18,2],[26,0,6,44,0,32,19,11],[44,0,32,54,0,50,11,11.5],[60,0,53,18,14.5,14.5]];
+  const coat = painted(baby?'down':'mallard',W,H,(g)=>{
+    const path = pts=>{ g.beginPath(); pts.forEach(([x,z],i)=>i?g.lineTo(X(x),Y(z)):g.moveTo(X(x),Y(z))); };
+    const feather = (x,z,r,fill,edge)=>{ const px = X(x), py = Y(z), k = r*W/(hi[0]-lo[0]); g.beginPath(); g.moveTo(px+k,py); g.quadraticCurveTo(px,py-k*0.9,px-k,py); g.quadraticCurveTo(px,py+k*0.9,px+k,py); g.fillStyle = fill; g.fill(); g.strokeStyle = edge; g.lineWidth = 2.5; g.stroke(); };
+    const wing = (c,f,line)=>{ g.beginPath(); g.moveTo(X(c[0]),Y(c[1])); g.bezierCurveTo(X(c[0]-12),Y(c[1]+18),X(c[2]+18),Y(c[3]+16),X(c[2]),Y(c[3])); g.bezierCurveTo(X(c[2]+22),Y(c[3]-16),X(c[0]-14),Y(c[1]-22),X(c[0]),Y(c[1])); g.closePath(); if(f){ g.fillStyle = f; g.fill(); } g.strokeStyle = line; g.lineWidth = 7; g.stroke(); };
+    if(baby){
+      bands(g,[[0,'#ffd42a'],[0.55,'#ffd83a'],[0.8,'#ffe680'],[1,'#fff0a8']],W,H);
+      g.lineWidth = 2; for(let i=0;i<5200;i++){ const x = rnd()*W, y = rnd()*H; g.strokeStyle = i%2?'#fff6b8aa':'#e09a0a77'; g.beginPath(); g.moveTo(x,y); g.lineTo(x-12,y+rnd()*8-4); g.stroke(); }
+      glow(g,X(34),Y(34),90,70,'#ffb02066'); wing([10,6,-36,6],null,'#d8920acc'); return; }
+    bands(g,[[0,'#4a3222'],[0.45,'#6a4a32'],[0.62,'#8a6c50'],[0.78,'#c4b49a'],[1,'#e4dccb']],W,H);
+    for(let z=24,row=0;z>-22;z-=5.2,row++) for(let x=-66+(row%2)*4;x<34;x+=8){ const px = x+rnd()*3-1.5, pz = z+rnd()*3-1.5; feather(px,pz,5.4,rnd()<0.5?'#74543a':'#8c6c4e','#c8a882aa'); oval(g,'#33200f',X(px)-4,Y(pz),7,3.5); }
+    glow(g,X(34),Y(2),165,150,'#6e2614ff'); glow(g,X(38),Y(6),120,120,'#74281add'); for(let i=0;i<420;i++) oval(g,i%2?'#a2543699':'#3c140a99',X(20+rnd()*30),Y(-16+rnd()*40),4,2.5);
+    wing([20,10,-64,16],'#6c4c34','#2a180a'); g.save(); wing([20,10,-64,16],null,'#00000000'); g.clip();
+    for(let x=10,k=0;x>-30;x-=9,k++) for(let z=(k%2)*3-6;z<28;z+=6) feather(x,z,6,'#7a5a40','#d8c0a0');
+    for(let z=-4;z<24;z+=4.6){ feather(-42,z,22,z<6?'#e2d6c0':'#47321f','#cbb392'); }
+    path([[-14,4],[-44,4],[-48,-4],[-18,-4]]); g.fillStyle = '#f6f2e8'; g.fill(); path([[-16,2.5],[-43,2.5],[-45,-2.5],[-19,-2.5]]); g.fillStyle = '#2257d8'; g.fill(); g.restore();
+    glow(g,X(-62),Y(16),110,70,'#171316ff'); path([[-64,14],[-82,30],[-82,14],[-66,6]]); g.fillStyle = '#f4efe2'; g.fill();
+    // green head, white collar, brown breast below it
+    g.save(); path([[29,27],[56,33],[84,38],[84,72],[34,72],[30,45]]); g.closePath(); const l = g.createLinearGradient(X(36),Y(68),X(70),Y(30)); l.addColorStop(0,'#0b3a26'); l.addColorStop(0.45,'#1c8c50'); l.addColorStop(1,'#0e5034'); g.fillStyle = l; g.fill(); g.restore();
+    g.strokeStyle = '#f6f2e8'; g.lineWidth = 17; g.lineCap = 'round'; g.beginPath(); g.moveTo(X(30),Y(26.5)); g.quadraticCurveTo(X(43),Y(27),X(57),Y(33)); g.stroke(); });
+  const body = shadowed(new T.Mesh(laid(blob(baby?'duckling':'duck',parts,baby?10:9,1.7,lo,hi),lo,hi,2),mat({map:coat.map,bumpMap:coat.bumpMap,bumpScale:0.8,roughness:0.7,clearcoat:0.12,envMapIntensity:0.12})));
+  inner.add(body);
+  const bill = loft(30,{wide:curve([[0,9],[0.5,8],[0.85,7],[1,1.5]]),top:curve([[0,7],[0.5,3.5],[0.85,2.5],[1,1]]),bot:curve([[0,5],[0.5,3],[0.85,2],[1,1]])},mat({color:baby?'#f07c14':'#eea818',roughness:0.45}));
+  bill.position.set(baby?66:86,0,baby?36:49); bill.rotation.y = 0.14; if(baby) bill.scale.set(0.8,1,1); inner.add(bill);
+  const eyes = [-1,1].map(s=>baby ? eye(inner,47,s*19.5,45,5.6,s,'#241405','#e0a818') : eye(inner,64,s*13.4,57,4,s,'#3a2410','#0c2c1e'));
+  const wake = [0,1].map(()=>{ const m = new T.Mesh(new T.RingGeometry(0.93,1,64),new T.MeshBasicMaterial({color:'#eafeff',transparent:true,depthWrite:false})); m.position.z = -14; group.add(m); return m; });
+  if(baby) group.children.forEach(c=>c.scale.multiplyScalar(0.55));
+  let t = rnd()*6;
+  return {name, obj:group, len:baby?82:150, wide:baby?25:45, tilt:1.12, speed:baby?1:0.8, floats:true, real:true, animate(dt,swim){
+    t += dt*(2+swim*6); water.value += dt/all;
+    inner.position.z = Math.sin(t)*2.5; inner.rotation.x = Math.sin(t*0.7)*0.05; inner.rotation.y = Math.sin(t*1.3)*swim*0.04;
+    facing(eyes);
+    wake.forEach((m,i)=>{ const k = (t*0.12+i*0.5)%1, b = baby?0.55:1; m.scale.set((62+k*40)*b,(24+k*30)*b,1); m.material.opacity = 0.45*(1-k); }); }};
+}
 
-const angel = (name,speed)=>fish({name,len:92,w:10,h:42,fin:'#e8e2c4',tilt:1.3,speed,tail:1.2,fork:0.9,eye:6,reach:44,
-  high:[[0,7],[0.12,15],[0.5,44],[0.75,32],[0.95,12],[1,2]],
-  paint(g,w,h){ fill(g,'#f1efdc',w,h); blob(g,'#f6d977',420,0,60); g.fillStyle = '#23222a';
-    for(const [x,wd] of [[60,26],[190,46],[330,40],[440,16]]) g.fillRect(x,0,wd,h); },
-  fins(group,add,H,W,fin){
-    crest(add,fin,'#d8d2b8',-34,16,30,58,0.9); crest(add,fin,'#d8d2b8',-34,16,-30,-58,0.9);
-    for(const z of [-1,1]){ const f = fin([[0,0],[-20,z*-6],[-70,z*-34],[-30,z*-2],[0,z*-3]],'#2b2a33',0.8); f.rotation.x = PI/2; add(f,14,0,z*30); } } });
+// ---- helpers for the rest of the friends ----
+const V = (x,y,z)=>new T.Vector3(x,y,z);
+// a soft tube of changing thickness along a path; radius(u) gives [sideways, up]
+function sweep(points,radius,material,NU=40,NV=24){
+  const path = points.getPoint ? points : new T.CatmullRomCurve3(points.map(p=>V(...p))), pos = [], uv = [], index = [], Z = V(0,0,1);
+  let side = V(0,1,0);
+  for(let i=0;i<=NU;i++){ const u = i/NU, p = path.getPoint(u), d = path.getTangent(u);
+    const s = new T.Vector3().crossVectors(Z,d); if(s.lengthSq()>0.02){ s.normalize(); if(s.dot(side)<0) s.negate(); side = s; }
+    const up = new T.Vector3().crossVectors(d,side).normalize();
+    const [a1,a2] = radius(u);
+    for(let j=0;j<=NV;j++){ const a = j/NV*PI*2, c = Math.cos(a)*a2, n = Math.sin(a)*a1; pos.push(p.x+up.x*c+side.x*n, p.y+up.y*c+side.y*n, p.z+up.z*c+side.z*n); uv.push(u,1-j/NV); } }
+  for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a = i*(NV+1)+j, b = a+NV+1; index.push(a,a+1,b, b,a+1,b+1); }
+  const g = new T.BufferGeometry(); g.setIndex(index); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); g.computeVertexNormals();
+  // faces must point outwards
+  const i = Math.floor(NU/2), at = i*(NV+1), c = path.getPoint(i/NU), P = g.attributes.position, N = g.attributes.normal;
+  if(N.getX(at)*(P.getX(at)-c.x)+N.getY(at)*(P.getY(at)-c.y)+N.getZ(at)*(P.getZ(at)-c.z)<0){ const ix = g.index.array; for(let k=0;k<ix.length;k+=3){ const t = ix[k+1]; ix[k+1] = ix[k+2]; ix[k+2] = t; } g.computeVertexNormals(); }
+  return shadowed(new T.Mesh(g,material));
+}
+// a painted picture and the same picture used as raised detail; made once and shared by twins
+const made = {};
+function painted(key,w,h,paint){
+  if(!made[key]){ const [c,g] = canvas(w,h); paint(g,w,h); const [b,bg] = canvas(w,h); bg.filter = 'grayscale(1) contrast(1.4)'; bg.drawImage(c,0,0); made[key] = {map:tex(c,true),bumpMap:tex(b),bumpScale:1.2}; }
+  return made[key];
+}
+const solid = (parent,m,x=0,y=0,z=0)=>{ m.position.set(x,y,z); parent.add(m); return m; };
+const lump = (parent,colour,rx,ry,rz,x,y,z,o)=>{ const m = shadowed(new T.Mesh(new T.SphereGeometry(1,24,16),mat(Object.assign({color:colour},o)))); m.scale.set(rx,ry,rz); return solid(parent,m,x,y,z); };
+const speckle = (g,w,h,colour,n,r)=>{ for(let i=0;i<n;i++) oval(g,colour,rnd()*w,rnd()*h,r*(0.5+rnd()),r*(0.5+rnd())); };
 
-const tetra = (name,speed)=>fish({name,len:62,w:7.5,h:10,fin:'#cfe8ee',tilt:0.6,speed,eye:3.4,reach:22,
-  paint(g,w,h){ const c = g.createLinearGradient(0,0,0,h); [[0,'#48707c'],[0.5,'#e8f6f8'],[1,'#48707c']].forEach(s=>c.addColorStop(...s)); fill(g,c,w,h);
-    g.fillStyle = '#27c4f5'; g.fillRect(40,44,420,24); g.fillRect(40,188,420,24); g.fillStyle = '#e8503a'; g.fillRect(20,78,190,20); g.fillRect(20,158,190,20); },
-  fins(group,add,H,W,fin){ crest(add,fin,'#cfe8ee',-10,8,8,10,0.7); } });
+// ---- the other fish, all built the same careful way ----
+function fish(o){
+  const L = o.len, X = u=>(u-0.5)*L, wide = curve(o.wide), top = curve(o.top), bot = curve(o.bot);
+  return swimmer({name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed},inner=>{
+    if(!made[o.skin]) made[o.skin] = skins(o.paint,o.fine||1);
+    const body = loft(L,{wide,top,bot},mat(Object.assign({color:'#ffffff',metalness:o.metal??0.1,roughness:0.34},made[o.skin]))); inner.add(body);
+    const fins = o.fins({X,top,bot}), parts = [], flaps = [], e = o.eye;
+    for(const side of [-1,1]){
+      const u = o.pec||0.68, pec = new T.Group(); pec.position.set(X(u),side*wide(u)*0.9,-bot(u)*0.5);
+      const s = L*0.11; pec.add(fin([[s*0.25,0,s*0.2],[0,0,0],[-s*0.25,0,-s*0.3]],[[-s*0.8,side*s*0.45,s*0.3],[-s*1.5,side*s*0.6,-s*0.4],[-s,side*s*0.3,-s*0.9]],o.pale,0.8));
+      inner.add(pec); parts.push([pec,X(u),pec.position.y]); flaps.push([pec,side]);
+      const y = side*wide(e.u)*Math.sqrt(Math.max(0.1,1-Math.pow(e.z/top(e.u),2)))*0.93;
+      parts.push([eye(inner,X(e.u),y,e.z,e.r,side,e.iris,e.rim),X(e.u),y]);
+      if(o.barbel){ const b = tube([[X(0.985),side*3,-2],[X(1)+L*0.03,side*L*0.05,-4],[X(1)+L*0.035,side*L*0.085,-9]],L*0.006,o.barbel); inner.add(b); parts.push([b,X(1),0]); }
+    }
+    if(o.more) o.more(inner,parts,{X,top,bot,wide});
+    inner.add(...fins);
+    return {body,parts,fins,flaps};
+  });
+}
+const shape = (len,w,h)=>({wide:[[0,len*0.012],[0.12,w*0.34],[0.4,w*0.85],[0.64,w],[0.82,w*0.86],[0.94,w*0.55],[1,w*0.14]],
+  top:[[0,h*0.3],[0.12,h*0.36],[0.4,h*0.92],[0.62,h],[0.82,h*0.78],[0.94,h*0.46],[1,h*0.1]],
+  bot:[[0,h*0.3],[0.12,h*0.36],[0.4,h*0.86],[0.62,h*0.94],[0.82,h*0.7],[0.94,h*0.4],[1,h*0.14]]});
+// tail, back fin and belly fin from a few sizes
+const standard = (o,skin,tailSkin)=>({X,top,bot})=>{ const L = X(1)-X(0), t = L*o.tail, h = o.back;
+  return [
+    fin([[X(0.035),top(0.035)*0.8],[X(o.fork),0],[X(0.035),-bot(0.035)*0.8]],[[X(0)-t,t*0.85],[X(0)-t*o.notch,0],[X(0)-t,-t*0.85]],tailSkin),
+    fin([[X(0.28),top(0.28)-2],[X(0.46),top(0.46)-2],[X(0.66),top(0.66)-2]],[[X(0.16),top(0.28)+h*0.6],[X(0.4),top(0.46)+h],[X(0.67),top(0.66)+h*0.25]],skin),
+    fin([[X(0.17),-bot(0.17)+2],[X(0.27),-bot(0.27)+2],[X(0.36),-bot(0.36)+2]],[[X(0.07),-bot(0.17)-h*0.7],[X(0.2),-bot(0.27)-h*0.65],[X(0.36),-bot(0.36)-h*0.15]],skin)];
+};
+const fishGill = (g,b,x,colour)=>{ g.globalAlpha = 0.7; gill(g,b,x,colour); g.globalAlpha = 1; };
+const fishMouth = (g,colour)=>{ g.strokeStyle = colour; g.lineWidth = 5; g.beginPath(); g.moveTo(SW,150); g.quadraticCurveTo(990,156,962,178); g.stroke(); };
 
-// the water snake: its body follows the path its head has taken
+function koi(name,len,speed,patches){
+  const fs = rays('#fbf4e8','#fffdf6','#b8908099');
+  return fish({name,skin:name,len,speed,reach:len*0.26,tilt:0.55,barbel:'#e6c9a0',pale:fs,...shape(len,len*0.125,len*0.13),
+    eye:{u:0.875,z:len*0.035,r:len*0.035,iris:'#d8b060',rim:'#c9b590'},
+    paint(g,b){ bands(g,[[0,'#bdb7a8'],[0.25,'#e6e1d4'],[0.7,'#f1ede3'],[1,'#d2ccbe']]);
+      for(const [c,x,y,rx,ry] of patches){ oval(g,c,x,y,rx,ry); for(let i=0;i<14;i++){ const a = i/14*PI*2; oval(g,c,x+Math.cos(a)*rx*0.9,y+Math.sin(a)*ry*0.9,rx*(0.16+rnd()*0.2),ry*(0.18+rnd()*0.22)); } }
+      scales(g,b,{rx:26,ry:17,from:40,to:760,edge:'#00000030',shine:'#ffffff55'}); glow(g,500,100,380,40,'#ffffff22');
+      fishGill(g,b,785,'#a86a4a'); fishMouth(g,'#a86a4a'); },
+    fins:standard({tail:0.22,back:len*0.09,fork:0.01,notch:0.3},fs,fs)});
+}
+function goldfish(){
+  const L = 165, s = rays('#f56a10','#ffc870','#c2400a99'), tail = rays('#ff7a18','#ffd9a0','#d0500a88');
+  return fish({name:'goldfish',skin:'goldfish',len:L,speed:1.15,reach:45,tilt:0.85,metal:0.25,pale:rays('#ff9a3c','#ffe0b0','#d0600a77'),...shape(L,22,30),
+    eye:{u:0.87,z:8,r:8,iris:'#f2b030',rim:'#e88a20'},
+    paint(g,b){ bands(g,[[0,'#c23404'],[0.3,'#f05a06'],[0.66,'#fa7a10'],[0.86,'#ffc070'],[1,'#ffe0b8']]);
+      for(const [x,y,rx,ry] of [[210,110,70,70],[520,170,90,60],[700,90,45,55]]){ glow(g,x,y,rx*1.3,ry*1.3,'#fff6e8ff'); oval(g,'#fff4e4',x,y,rx*0.75,ry*0.7); }
+      0;
+      scales(g,b,{rx:30,ry:19,from:40,to:750,edge:'#a5330399',shine:'#ffe9a0aa'}); fishGill(g,b,775,'#b03c04'); fishMouth(g,'#a03004'); },
+    fins:({X,top,bot})=>[
+      fin([[X(0.04),10],[X(0.01),0],[X(0.04),-10]],[[X(0)-58,48],[X(0)-24,4],[X(0)-58,-48]],tail,0.88),
+      fin([[X(0.05),8],[X(0.02),2],[X(0.05),-2]],[[X(0)-46,30,14],[X(0)-30,18,2],[X(0)-42,14,-22]],tail,0.7),
+      fin([[X(0.3),top(0.3)-2],[X(0.5),top(0.5)-2],[X(0.68),top(0.68)-2]],[[X(0.1),top(0.3)+26],[X(0.42),top(0.5)+30],[X(0.68),top(0.68)+5]],s),
+      fin([[X(0.2),-bot(0.2)+2],[X(0.3),-bot(0.3)+2],[X(0.4),-bot(0.4)+2]],[[X(0.04),-bot(0.2)-24],[X(0.2),-bot(0.3)-20],[X(0.4),-bot(0.4)-4]],s)]});
+}
+function angelfish(name,speed){
+  const L = 92, black = rays('#3a3638','#e8e2cc','#2a262a99'), pale = rays('#d8d0b4','#f6f2e0','#8a826a77');
+  return fish({name,skin:'angel',fine:0.75,len:L,speed,reach:44,tilt:1.28,metal:0.3,pec:0.62,pale,
+    wide:[[0,1.5],[0.12,4],[0.4,9],[0.65,10],[0.82,8],[0.94,5],[1,1]],
+    top:[[0,8],[0.12,11],[0.34,31],[0.52,39],[0.7,30],[0.86,17],[1,2]], bot:[[0,8],[0.12,11],[0.34,30],[0.52,36],[0.7,26],[0.86,13],[1,4]],
+    eye:{u:0.83,z:5,r:6,iris:'#e04a20',rim:'#c8b880'},
+    paint(g,b){ bands(g,[[0,'#8a7c3c'],[0.3,'#d8c884'],[0.7,'#eeeadc'],[1,'#c4c0ac']]); glow(g,880,30,200,80,'#f2c850ee');
+      scales(g,b,{rx:18,ry:12,from:40,to:760,edge:'#77705a33',shine:'#ffffff55'});
+      for(const [x,w] of [[90,40],[300,88],[610,70],[880,30]]){ g.fillStyle = '#1b191ee8'; g.beginPath(); g.moveTo(x,0); g.quadraticCurveTo(x+w*0.4,130,x,256); g.lineTo(x+w,256); g.quadraticCurveTo(x+w*1.4,130,x+w,0); g.fill(); }
+      fishMouth(g,'#6a6450'); },
+    fins:({X,top,bot})=>[
+      fin([[X(0.04),7],[X(0),0],[X(0.04),-7]],[[X(0)-30,24],[X(0)-16,0],[X(0)-30,-24]],black),
+      fin([[X(0.18),top(0.18)-3],[X(0.38),top(0.38)-3],[X(0.6),top(0.6)-2]],[[X(0)-20,72],[X(0.16),58],[X(0.62),top(0.62)+4]],black),
+      fin([[X(0.18),-bot(0.18)+3],[X(0.38),-bot(0.38)+3],[X(0.6),-bot(0.6)+2]],[[X(0)-20,-70],[X(0.16),-56],[X(0.62),-bot(0.62)-4]],black)],
+    more(inner,parts,{X,bot}){ for(const side of [-1,1]){ const t = tube([[X(0.66),side*3,-bot(0.66)+3],[X(0.46),side*9,-bot(0.5)-20],[X(0.22),side*13,-bot(0.4)-34]],0.9,'#d8c890'); inner.add(t); parts.push([t,X(0.5),0]); } }});
+}
+function tetra(name,speed){
+  const L = 62, f = rays('#a8d8e4','#eefcff','#5a8a9a66');
+  return fish({name,skin:'tetra',fine:0.5,len:L,speed,reach:22,tilt:0.8,metal:0.35,pale:f,...shape(L,7.5,10.5),
+    eye:{u:0.86,z:2.5,r:3.6,iris:'#dfe8f0',rim:'#8aa0aa'},
+    paint(g,b){ bands(g,[[0,'#15303a'],[0.3,'#3e6a78'],[0.6,'#b8ccd2'],[1,'#98aeb4']]);
+      scales(g,b,{rx:28,ry:20,from:60,to:760,edge:'#1a3a4444',shine:'#ffffff77'});
+      g.fillStyle = '#e8402ccc'; g.beginPath(); g.ellipse(250,150,260,30,0,0,7); g.fill(); glow(g,520,96,520,30,'#12d8ffff'); oval(g,'#3ae4ff',520,96,400,13);
+      fishGill(g,b,790,'#3a6a7a'); fishMouth(g,'#3a5a66'); },
+    fins:standard({tail:0.24,back:L*0.11,fork:0.02,notch:0.25},f,f)});
+}
+
+// ---- the water snake: scaly, and its body follows the path its head has taken ----
 function snake(){
-  const N = 64, R = 10, LEN = 300, group = new T.Group(), trail = [];
+  const N = 80, R = 16, LEN = 300, group = new T.Group(), trail = [];
+  const skin = painted('snake',1024,256,(g,w,h)=>{ bands(g,[[0,'#555c26'],[0.3,'#86904a'],[0.44,'#d8cc86'],[0.56,'#d8cc86'],[0.7,'#86904a'],[1,'#555c26']],w,h);
+    for(let x=20,n=0;x<w;x+=52,n++) for(const y of [0,h]){ oval(g,'#232612',x,y,19,46); oval(g,'#232612',x+26,y?h-74:74,11,16); }
+    g.strokeStyle = '#00000040'; g.lineWidth = 2; for(let x=0,n=0;x<w;x+=13,n++) for(let y=(n%2)*8;y<h;y+=16){ g.beginPath(); g.arc(x,y,9,-PI/2,PI/2); g.stroke(); }
+    g.strokeStyle = '#8a7c3a88'; g.lineWidth = 3; for(let x=0;x<w;x+=14){ g.beginPath(); g.moveTo(x,h*0.43); g.lineTo(x,h*0.57); g.stroke(); } });
   const pos = new Float32Array((N+1)*(R+1)*3), uv = [], index = [];
   for(let i=0;i<=N;i++) for(let j=0;j<=R;j++) uv.push(i/N, j/R);
   for(let i=0;i<N;i++) for(let j=0;j<R;j++){ const a = i*(R+1)+j, b = a+R+1; index.push(a,b,a+1, b,b+1,a+1); }
   const g = new T.BufferGeometry(); g.setIndex(index); g.setAttribute('position',new T.BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  const tube = new T.Mesh(g,mat('#fff',{side:T.DoubleSide,map:skin((c,w,h)=>{ fill(c,'#7d8247',w,h);
-    for(let x=10;x<w;x+=30){ blob(c,'#33361f',x,20+(x%60),13); blob(c,'#33361f',x+14,170-(x%60),11); }
-    c.fillStyle = '#d9cf8a'; c.fillRect(0,108,w,40); })}));
-  tube.frustumCulled = false;
-  const head = new T.Group(); ball(head,'#6d7340',23,14,11,6,0,0); ball(head,'#d9cf8a',17,9,6,11,0,-6);
-  for(const side of [-1,1]) eye(head,14,side*9,7,4.5);
-  const tongue = new T.Group(); ball(tongue,'#e4334f',11,1.6,1,9,0,0); ball(tongue,'#e4334f',6,1.2,1,21,3,0).rotation.z = 0.5; ball(tongue,'#e4334f',6,1.2,1,21,-3,0).rotation.z = -0.5;
-  tongue.position.x = 28; head.add(tongue); group.add(tube,head);
-  let t = 0;
-  return {name:'snake', obj:group, len:LEN, wide:30, speed:0.95, world:true, // drawn in pool places, not turned as one piece
+  const body = shadowed(new T.Mesh(g,mat(Object.assign({side:T.DoubleSide,roughness:0.6,clearcoat:0.2},skin)))); body.frustumCulled = false;
+  const head = new T.Group(), skull = painted('snakehead',256,256,(c,w,h)=>{ bands(c,[[0,'#4c5222'],[0.3,'#7c8440'],[0.5,'#d8cc86'],[0.7,'#7c8440'],[1,'#4c5222']],w,h);
+    c.strokeStyle = '#2a2e14aa'; c.lineWidth = 3; for(let x=60;x<w;x+=46) for(const y of [20,h-20]){ c.beginPath(); c.ellipse(x,y,26,18,0,0,7); c.stroke(); }
+    c.fillStyle = '#23261299'; c.fillRect(0,54,w*0.7,16); c.fillRect(0,h-70,w*0.7,16); });
+  solid(head,sweep([[-16,0,0],[2,0,1],[18,0,1],[31,0,0]],curve2([[0,10,9],[0.35,14,11],[0.65,13,9],[0.88,8,6],[1,2,2]]),mat(skull)));
+  for(const side of [-1,1]) eye(head,13,side*10.5,7,4.6,side,'#e8c828','#3a4016').rotation.x = side*0.75;
+  const tongue = new T.Group(); for(const s of [-1,1]) tongue.add(tube([[0,0,0],[9,0,0],[17,s*4,0]],0.9,'#e4334f')); tongue.position.set(30,0,-1); head.add(tongue);
+  group.add(body,head);
+  let t = 0, tick = 0;
+  return {name:'snake', obj:group, len:LEN, wide:30, speed:0.95, world:true, real:true,
     hit(x,y){ let best = 1e9; for(let i=0;i<trail.length;i+=3) best = Math.min(best,Math.hypot(trail[i].x-x,trail[i].y-y)); return best; },
     place(x,y,h,scale,dt,swim,z){
-      t += dt*(2+swim*7);
+      t += dt*(2+swim*7); water.value += dt/all;
       const gap = LEN*scale/N;
       if(!trail.length) for(let i=0;i<=N;i++) trail.push({x:x-Math.cos(h)*gap*i, y:y-Math.sin(h)*gap*i});
       trail[0].x = x; trail[0].y = y;
-      for(let i=1;i<=N;i++){ const a = trail[i-1], b = trail[i] || (trail[i] = {x:a.x,y:a.y}), dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy)||1;
-        b.x = a.x+dx/d*gap; b.y = a.y+dy/d*gap; }
+      for(let i=1;i<=N;i++){ const a = trail[i-1], b = trail[i] || (trail[i] = {x:a.x,y:a.y}), dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy)||1; b.x = a.x+dx/d*gap; b.y = a.y+dy/d*gap; }
       trail.length = N+1;
-      const line = trail.map((p,i)=>{ const q = trail[Math.max(0,i-1)], r = trail[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1;
-        const w = Math.sin(t-i*0.24)*Math.min(1,i/14)*20*scale; return {x:p.x-(r.y-q.y)/d*w, y:p.y+(r.x-q.x)/d*w}; });
-      for(let i=0;i<=N;i++){ const p = line[i], q = line[Math.max(0,i-1)], r = line[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1;
-        const nx = -(r.y-q.y)/d, ny = (r.x-q.x)/d, radius = (i>N*0.45 ? 12*(1-(i/N-0.45)/0.57) : 10+Math.min(2,i/6))*scale;
-        for(let j=0;j<=R;j++){ const a = j/R*PI*2, k = (i*(R+1)+j)*3;
-          pos[k] = p.x+nx*Math.sin(a)*radius; pos[k+1] = p.y+ny*Math.sin(a)*radius; pos[k+2] = z+Math.cos(a)*radius; } }
-      g.attributes.position.needsUpdate = true; g.computeVertexNormals();
-      head.position.set(x,y,z); head.rotation.z = Math.atan2(line[0].y-line[3].y,line[0].x-line[3].x); head.scale.setScalar(scale);
+      const line = trail.map((p,i)=>{ const q = trail[Math.max(0,i-1)], r = trail[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, w = Math.sin(t-i*0.19)*Math.min(1,i/17)*20*scale;
+        return {x:p.x-(r.y-q.y)/d*w, y:p.y+(r.x-q.x)/d*w}; });
+      for(let i=0;i<=N;i++){ const p = line[i], q = line[Math.max(0,i-1)], r = line[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, nx = -(r.y-q.y)/d, ny = (r.x-q.x)/d, u = i/N;
+        const radius = (u<0.06 ? 9 : u<0.45 ? 9+4*Math.min(1,(u-0.06)/0.2) : Math.max(0.6,13*(1-(u-0.45)/0.57)))*scale;
+        for(let j=0;j<=R;j++){ const a = j/R*PI*2, k = (i*(R+1)+j)*3; pos[k] = p.x+nx*Math.sin(a)*radius; pos[k+1] = p.y+ny*Math.sin(a)*radius; pos[k+2] = z+Math.cos(a)*radius; } }
+      g.attributes.position.needsUpdate = true; if(tick++%2===0) g.computeVertexNormals();
+      head.position.set(x,y,z+1); head.rotation.z = Math.atan2(line[0].y-line[4].y,line[0].x-line[4].x); head.scale.setScalar(scale);
       tongue.visible = Math.sin(t*0.9)>0.55;
     }};
 }
 
-function duck(name,len,colors,speed){
-  const group = new T.Group(), k = len/130, inner = new T.Group(); group.add(inner); inner.scale.setScalar(k);
-  ball(inner,colors.body,52,31,24,-6,0,0); ball(inner,colors.chest,28,28,23,24,0,0);
-  const rump = new T.Mesh(new T.ConeGeometry(17,38,16),mat(colors.tail)); rump.rotation.z = PI/2; rump.position.set(-62,0,8); inner.add(rump);
-  const wings = [-1,1].map(side=>{ const w = new T.Group(); ball(w,colors.wing,34,13,10,0,0,0); ball(w,colors.patch,14,6,5,-14,side*3,8); w.position.set(-10,side*25,13); inner.add(w); return w; });
-  const head = new T.Group(); head.position.set(42,0,26); inner.add(head);
-  ball(head,colors.head,22,20,20,0,0,6); ball(head,colors.ring||colors.head,15,15,6,-6,0,-10);
-  ball(head,colors.bill,17,10,6,23,0,2); for(const side of [-1,1]) eye(head,9,side*14,18,5.5);
-  let t = rnd()*6;
-  return {name, obj:group, len, wide:len*0.3, tilt:0.45, speed, floats:true, animate(dt,swim){
-    t += dt*(2+swim*6);
-    inner.position.z = Math.sin(t)*2.5; inner.rotation.x = Math.sin(t*0.7)*0.05;
-    head.position.x = 42+Math.sin(t*2)*swim*5; wings.forEach((w,i)=>w.rotation.x = (i?1:-1)*Math.max(0,Math.sin(t*1.7))*swim*0.25); }};
-}
-const mother = duck('duck',150,{body:'#8a6b4a',chest:'#7a3f28',tail:'#eee6d8',wing:'#a58a68',patch:'#3668d8',head:'#1f7a44',ring:'#f4f1e8',bill:'#f2b01e'},0.8);
-const little = n=>duck('duckling'+n,82,{body:'#ffd93b',chest:'#ffe36a',tail:'#ffd93b',wing:'#f6c723',patch:'#f6c723',head:'#ffe04a',bill:'#f59120'},1);
-
+// ---- turtle: a domed shell of plates, scaly flippers, a beaked head ----
+const scaly = ()=>painted('scaly',512,256,(g,w,h)=>{ fill(g,'#94a058',w,h); 
+  for(let x=0,n=0;x<w+30;x+=34,n++) for(let y=(n%2)*15;y<h+30;y+=30){ const mid = Math.abs(y-h/2)<40; if(mid) continue; oval(g,'#33491a',x,y,15,13); oval(g,'#4a6426',x-2,y-2,9,8); } });
+function fill(g,colour,w,h){ g.fillStyle = colour; g.fillRect(0,0,w,h); }
 function turtle(){
   const group = new T.Group();
-  const shell = skin((g,w,h)=>{ fill(g,'#5f8c2f',w,h); g.strokeStyle = '#2f4d18'; g.lineWidth = 7; g.fillStyle = '#86ad3f';
-    for(let x=0,n=0;x<=w;x+=64,n++) for(let y=(n%2)*32;y<=h;y+=64){ g.beginPath(); for(let i=0;i<=6;i++) g.lineTo(x+Math.cos(i*PI/3)*38,y+Math.sin(i*PI/3)*38); g.stroke(); g.beginPath(); g.arc(x,y,13,0,7); g.fill(); } });
-  const dome = new T.Mesh(new T.SphereGeometry(1,32,20,0,PI*2,0,PI/2),mat('#fff',{map:shell,side:T.DoubleSide}));
-  dome.rotation.x = PI/2; dome.scale.set(62,30,54); group.add(dome);
-  const rim = new T.Mesh(new T.TorusGeometry(1,0.08,10,40),mat('#8a9b3e')); rim.scale.set(61,53,60); group.add(rim);
-  ball(group,'#c9c06a',56,48,9,0,0,-3);
-  const head = new T.Group(); head.position.set(76,0,4); group.add(head); ball(head,'#79a84a',23,18,15); for(const s of [-1,1]) eye(head,9,s*12,10,5);
-  ball(group,'#79a84a',16,6,5,-68,0,0);
-  const legs = [[36,1,0.75,44],[36,-1,0.75,44],[-38,1,2.3,30],[-38,-1,2.3,30]].map(([x,side,a,l])=>{ const p = new T.Group(); p.position.set(x,side*40,-2);
-    ball(p,'#6f9c40',l*0.62,l*0.27,6,l*0.55,0,0); p.rotation.z = side*a; p.userData = {base:side*a,side}; group.add(p); return p; });
+  const shellSkin = painted('shell',512,512,(g)=>{ fill(g,'#2c4210',512,512);
+    const plate = (x,y,rx,ry)=>{ const l = g.createRadialGradient(x-rx*0.2,y-ry*0.2,4,x,y,Math.max(rx,ry)); l.addColorStop(0,'#8a9436'); l.addColorStop(0.55,'#52701e'); l.addColorStop(1,'#304a10');
+      g.fillStyle = l; g.strokeStyle = '#a8a860'; g.lineWidth = 5; g.beginPath(); for(let i=0;i<6;i++){ const a = i*PI/3; g.lineTo(x+Math.cos(a)*rx,y+Math.sin(a)*ry); } g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = '#2f481488'; g.lineWidth = 2; for(const k of [0.66,0.36]){ g.beginPath(); for(let i=0;i<6;i++){ const a = i*PI/3; g.lineTo(x+Math.cos(a)*rx*k,y+Math.sin(a)*ry*k); } g.closePath(); g.stroke(); } };
+    for(let i=0;i<22;i++){ const a = i/22*PI*2; plate(256+Math.cos(a)*238,256+Math.sin(a)*238,42,40); }
+    for(const x of [120,215,310,400]) for(const y of [145,367]) plate(x,y,62,78);
+    for(const [x,rx] of [[80,50],[160,56],[258,60],[356,54],[430,44]]) plate(x,256,rx,60); });
+  const shell = loft(124,{wide:curve([[0,4],[0.12,32],[0.35,50],[0.6,54],[0.82,44],[0.95,27],[1,8]]),
+    top:curve([[0,3],[0.12,17],[0.35,30],[0.6,32],[0.82,24],[0.95,13],[1,4]]), bot:curve([[0,2],[0.2,8],[0.6,10],[1,3]])},mat(Object.assign({roughness:0.55,clearcoat:0.25},shellSkin,{bumpScale:1.4})));
+  { const p = shell.geometry.attributes.position, uv = shell.geometry.attributes.uv; for(let i=0;i<p.count;i++) uv.setXY(i,p.getX(i)/124+0.5,p.getY(i)/110+0.5); }
+  group.add(shell);
+  const skin = scaly(), hide = ()=>mat(Object.assign({roughness:0.45},skin));
+  const head = new T.Group(); head.position.set(60,0,0); group.add(head);
+  solid(head,sweep([[-8,0,0],[12,0,3],[28,0,7],[42,0,5]],curve2([[0,13,11],[0.3,10,9],[0.62,16,13],[0.85,13,11],[1,4,3]]),hide()));
+  for(const side of [-1,1]) eye(head,31,side*13.5,10,5.2,side,'#8a5a18','#c4c98a').rotation.x = side*0.6;
+  const flipper = (x,side,angle,len,w)=>{ const p = new T.Group(); p.position.set(x,side*38,-3); group.add(p);
+    solid(p,sweep([[0,0,0],[len*0.4,side*len*0.04,1],[len*0.75,-side*len*0.02,0],[len,-side*len*0.14,-1]],curve2([[0,w*0.55,6],[0.35,w,5],[0.7,w*0.82,3.5],[1,1.5,1]]),hide()));
+    p.rotation.z = side*angle; p.userData = {base:side*angle,side}; return p; };
+  const legs = [flipper(34,1,0.85,66,17),flipper(34,-1,0.85,66,17),flipper(-40,1,2.35,34,14),flipper(-40,-1,2.35,34,14)];
+  solid(group,sweep([[-58,0,0],[-70,0,-1],[-80,0,-2]],u=>[6*(1-u)+0.6,4*(1-u)+0.5],hide(),10,12));
   let t = 0;
-  return {name:'turtle', obj:group, len:180, wide:70, tilt:0.2, speed:0.6, animate(dt,swim){
-    t += dt*(1.6+swim*5);
-    legs.forEach((p,i)=>p.rotation.z = p.userData.base+p.userData.side*Math.sin(t+(i>1?PI:0))*(0.2+swim*0.35));
-    head.position.x = 76+Math.sin(t*0.5)*4; }};
+  return {name:'turtle', obj:group, len:180, wide:70, tilt:0.4, speed:0.6, real:true, animate(dt,swim){
+    t += dt*(1.6+swim*5); water.value += dt/all;
+    legs.forEach((p,i)=>{ p.rotation.z = p.userData.base+p.userData.side*Math.sin(t+(i>1?PI:0))*(0.2+swim*0.35); p.rotation.x = Math.cos(t+(i>1?PI:0))*0.18*p.userData.side; });
+    head.position.x = 60+Math.sin(t*0.5)*3; }};
 }
+// radius pairs [u, sideways, up] made into a smooth function
+function curve2(k){ const a = curve(k.map(p=>[p[0],p[1]])), b = curve(k.map(p=>[p[0],p[2]])); return u=>[Math.max(0.3,a(u)),Math.max(0.3,b(u))]; }
 
-// the seahorse stays upright, and only looks left or right
+// ---- seahorse: ringed golden body, curled tail; stays upright ----
 function seahorse(){
   const group = new T.Group(), inner = new T.Group(); group.add(inner);
-  const spine = new T.CatmullRomCurve3([[16,40,0],[2,48,0],[-10,32,0],[2,12,0],[5,-8,0],[-6,-30,0],[-4,-48,0],[9,-54,0],[14,-44,0],[7,-39,0]].map(p=>new T.Vector3(...p)));
-  for(let i=0;i<=46;i++){ const u = i/46, p = spine.getPoint(u), r = smooth(u,[[0,10],[0.1,9],[0.33,15],[0.55,9],[1,3]]);
-    ball(inner,i%3?'#f7b81f':'#e08f12',r,r,r*0.8,p.x,p.y,p.z); }
-  ball(inner,'#f7b81f',14,7,7,27,39,0).rotation.z = -0.25; eye(inner,13,44,9,4.5);
-  for(let i=0;i<4;i++) ball(inner,'#e08f12',4,6,3,-9+i*2,52-i*6,0).rotation.z = 0.7;
-  const back = fin([[0,0],[-6,14],[-20,10],[-22,-6],[0,-10]],'#ffd34d',0.85); back.position.set(-4,8,0); inner.add(back);
+  const skin = painted('seahorse',512,256,(g,w,h)=>{ bands(g,[[0,'#d8860a'],[0.3,'#ffc22a'],[0.55,'#ffe27a'],[0.8,'#ffc22a'],[1,'#d8860a']],w,h);
+    g.strokeStyle = '#a85a0499'; g.lineWidth = 4; for(let x=12;x<w;x+=17){ g.beginPath(); g.moveTo(x,0); g.quadraticCurveTo(x+7,h/2,x,h); g.stroke(); }
+    for(let y=32;y<h;y+=64){ g.strokeStyle = '#b86a0666'; g.beginPath(); g.moveTo(0,y); g.lineTo(w,y); g.stroke(); for(let x=12;x<w;x+=34) oval(g,'#fff0a0',x+8,y,4,4); } });
+  const gold = ()=>mat(Object.assign({roughness:0.35},skin));
+  const spine = [[13,36,0],[1,45,0],[-9,30,0],[3,11,0],[7,-9,0],[-5,-30,0],[-5,-48,0],[8,-56,0],[16,-45,0],[8,-39,0],[5,-45,0]];
+  const thick = curve([[0,9],[0.09,8],[0.29,14.5],[0.42,12],[0.55,7.5],[0.78,4.5],[1,1.2]]);
+  solid(inner,sweep(spine,u=>{ const r = thick(u)*(1+0.07*Math.abs(Math.sin(u*95))); return [r,r*0.8]; },gold(),130,24));
+  solid(inner,sweep([[2,44,0],[13,47,0],[21,40,0]],curve2([[0,8,8],[0.5,10.5,9],[1,6.5,6]]),gold(),24,20));
+  solid(inner,sweep([[18,40,0],[29,36,0],[39,34,0]],curve2([[0,5,5],[0.75,3,3],[1,4,4]]),gold(),20,16));
+  for(const [x,y,a] of [[2,56,0.3],[9,57,-0.1],[15,54,-0.5],[-9,44,0.9],[-13,33,1.3],[-10,21,1.1],[-3,2,1.4],[-5,-12,1.3]]){
+    const c = shadowed(new T.Mesh(new T.ConeGeometry(2.6,9,10),mat({color:'#f2a012'}))); c.rotation.z = a; solid(inner,c,x,y,0); }
+  const e = eye(inner,13,45,9,4.4,1,'#c84a10','#ffd860'); e.rotation.set(PI/2,0,0);
+  const back = fin([[-6,12,0],[-7,2,0],[-4,-8,0]],[[-21,16,0],[-27,2,0],[-18,-12,0]],rays('#ffc22a','#fff0a8','#c87a0888'),0.85); inner.add(back);
   let t = 0;
-  return {name:'seahorse', obj:group, len:110, wide:34, speed:0.5, upright:true, animate(dt,swim){
-    t += dt*(2+swim*4); back.rotation.y = Math.sin(t*4)*0.6; inner.position.y = Math.sin(t)*4; inner.rotation.z = Math.sin(t*0.6)*0.08; }};
+  return {name:'seahorse', obj:group, len:110, wide:34, speed:0.5, upright:true, real:true, animate(dt,swim){
+    t += dt*(2+swim*4); water.value += dt/all; back.rotation.y = Math.sin(t*4)*0.5; inner.position.y = Math.sin(t)*4; inner.rotation.z = Math.sin(t*0.6)*0.08; inner.rotation.y = Math.sin(t*0.4)*0.18; }};
 }
 
-// a frog seen from above: legs tucked in, stretched out in a hop
+// ---- frog: smooth spotted body, gold eyes, jointed legs with webbed feet ----
 function frog(name){
-  const group = new T.Group(), green = '#2e8a14', dark = '#1c5e0c';
-  ball(group,green,25,20,14,-4,0,0); ball(group,green,17,18,12,16,0,4); ball(group,'#a9cc3a',17,14,6,20,0,-5);
-  for(const [x,y] of [[-10,9],[-2,-10],[6,6],[-18,-4]]) ball(group,dark,5,4,2,x,y,13);
-  for(const side of [-1,1]){ ball(group,green,8,8,8,22,side*12,13); eye(group,24,side*12,17,6); }
-  const limb = (x,side,a,long,wide)=>{ const p = new T.Group(); p.position.set(x,side*15,-3); ball(p,dark,long/2,wide,5,long/2,0,0);
-    const foot = new T.Group(); foot.position.x = long; ball(foot,green,13,3.5,3,10,0,0); for(const k of [-1,0,1]) ball(foot,'#8fb81e',3.5,3.5,2.5,21,k*6,0);
-    p.add(foot); p.rotation.z = side*a; p.userData = {side,a,foot}; group.add(p); return p; };
-  const back = [limb(-14,1,1.9,28,8),limb(-14,-1,1.9,28,8)]; limb(14,1,0.9,13,5); limb(14,-1,0.9,13,5);
-  back.forEach(p=>p.userData.foot.rotation.z = -p.userData.side*1.5);
+  const group = new T.Group(), inner = new T.Group(); group.add(inner);
+  const back = painted('frog',512,256,(g,w,h)=>{ bands(g,[[0,'#2a6a0c'],[0.22,'#3f8c16'],[0.38,'#64a022'],[0.5,'#e0d89a'],[0.62,'#64a022'],[0.78,'#3f8c16'],[1,'#2a6a0c']],w,h);
+    for(let i=0;i<46;i++){ const x = rnd()*w*0.85, y = (rnd()*0.26-0.13)*h; for(const yy of [y,y+h]){ oval(g,'#1f4c0a',x,yy,13,9); oval(g,'#2e6a10',x,yy,7,5); } }
+    speckle(g,w,h,'#2a5c0e55',300,3); for(const y of [h*0.17,h*0.83]){ g.strokeStyle = '#e2dc7a'; g.lineWidth = 7; g.beginPath(); g.moveTo(40,y); g.lineTo(w*0.8,y); g.stroke(); }
+    g.strokeStyle = '#2a4a0a'; g.lineWidth = 4; for(const y of [h*0.3,h*0.7]){ g.beginPath(); g.moveTo(w*0.72,y); g.lineTo(w,y); g.stroke(); } });
+  const skin = ()=>mat(Object.assign({roughness:0.5,clearcoat:0.3},back));
+  const lo = [-36,-26,-18], hi = [40,26,28];
+  const g3 = laid(blob('frogbody',[[-6,0,-1,27,19,13],[14,0,3,19,19,12],[18,11,11,9,8.5,9],[18,-11,11,9,8.5,9],[-24,0,-3,10,11,8]],7,1.3,lo,hi),lo,hi,1);
+  const top = painted('frogtop',512,384,(g,w,h)=>{ fill(g,'#57a01e',w,h); glow(g,w/2,h/2,230,70,'#86bc2cff'); glow(g,w/2,0,400,110,'#2c6a0cff'); glow(g,w/2,h,400,110,'#2c6a0cff');
+    speckle(g,w,h,'#2a5c0e55',420,3); for(let i=0;i<30;i++){ const x = rnd()*w*0.62, y = h/2+(rnd()-0.5)*h*0.66; oval(g,'#1f4c0a',x,y,13,9); oval(g,'#326e12',x,y,7,5); }
+    for(const y of [h*0.33,h*0.67]){ g.strokeStyle = '#d8d478'; g.lineWidth = 7; g.beginPath(); g.moveTo(40,y); g.quadraticCurveTo(w*0.45,y+(y<h/2?-14:14),w*0.64,y); g.stroke(); } });
+  solid(inner,shadowed(new T.Mesh(g3,mat({map:top.map,bumpMap:top.bumpMap,bumpScale:0.9,roughness:0.45,clearcoat:0.35}))));
+  for(const side of [-1,1]){ eye(inner,20,side*17,14,6.8,side,'#d0581c','#3f8c16').rotation.x = side*0.5; lump(inner,'#173c06',1.3,1.3,1,31,side*4,10); }
+  const limb = (x,side,angle,a,b,w)=>{ const hip = new T.Group(); hip.position.set(x,side*14,-2);
+    solid(hip,sweep([[0,0,0],[a*0.5,side*2,3],[a,0,1]],curve2([[0,w*0.7,w*0.6],[0.4,w,w*0.75],[1,w*0.45,w*0.4]]),skin(),20,16));
+    const knee = new T.Group(); knee.position.set(a,0,1); hip.add(knee);
+    solid(knee,sweep([[0,0,0],[b*0.5,0,1],[b,0,-2]],curve2([[0,w*0.45,w*0.4],[0.35,w*0.55,w*0.45],[1,w*0.25,w*0.22]]),skin(),16,14));
+    const foot = new T.Group(); foot.position.set(b,0,-2); knee.add(foot);
+    const toes = [-0.62,-0.2,0.2,0.62].map(k=>[Math.cos(k)*b*0.85,Math.sin(k)*b*0.85,-1]);
+    for(const t of toes){ foot.add(tube([[0,0,0],[t[0]*0.55,t[1]*0.55,0],t],w*0.14,'#4e9418')); lump(foot,'#8cb038',w*0.24,w*0.24,w*0.18,...t); }
+    const web = new T.Shape(); web.moveTo(0,0); toes.forEach((t,i)=>{ if(i) web.quadraticCurveTo((t[0]+toes[i-1][0])*0.34,(t[1]+toes[i-1][1])*0.34,t[0],t[1]); else web.lineTo(t[0],t[1]); }); web.closePath();
+    solid(foot,new T.Mesh(new T.ShapeGeometry(web,8),mat({color:'#5e9a22',side:T.DoubleSide,transparent:true,opacity:0.75})),0,0,-1);
+    hip.rotation.z = side*angle; hip.userData = {side,angle,knee,foot}; inner.add(hip); return hip; };
+  const hind = [1,-1].map(s=>limb(-19,s,1.95,25,22,8.5));
+  [1,-1].forEach(s=>{ const f = limb(9,s,1.15,13,12,5); f.userData.knee.rotation.z = -s*0.55; });
   let t = rnd()*6;
-  return {name, kind:'frog', obj:group, len:80, wide:36, tilt:0.2, speed:0.8, animate(dt,swim,s){
-    t += dt*3; const out = s && s.hop ? Math.sin(s.hop*PI) : Math.min(1,swim*1.4)*Math.abs(Math.sin(t*3));
-    back.forEach(p=>{ const u = p.userData; p.rotation.z = u.side*(u.a+out*0.95); u.foot.rotation.z = -u.side*(1.5-out*1.3); });
-    group.children[1].scale.x = 17*(1+Math.sin(t)*0.03); }};
-}
-// a snail: a coiled shell on a soft body with two eye stalks
-function snail(name){
-  const group = new T.Group(), skinColour = '#a8702f';
-  ball(group,skinColour,30,10,6,6,0,-6); ball(group,skinColour,11,11,9,30,0,-1);
-  const shell = new T.Group(); shell.position.set(-8,0,9); group.add(shell);
-  for(let i=0;i<44;i++){ const u = i/44, a = u*PI*5.2, r = 17*(1-u), size = 15*(1-u*0.72);
-    ball(shell,Math.floor(i/3)%2?'#2a1204':'#8a4a10',size,size,size*0.8,Math.cos(a)*r,Math.sin(a)*r,u*12); }
-  const stalks = [-1,1].map(side=>{ const p = new T.Group(); p.position.set(34,side*5,4); ball(p,skinColour,11,2,2,9,0,0); eye(p,19,side,1,4.5); p.rotation.z = side*0.45; group.add(p); return p; });
-  let t = rnd()*6;
-  const big = new T.Group(); big.add(...group.children); big.scale.setScalar(1.25); group.add(big);
-  return {name, kind:'snail', obj:group, len:100, wide:34, tilt:0.25, speed:0.22, animate(dt,swim){
-    t += dt*(1.5+swim*4); stalks.forEach((p,i)=>p.rotation.z = (i?1:-1)*(0.45+Math.sin(t+i)*0.18)); big.scale.x = 1.25*(1+Math.sin(t*2)*0.04); }};
-}
-// a starfish: five soft arms that curl as it creeps, with pale bumps
-function starfish(name,color,pale){
-  const group = new T.Group();
-  const arms = [0,1,2,3,4].map(i=>{ const a = new T.Group(); a.rotation.z = i*PI*2/5; group.add(a);
-    const joints = []; let at = a;
-    for(let k=0;k<4;k++){ const j = new T.Group(); j.position.x = k?12:6; at.add(j); at = j; joints.push(j);
-      const r = 13-k*2.6; ball(j,color,11,r,r*0.6,6,0,0); ball(j,pale,2.6,2.6,2,6,0,r*0.6); }
-    return joints; });
-  ball(group,color,18,18,11); ball(group,pale,4,4,3,0,0,11);
-  let t = rnd()*6;
-  return {name, kind:'star', obj:group, len:110, wide:52, tilt:0, speed:0.18, animate(dt,swim){
-    t += dt*(1.2+swim*5); arms.forEach((joints,i)=>joints.forEach((j,k)=>{ j.rotation.z = Math.sin(t+i*1.3+k*0.6)*(0.05+swim*0.1); })); }};
+  return {name, kind:'frog', obj:group, len:80, wide:36, tilt:0.8, speed:0.8, real:true, animate(dt,swim,s){
+    t += dt*3; water.value += dt/all; const out = s && s.hop ? Math.sin(s.hop*PI) : Math.min(1,swim*1.4)*Math.abs(Math.sin(t*3));
+    hind.forEach(p=>{ const u = p.userData; p.rotation.z = u.side*(u.angle+out*0.9); u.knee.rotation.z = -u.side*(2.3-out*2.1); u.foot.rotation.z = u.side*(1.5-out*1.2); });
+    inner.scale.set(1,1+Math.sin(t)*0.015,1); }};
 }
 
-return [starfish('starfish','#c2410c','#ffb860'), starfish('redstar','#a80f14','#ff9a80'), starfish('goldstar','#c97704','#ffe070'), snail('snail'), snail('snail2'),
-  arowana,
-  koi('koi',150,[[ORANGE,130,20,62],[ORANGE,350,235,50],[BLACK,245,40,34],[BLACK,330,160,24],[ORANGE,440,0,44]],1),
-  koi('redkoi',158,[[RED,120,0,58],[RED,300,235,66],[RED,445,0,38],[RED,215,130,26]],1.05),
-  koi('spotkoi',158,[[RED,140,230,52],[RED,370,10,70],[BLACK,230,20,30],[BLACK,110,70,22],[BLACK,310,215,24]],0.95),
-  gold, flower, angel('angelfish',0.9), angel('angelfish2',1), tetra('tetra',1.5), tetra('tetra2',1.65),
-  snake(), mother, little(1), little(2), turtle(), seahorse(), frog('frog'), frog('frog2')];
+// ---- snail: a coiled striped shell, soft foot and eye stalks ----
+function snail(name){
+  const group = new T.Group(), inner = new T.Group(); group.add(inner); inner.scale.setScalar(1.15);
+  const bandsOf = painted('shellsnail',1024,128,(g,w,h)=>{ fill(g,'#d8a860',w,h);
+    for(let y=0;y<h;y+=32){ g.fillStyle = '#6a3410'; g.fillRect(0,y,w,11); g.fillStyle = '#a86a28'; g.fillRect(0,y+11,w,6); g.fillStyle = '#f4d8a0'; g.fillRect(0,y+22,w,5); }
+    g.strokeStyle = '#4a240877'; g.lineWidth = 2; for(let x=0;x<w;x+=9){ g.beginPath(); g.moveTo(x,0); g.lineTo(x+5,h); g.stroke(); } });
+  class Coil extends T.Curve{ getPoint(u,v=new T.Vector3()){ const a = -PI*0.55-u*PI*4.3, r = 20*Math.pow(1-u,1.15); return v.set(-9+Math.cos(a)*r, 0, 19+Math.sin(a)*r); } }
+  solid(inner,sweep(new Coil(),u=>{ const r = 15.5*Math.pow(1-u,0.8)+1.6; return [r*0.82+u*5,r]; },mat(Object.assign({roughness:0.35,side:T.DoubleSide},bandsOf)),150,26));
+  { const p = new Coil().getPoint(0); lump(inner,'#8a5420',12,12.4,15,p.x,0,p.z); }
+  const soft = painted('snailskin',256,128,(g,w,h)=>{ fill(g,'#d8b078',w,h); speckle(g,w,h,'#a8804a99',260,3); speckle(g,w,h,'#f0d0a066',120,3); });
+  const flesh = ()=>mat(Object.assign({roughness:0.3},soft));
+  solid(inner,sweep([[-36,0,-2],[-10,0,-3],[18,0,-2],[30,0,3],[37,0,9]],curve2([[0,2,1.5],[0.3,10,4.5],[0.6,11,5.5],[0.82,8,7],[1,5,5]]),flesh(),44,20));
+  const stalks = [-1,1].map(side=>{ const p = new T.Group(); p.position.set(35,side*3.5,11);
+    solid(p,sweep([[0,0,0],[6,side*2,8],[11,side*3,17]],u=>[2.6-u*1.1,2.6-u*1.1],flesh(),14,10));
+    lump(p,'#d8b078',3.6,3.6,3.6,11,side*3,18); eye(p,12,side*5,19,3,side,'#2a1808','#c89860');
+    inner.add(p); solid(inner,sweep([[37,side*3,8],[43,side*6,7],[47,side*8,5]],u=>[1.5-u,1.5-u],flesh(),8,8)); return p; });
+  let t = rnd()*6;
+  return {name, kind:'snail', obj:group, len:100, wide:34, tilt:1.0, speed:0.22, real:true, animate(dt,swim){
+    t += dt*(1.5+swim*4); water.value += dt/all; stalks.forEach((p,i)=>{ p.rotation.y = Math.sin(t*0.8+i*2)*0.16; }); inner.scale.x = 1.15*(1+Math.sin(t*2)*0.035); }};
 }
+
+// ---- starfish: one soft rounded body, grainy, with pale knobs; the arms curl ----
+function starfish(name,colour,deep,pale){
+  const group = new T.Group(), NR = 14, NA = 150, RMAX = 57;
+  const reach = a=>16+(RMAX-16)*Math.pow((Math.cos(5*a)+1)/2,2.6);
+  const skin = painted(name,512,512,(g)=>{ const l = g.createRadialGradient(256,256,20,256,256,256); l.addColorStop(0,colour); l.addColorStop(1,deep); g.fillStyle = l; g.fillRect(0,0,512,512);
+    speckle(g,512,512,deep+'aa',1400,4); speckle(g,512,512,pale+'99',900,3);
+    for(let i=0;i<5;i++){ const a = i*PI*2/5; for(let r=20;r<240;r+=17) oval(g,pale,256+Math.cos(a)*r,256+Math.sin(a)*r,7-r/48,7-r/48); } });
+  const pos = [], uv = [], index = [], rest = [];
+  for(let i=0;i<=NR;i++){ const r = i/NR; for(let j=0;j<=NA;j++){ const a = j/NA*PI*2, d = r*reach(a), x = Math.cos(a)*d, y = Math.sin(a)*d, z = 14*Math.sqrt(Math.max(0,1-r*r))*(1-0.55*d/RMAX);
+      pos.push(x,y,z); rest.push(d,a); uv.push(0.5+x/(2*RMAX),0.5+y/(2*RMAX)); } }
+  for(let i=0;i<NR;i++) for(let j=0;j<NA;j++){ const a = i*(NA+1)+j, b = a+NA+1; index.push(a,b,a+1, b,b+1,a+1); }
+  const g = new T.BufferGeometry(); g.setIndex(index); g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2)); g.computeVertexNormals();
+  const body = shadowed(new T.Mesh(g,mat(Object.assign({roughness:0.6,clearcoat:0.3},skin,{bumpScale:2.5})))); body.frustumCulled = false; group.add(body);
+  const knobs = []; for(let i=0;i<5;i++) for(const [d,side] of [[14,0],[24,0],[34,0],[43,0],[51,0],[20,1],[20,-1],[31,1],[31,-1]]){
+    const a = i*PI*2/5+side*3.6/d, s = Math.max(0.9,2.1-d/36); knobs.push([lump(group,pale,s,s,s*0.8,0,0,0,{roughness:0.5}),d,a]); }
+  let t = rnd()*6;
+  const bend = (d,a,curl)=>{ const arm = Math.round(a/(PI*2/5)); return a+Math.sin(t+((arm%5+5)%5)*1.3)*curl*Math.pow(d/RMAX,2); };
+  return {name, kind:'star', obj:group, len:110, wide:52, tilt:0, speed:0.18, real:true, animate(dt,swim){
+    t += dt*(1.2+swim*5); water.value += dt/all; const curl = 0.1+swim*0.22, p = g.attributes.position.array;
+    for(let i=0,k=0;i<p.length;i+=3,k+=2){ const d = rest[k], a = bend(d,rest[k+1],curl); p[i] = Math.cos(a)*d; p[i+1] = Math.sin(a)*d; }
+    g.attributes.position.needsUpdate = true;
+    for(const [m,d,a0] of knobs){ const a = bend(d,a0,curl); m.position.set(Math.cos(a)*d,Math.sin(a)*d,14*Math.sqrt(1-Math.pow(d/(reach(a0)+3),2))*(1-0.55*d/RMAX)+0.6); } }};
+}
+
+// everyone in the pool; the later ones are on top
+const R = '#e8401f', K = '#1d1a1c', O = '#f5851f';
+makeSwimmers = ()=>{
+  const list = [()=>starfish('starfish','#e0651a','#a83c08','#ffd08a'), ()=>starfish('redstar','#d02828','#8a0c10','#ffb8a0'), ()=>starfish('goldstar','#f0a815','#b86a04','#fff0a8'),
+    ()=>snail('snail'), ()=>snail('snail2'), arowana,
+    ()=>koi('koi',150,1,[[O,230,75,110,120],[K,370,60,55,70],[O,560,55,125,110],[K,700,110,55,65],[O,930,60,90,110],[K,120,120,45,50],[K,480,170,42,42]]),
+    ()=>koi('redkoi',158,1.05,[[R,230,80,125,135],[R,550,75,115,120],[R,920,30,95,100],[R,740,190,55,50]]),
+    ()=>koi('spotkoi',158,0.95,[[O,250,90,130,135],[K,400,110,55,62],[O,620,45,120,115],[K,720,115,52,58],[O,930,55,85,100],[K,150,70,48,52]]),
+    goldfish, flowerhorn, ()=>angelfish('angelfish',0.9), ()=>angelfish('angelfish2',1), ()=>tetra('tetra',1.5), ()=>tetra('tetra2',1.65),
+    snake, ()=>duck('duck'), ()=>duck('duckling1'), ()=>duck('duckling2'), turtle, seahorse, ()=>frog('frog'), ()=>frog('frog2')];
+  all = list.length;
+  return list.map(make=>make());
+};
+})();

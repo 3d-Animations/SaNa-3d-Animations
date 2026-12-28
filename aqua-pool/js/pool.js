@@ -10,11 +10,11 @@ if(T.SRGBColorSpace && 'outputColorSpace' in renderer) renderer.outputColorSpace
 document.body.prepend(renderer.domElement);
 const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,1,3000);
 camera.position.z = 1500;
-scene.add(new T.HemisphereLight('#ffffff','#5f8f9a',0.85));
-const sun = new T.DirectionalLight('#fff6df',0.55); sun.position.set(-0.4,0.7,1); scene.add(sun);
+scene.add(new T.HemisphereLight('#ffffff','#5f8f9a',0.66));
+const sun = new T.DirectionalLight('#fff6df',0.5); sun.position.set(-0.4,0.7,1); scene.add(sun);
 // real shadows on the pool floor for the finely made friends
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-const high = new T.DirectionalLight('#fff6df',0.2); high.position.set(160,320,1000); high.castShadow = true; scene.add(high);
+const high = new T.DirectionalLight('#fff6df',0.14); high.position.set(160,320,1000); high.castShadow = true; scene.add(high);
 Object.assign(high.shadow.camera,{left:-800,right:800,top:800,bottom:-800,near:100,far:2000});
 high.shadow.mapSize.setScalar(Math.min(screen.width,screen.height)<700?1024:2048); high.shadow.radius = 4;
 const floor = new T.Mesh(new T.PlaneGeometry(1700,1700),new T.ShadowMaterial({color:'#06323a',opacity:0.34,depthWrite:false}));
@@ -218,6 +218,17 @@ function move(s,dt){
   if(far>3){ const step = Math.min(far,s.v*dt); s.x += dx/far*step; s.y += dy/far*step; }
 }
 
+// friends nudge each other gently apart, so each one can be seen. A held friend is left alone
+const room2 = s=>(s.world?34:Math.min(78,s.len*0.34))*s.size;
+function apart(dt){
+  const free = all.filter(s=>!s.finger && !s.hop), k = Math.min(1,dt*2.2)*0.5;
+  for(let i=0;i<free.length;i++) for(let j=i+1;j<free.length;j++){ const a = free[i], b = free[j];
+    let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy); const want = room2(a)+room2(b);
+    if(d>=want) continue;
+    if(d<1){ dx = Math.cos(i+j); dy = Math.sin(i+j); d = 1; }
+    const push = (want-d)*k/d; [a.x,a.y] = onShore(a.x-dx*push,a.y-dy*push); [b.x,b.y] = onShore(b.x+dx*push,b.y+dy*push);
+  }
+}
 let last = performance.now(), idle = 0;
 function update(dt){
   all.forEach((s,i)=>{
@@ -236,6 +247,7 @@ function update(dt){
     s.shade.position.set(s.x-off*0.45+Math.sin(turn)*off*0.5, s.y-off, -390+i*0.1);
     s.shade.scale.set(s.len*s.size*(s.world?0.6:1.05), Math.max(s.len*0.34,s.wide*2)*s.size, 1); s.shade.rotation.z = s.upright?0:s.h;
   });
+  apart(dt);
   // hint rings in the middle of the pool while no one is touching
   idle -= dt; if(idle<=0 && !fingers.size){ ripple(0,0,1); idle = 2.2; }
   for(let i=rings.length-1;i>=0;i--){ const r = rings[i]; r.age += dt;
