@@ -32,6 +32,13 @@ $('pace').onclick = ()=>{ closeMenus(); speed = (speed+1)%SPEEDS.length; setSpee
 function setRing(on){ pool.ringOn = on; $('ring').setAttribute('aria-pressed',on); $('ring').querySelector('strong').textContent = on?'On':'Off'; }
 $('ring').onclick = ()=>{ closeMenus(); stopDemo(); setRing(!pool.ringOn); pool.bloop(); };
 
+$('ring-all').onclick = ()=>{
+  closeMenus();
+  stopDemo();
+  setRing(true);
+  pool.ringAll();
+};
+
 // full screen and tips
 const full = on=>{ document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on); closeMenus(); pool.fit(); };
 $('full').onclick = ()=>{

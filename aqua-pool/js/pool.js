@@ -22,10 +22,29 @@ floor.position.z = -260; floor.receiveShadow = true; scene.add(floor);
 
 const water = new T.Mesh(new T.PlaneGeometry(IW,IH), new T.MeshBasicMaterial({color:'#4fb3bd'}));
 water.position.z = -400; scene.add(water);
-new T.TextureLoader().load('assets/pool.webp',t=>{ t.encoding = T.sRGBEncoding; water.material.map = t; water.material.color.set('#fff'); water.material.needsUpdate = true; });
+function loadPondTexture(source) {
+  new T.TextureLoader().load(source, texture => {
+    texture.encoding = T.sRGBEncoding;
+    water.material.map = texture;
+    water.material.color.set('#fff');
+    water.material.needsUpdate = true;
+  });
+}
+// WebGL cannot read a sibling image under file://. A local script can supply the same image as a data URL.
+if (location.protocol === 'file:') {
+  const portableTexture = document.createElement('script');
+  portableTexture.src = 'assets/pond-file.js';
+  portableTexture.onload = () => {
+    loadPondTexture(window.SaNaPondFile);
+    delete window.SaNaPondFile;
+  };
+  document.head.append(portableTexture);
+} else {
+  loadPondTexture('assets/pool.webp');
+}
 
 // the screen shows the picture edge to edge; on an upright screen the pool is turned to fill it
-let turn = 0, seen = {w:IW,h:IH};
+let turn = 0, seen = {w:IW,h:IH}, viewScale = 1, guardLayoutDirty = false;
 const bar = document.getElementById('top');
 function fit(){
   const top = document.body.classList.contains('full') ? 0 : bar.offsetHeight, w = innerWidth, h = Math.max(100,innerHeight-top);
@@ -35,8 +54,10 @@ function fit(){
   turn = h>w ? PI/2 : 0;
   const pw = turn?IH:IW, ph = turn?IW:IH, k = Math.max(w/pw,h/ph), vw = w/k, vh = h/k;
   camera.left = -vw/2; camera.right = vw/2; camera.top = vh/2; camera.bottom = -vh/2;
-  camera.up.set(-Math.sin(turn),Math.cos(turn),0); camera.lookAt(0,0,0); camera.updateProjectionMatrix();
+  camera.up.set(-Math.sin(turn),Math.cos(turn),0); camera.lookAt(0,0,0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   seen = turn ? {w:vh,h:vw} : {w:vw,h:vh};
+  viewScale = k;
+  guardLayoutDirty = true;
 }
 addEventListener('resize',fit); fit(); new ResizeObserver(fit).observe(bar);
 // where swimmers may go: inside the rocks, and on the screen
@@ -76,7 +97,14 @@ all.forEach((s,i)=>{
   scene.add(s.obj);
   s.shade = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}));
   s.shade.position.z = -390; scene.add(s.shade);
-  if(!s.world) s.obj.rotation.order = 'ZXY';
+  if (s.world) {
+    s.ringRadius = 105;
+  } else {
+    s.obj.rotation.order = 'ZXY';
+    const bounds = new T.Box3().setFromObject(s.obj);
+    const {x,y,z} = bounds.max;
+    s.ringRadius = Math.hypot(Math.max(x,-bounds.min.x),Math.max(y,-bounds.min.y),Math.max(z,-bounds.min.z))*1.08;
+  }
 });
 const duckMum = all.find(s=>s.name==='duck');
 
@@ -125,45 +153,136 @@ const splash = ()=>{ tone(700,180,0.25,0.08,'triangle'); tone(500,900,0.12,0.05,
 const hello = s=>{ if(s.kind==='frog'){ tone(190,120,0.12,0.12,'square'); tone(230,130,0.16,0.12,'square',0.17); }
   else if(s.floats){ const p = s===duckMum?1:2.2; tone(320*p,210*p,0.16,0.09,'sawtooth'); tone(330*p,200*p,0.16,0.09,'sawtooth',0.2); }
   else if(s.name==='snake') tone(1800,900,0.3,0.05,'sawtooth'); else bloop(); };
-// Guard rings: with the Ring tab on, a tap puts a friend in a ring of its own. It stays there, nobody
-// else may come in, and sliding on it turns it any way round. Tap it again to let it go
+// Guard rings travel with their swimmers. A held ring pauses for 3D turning.
 let ringOn = false;
-const Z = new T.Vector3(0,0,1), axis = new T.Vector3(), turnBy = new T.Quaternion(), pivot = new T.Vector3();
-const ringSize = s=>Math.min(Math.max(62,(s.upright?Math.max(s.wide,s.len/2):s.len/2)*s.size*1.08+10), Math.min(shore().x,shore().y)*0.62);
-const fits = (r,x,y)=>{ const mx = Math.max(0,seen.w/2-r*1.05-4), my = Math.max(0,seen.h/2-r*1.05-4);
-  return [Math.max(-mx,Math.min(mx,x)), Math.max(-my,Math.min(my,y))]; };
-function ringAt(s,x,y){ [s.guard.x,s.guard.y] = fits(s.guard.r,x,y); } // the whole ring stays on the screen
-// the nearest place where a new ring touches no other ring; on a full pool, the one that overlaps least
-function freePlace(r,x,y){
-  let best = null, least = Infinity;
-  for(let far=0;far<=900;far+=30) for(let k=0;k<(far?24:1);k++){
-    const [px,py] = fits(r,x+Math.cos(k*PI/12)*far,y+Math.sin(k*PI/12)*far);
-    let over = 0; for(const o of all) if(o.guard) over += Math.max(0,r*1.04+o.guard.r*1.04+4-Math.hypot(px-o.guard.x,py-o.guard.y));
-    if(!over) return [px,py];
-    if(over<least){ least = over; best = [px,py]; }
+const Z = new T.Vector3(0,0,1), axis = new T.Vector3(), turnBy = new T.Quaternion();
+const RIM = 1.04, RING_GAP = 5;
+const GUARD_DIRECTIONS = [0,0.45,-0.45,0.9,-0.9,1.45,-1.45,2.15,-2.15,PI];
+const guardRay = new T.Raycaster();
+guardRay.ray.direction.set(0,0,-1);
+
+function guardArea() {
+  const footer = document.querySelector('.three-footer');
+  const obscured = document.body.classList.contains('full') ? 0 : (footer?.offsetHeight || 0)/viewScale;
+  return {
+    left:-seen.w/2+5, right:seen.w/2-5-(turn ? obscured : 0),
+    bottom:-seen.h/2+5+(turn ? 0 : obscured), top:seen.h/2-5
+  };
+}
+
+function ringFits(r,x,y,area,others,skip=null,gap=RING_GAP) {
+  const rim = r*RIM;
+  return x-rim >= area.left && x+rim <= area.right && y-rim >= area.bottom && y+rim <= area.top &&
+    !others.some(g=>g!==skip && Math.hypot(x-g.x,y-g.y)<rim+g.r*RIM+gap);
+}
+
+function arrangeRings(guards) {
+  if (!guards.length) return;
+  const area = guardArea();
+  // Use one factor for all models. Try their current positions first, then the nearest open spot.
+  for (let factor=1; ; factor*=0.86) {
+    const placed = [];
+    const gap = RING_GAP + 7*factor;
+    for (const s of guards) {
+      const g = s.guard, size = s.size*factor, r = s.ringRadius*size+7*factor;
+      const rim = r*RIM, {left,right,bottom,top} = area;
+      if (right-left<rim*2 || top-bottom<rim*2) break;
+      const x = Math.max(left+rim,Math.min(right-rim,g.x));
+      const y = Math.max(bottom+rim,Math.min(top-rim,g.y));
+      let best = ringFits(r,x,y,area,placed,null,gap) ? {x,y} : null;
+      if (!best) {
+        const step = Math.max(5,r*0.25);
+        let distance = Infinity;
+        for (let cy=bottom+rim; cy<=top-rim; cy+=step) {
+          for (let cx=left+rim; cx<=right-rim; cx+=step) {
+            const d = (cx-x)**2+(cy-y)**2;
+            if (d>=distance || !ringFits(r,cx,cy,area,placed,null,gap)) continue;
+            best = {x:cx,y:cy};
+            distance = d;
+          }
+        }
+      }
+      if (!best) break;
+      placed.push({g,x:best.x,y:best.y,r,size});
+    }
+    if (placed.length===guards.length) {
+      for (const {g,x,y,r,size} of placed) Object.assign(g,{x,y,r,size,factor});
+      return;
+    }
+    // During a transient near-zero viewport, wait for the next resize to lay out the rings.
+    if (factor<0.02) return;
   }
-  return best;
 }
-function addRing(s){
-  const [x,y] = s.world && s.mid() || [s.x,s.y], r = ringSize(s), m = new T.Group();
-  const paint = (g,color,opacity)=>m.add(new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false})));
-  paint(new T.CircleGeometry(1,64),'#ffe27a',0.14); paint(new T.RingGeometry(0.93,1,64),'#ffc928',0.95); paint(new T.RingGeometry(1,1.04,64),'#ffffff',0.9);
+
+function addRing(s, feedback=true) {
+  if (s.guard) return;
+  const m = new T.Group();
+  const paint = (geometry,color,opacity)=>m.add(new T.Mesh(geometry,new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false})));
+  paint(new T.CircleGeometry(1,64),'#ffe27a',0.14);
+  paint(new T.RingGeometry(0.93,1,64),'#ffc928',0.95);
+  paint(new T.RingGeometry(1,RIM,64),'#ffffff',0.9);
+  m.visible = false;
   scene.add(m);
-  const [px,py] = freePlace(r,x,y);
-  s.guard = {x:px,y:py,r,m,q:new T.Quaternion(),to:new T.Quaternion()}; ringAt(s,px,py);
-  if(s.world){ s.keepX = s.x+s.guard.x-x; s.keepY = s.y+s.guard.y-y; }
-  s.finger = null; s.flee = null; s.dart = 0; s.hop = 0; s.v = 0; s.roll = 0; s.spin3 = 0; s.turning = false;
-  ripple(s.guard.x,s.guard.y,1.2);
+  s.guard = {x:s.x,y:s.y,m,r:0,size:s.size,q:new T.Quaternion(),direction:s.h,course:s.h,nextTurn:1+Math.random()*3,finger:null};
+  Object.assign(s,{finger:null,flee:null,dart:0,hop:0,v:0,roll:0,spin3:0,turning:false});
+  guardLayoutDirty = true;
+  if (feedback) ripple(s.x,s.y,0.8);
 }
-function dropRing(s){
-  if(!s.guard) return;
-  scene.remove(s.guard.m); s.guard.m.children.forEach(c=>{ c.geometry.dispose(); c.material.dispose(); });
-  if(s.world){ s.obj.quaternion.identity(); s.obj.position.set(0,0,0); }
-  s.guard = null; s.to = somewhere(); s.rest = 3+Math.random()*4;
+
+function ringAll() {
+  fingers.clear();
+  for (const s of all) {
+    if (s.guard) s.guard.finger = null;
+    addRing(s,false);
+  }
+  bloop();
 }
-function ringUnder(x,y){ let best = null, near = 1;
-  for(const s of all){ if(!s.guard) continue; const k = Math.hypot(x-s.guard.x,y-s.guard.y)/s.guard.r; if(k<near){ near = k; best = s; } }
-  return best; }
+
+function dropRing(s) {
+  if (!s.guard) return;
+  scene.remove(s.guard.m);
+  s.guard.m.children.forEach(c=>{ c.geometry.dispose(); c.material.dispose(); });
+  if (s.world) {
+    s.obj.quaternion.identity();
+    s.obj.position.set(0,0,0);
+  }
+  s.guard = null;
+  s.to = somewhere();
+  s.rest = 3+Math.random()*4;
+  guardLayoutDirty = true;
+}
+
+function ringUnder(x,y) {
+  return all.find(s=>s.guard?.r && Math.hypot(x-s.guard.x,y-s.guard.y)<=s.guard.r);
+}
+
+function moveGuard(s,dt,area,others) {
+  const g = s.guard;
+  if (!g.r) return;
+  if (!g.finger) {
+    g.nextTurn -= dt;
+    if (g.nextTurn<=0) {
+      g.course = g.direction + (Math.random()-0.5)*PI*1.7;
+      g.nextTurn = 1.5+Math.random()*3;
+    }
+    const angle = Math.atan2(Math.sin(g.course-g.direction),Math.cos(g.course-g.direction));
+    const direction = g.direction+Math.max(-dt*2,Math.min(dt*2,angle));
+    const distance = (24+s.speed*27)*dt;
+    for (const offset of GUARD_DIRECTIONS) {
+      const a = direction+offset;
+      const x = g.x+Math.cos(a)*distance, y = g.y+Math.sin(a)*distance;
+      if (!ringFits(g.r,x,y,area,others,g)) continue;
+      Object.assign(g,{x,y,direction:a});
+      if (Math.abs(offset)>1) g.course = a;
+      break;
+    }
+  }
+  s.x = g.x;
+  s.y = g.y;
+  g.m.visible = true;
+  g.m.position.set(g.x,g.y,0);
+  g.m.scale.set(g.r,g.r,1);
+}
 // keeps a point outside every ring, stepping a little round it so that nobody gets stuck
 function keepOut(p,pad,skip){
   for(let pass=0;pass<4;pass++) for(const o of all){ const g = o.guard; if(!g || o===skip) continue;
@@ -173,22 +292,18 @@ function keepOut(p,pad,skip){
     p.x = g.x+dx/d*want; p.y = g.y+dy/d*want;
   }
 }
-// sliding on a ringed friend: near the middle it rolls like a ball, near the edge it goes round like a wheel
-function twist(f,x,y){
+// Body slides tumble freely in 3D; sliding the rim turns it like a wheel.
+function twist(f,x,y) {
   const g = f.s.guard;
-  if(f.wheel){ let a = Math.atan2(y-g.y,x-g.x)-Math.atan2(f.y-g.y,f.x-g.x); a = Math.atan2(Math.sin(a),Math.cos(a));
-    turnBy.setFromAxisAngle(Z,a); }
-  else { const dx = x-f.x, dy = y-f.y, d = Math.hypot(dx,dy); if(d<0.01) return;
-    turnBy.setFromAxisAngle(axis.set(-dy/d,dx/d,0),d/55); }
-  const next = turnBy.multiply(g.to);
-  if(g.q.angleTo(next)<2.6) g.to.copy(next); // the finger may not run too far ahead of a slow turn
-}
-function holdRing(s,dt){
-  const g = s.guard; g.r = ringSize(s); ringAt(s,g.x,g.y); g.m.position.set(g.x,g.y,0); g.m.scale.set(g.r,g.r,1);
-  const k = Math.min(1,dt*6);
-  if(!s.world){ s.x += (g.x-s.x)*k; s.y += (g.y-s.y)*k; }
-  else { s.x += (s.keepX-s.x)*k; s.y += (s.keepY-s.y)*k; }
-  g.q.rotateTowards(g.to,dt*TURNRATE*pace*2.5);
+  if (f.wheel) {
+    const a = Math.atan2(y-g.y,x-g.x)-Math.atan2(f.y-g.y,f.x-g.x);
+    turnBy.setFromAxisAngle(Z,a);
+  } else {
+    const dx = x-f.x, dy = y-f.y, d = Math.hypot(dx,dy);
+    if (d===0) return;
+    turnBy.setFromAxisAngle(axis.set(-dy/d,dx/d,0),d/55);
+  }
+  g.q.premultiply(turnBy).normalize();
 }
 // a tap is a short touch that hardly moves
 const isTap = f=>f.far<14 && (f.end??performance.now())-f.at<600; // by the touch's own clock, so a slow device still sees a tap
@@ -196,6 +311,7 @@ const isTap = f=>f.far<14 && (f.end??performance.now())-f.at<600; // by the touc
 const fingers = new Map();
 function touched(x,y){ // the swimmer under this place, the topmost first
   for(let i=all.length-1;i>=0;i--){ const s = all[i];
+    if (s.guard) continue;
     if(s.hit){ if(s.hit(x,y)<s.wide*s.size) return s; continue; }
     const c = s.upright?1:Math.cos(s.h), n = s.upright?0:Math.sin(s.h), dx = x-s.x, dy = y-s.y;
     const along = dx*c+dy*n, side = -dx*n+dy*c;
@@ -218,12 +334,20 @@ function press(id,x,y){
   if(held){
     const a = [...fingers.values()].find(p=>p.kind==='ring' && p.s===held);
     if(a){ a.pinched = true; fingers.set(id,{kind:'pinch',x,y,s:held,other:a,start:Math.max(30,Math.hypot(x-a.x,y-a.y)),size:held.size}); return; }
-    fingers.set(id,{kind:'ring',x,y,x0:x,y0:y,far:0,at:performance.now(),s:held,wheel:Math.hypot(x-held.guard.x,y-held.guard.y)>held.guard.r*0.66});
+    guardRay.ray.origin.set(x,y,1400);
+    held.obj.updateMatrixWorld(true);
+    const wake = held.obj.userData.wake;
+    const body = guardRay.intersectObject(held.obj,true).some(hit=>hit.object.visible && !wake?.includes(hit.object));
+    const f = {kind:'ring',x,y,x0:x,y0:y,far:0,at:performance.now(),s:held,body,
+      wheel:!body && Math.hypot(x-held.guard.x,y-held.guard.y)>held.guard.r*0.66};
+    held.guard.finger = f;
+    fingers.set(id,f);
     ripple(x,y,0.5); return;
   }
   const s = touched(x,y);
   if(s && s.finger){ // a second finger on a held friend: pinch
     const a = s.finger;
+    a.pinched = true;
     fingers.set(id,{kind:'pinch',x,y,s,other:a,start:Math.max(30,Math.hypot(x-a.x,y-a.y)),size:s.size});
     return;
   }
@@ -240,30 +364,34 @@ function slide(id,x,y){
   const f = fingers.get(id); if(!f) return;
   if(f.kind!=='pinch') f.far = Math.max(f.far,Math.hypot(x-f.x0,y-f.y0));
   if(f.kind==='ring' && !f.pinched && f.s.guard) twist(f,x,y);
-  if(f.kind==='pinch') f.s.size = Math.max(0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start));
+  if (f.kind==='pinch') {
+    f.s.size = Math.max(0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start));
+    if (f.s.guard) guardLayoutDirty = true;
+  }
   else if(f.kind==='lead' && Math.hypot(x-f.x,y-f.y)>12 && Math.random()<0.2) ripple(x,y,0.6);
   f.x = x; f.y = y;
   if(f.kind==='water' && f.gather) gather(f); // while the finger stays down, they follow it
 }
-function release(id){
+function release(id,cancelled=false){
   const f = fingers.get(id); if(!f) return;
   fingers.delete(id); f.up = true;
   if(f.kind==='ring'){
     for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
-    if(ringOn && !f.pinched && isTap(f)){ dropRing(f.s); bloop(); }
+    if (f.s.guard) f.s.guard.finger = null;
+    if (ringOn && !cancelled && f.body && !f.pinched && isTap(f)) { dropRing(f.s); bloop(); }
     return;
   }
   if(f.kind!=='lead') return;
-  if(ringOn && isTap(f) && ![...fingers.values()].some(p=>p.kind==='pinch' && p.other===f)){ addRing(f.s); bloop(); return; }
+  if (ringOn && !cancelled && !f.pinched && isTap(f)) { addRing(f.s); bloop(); return; }
   const s = f.s; s.finger = null; s.to = away(f.x,f.y); s.dart = 1.4; s.rest = 2+Math.random()*3;
   for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
   ripple(f.x,f.y,1.3); bloop();
 }
 canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); canvas.setPointerCapture?.(e.pointerId); press(e.pointerId,...toPool(e)); const f = fingers.get(e.pointerId); if(f) f.at = e.timeStamp; });
 canvas.addEventListener('pointermove',e=>{ if(fingers.has(e.pointerId)) slide(e.pointerId,...toPool(e)); });
-const lift = e=>{ const f = fingers.get(e.pointerId); if(f) f.end = e.timeStamp; release(e.pointerId); };
+const lift = e=>{ const f = fingers.get(e.pointerId); if(f) f.end = e.timeStamp; release(e.pointerId,e.type==='pointercancel'); };
 addEventListener('pointerup',lift); addEventListener('pointercancel',lift);
-addEventListener('blur',()=>{ [...fingers.keys()].forEach(id=>lift({pointerId:id})); });
+addEventListener('blur',()=>{ for (const id of fingers.keys()) release(id,true); });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
 // frogs sit, then hop; everyone else glides
@@ -336,10 +464,21 @@ function show3d(s){
   if(g) s.obj.quaternion.premultiply(g.q);
 }
 function update(dt){
+  const guarded = all.filter(s=>s.guard);
+  if (guardLayoutDirty) {
+    arrangeRings(guarded.sort((a,b)=>b.ringRadius*b.size-a.ringRadius*a.size));
+    guardLayoutDirty = false;
+  }
+  if (guarded.length) {
+    const area = guardArea();
+    const movingRings = guarded.filter(s=>s.guard.r).map(s=>s.guard);
+    for (const s of guarded) moveGuard(s,dt*pace,area,movingRings);
+  }
   apart(dt*pace); // first, so that nothing pushes anyone into a ring afterwards
   all.forEach((s,i)=>{
     const d = dt*pace; // the Speed tab slows or quickens everything, held friends too
-    if(s.guard) holdRing(s,dt); else { move(s,d); turning(s,dt); }
+    if (!s.guard) { move(s,d); turning(s,dt); }
+    const size = s.guard?.size ?? s.size;
     // nobody else may cross into a ring
     s.avoid = s.guard ? null : p=>keepOut(p,26,s);
     if(!s.guard && !s.world){ const bx = s.x, by = s.y; keepOut(s,room2(s),s);
@@ -348,22 +487,27 @@ function update(dt){
     else if(!s.guard) keepOut(s,40,s);
     // a friend that is turning over is lifted above the others, so it is seen whole
     const swim = s.guard ? 0.04 : Math.min(1,s.v/260), z = s.guard ? 260+i : s.finger||s.roll||s.spin3 ? 220 : s.floats ? 120+i : s.layer;
-    if(s.world){ s.place(s.x,s.y,s.h,s.size,d,swim,z,s.roll||s.spin3);
-      if(s.guard){ const [mx,my] = s.mid(); pivot.set(mx,my,z).applyQuaternion(s.guard.q); // turned about its own middle
-        s.obj.quaternion.copy(s.guard.q); s.obj.position.set(s.guard.x-pivot.x,s.guard.y-pivot.y,z-pivot.z);
-        s.keepX += s.guard.x-mx; s.keepY += s.guard.y-my; } }
-    else {
-      s.obj.position.set(s.x,s.y,s.hop?200:z); s.obj.scale.setScalar(s.size*(s.hop?1+0.45*Math.sin(Math.min(1,s.hop)*PI):1));
-      s.animate(d,swim,s);
+    if (s.world) {
+      if (s.guard) {
+        s.place(0,0,0,size,0,0,0,0,true);
+        s.obj.position.set(s.x,s.y,z);
+        s.obj.quaternion.copy(s.guard.q).multiply(q.setFromAxisAngle(Z,s.h));
+      } else {
+        s.place(s.x,s.y,s.h,size,d,swim,z,s.roll||s.spin3);
+      }
+    } else {
+      s.obj.position.set(s.x,s.y,s.hop?200:z);
+      s.obj.scale.setScalar(size*(s.hop?1+0.45*Math.sin(Math.min(1,s.hop)*PI):1));
+      s.animate(s.guard?.finger ? 0 : d,swim,s);
       if(s.kind==='star'){ s.spin = (s.spin??s.h)+(s.guard?0:d*(0.08+swim*1.5)); s.obj.rotation.set(0,0,s.spin); }
-      else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-s.size:s.size; }
+      else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-size:size; }
       else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn), 0, s.h); // lean, so the back is up on the screen
       show3d(s);
     }
     if(s.real) s.shade.visible = false;
     const off = s.floats ? 34 : 55;
     s.shade.position.set(s.x-off*0.45+Math.sin(turn)*off*0.5, s.y-off, -390+i*0.1);
-    s.shade.scale.set(s.len*s.size*(s.world?0.6:1.05), Math.max(s.len*0.34,s.wide*2)*s.size, 1); s.shade.rotation.z = s.upright?0:s.h;
+    s.shade.scale.set(s.len*size*(s.world?0.6:1.05), Math.max(s.len*0.34,s.wide*2)*size, 1); s.shade.rotation.z = s.upright?0:s.h;
   });
   // hint rings in the middle of the pool while no one is touching
   idle -= dt; if(idle<=0 && !fingers.size){ ripple(0,0,1); idle = 2.2; }
@@ -383,7 +527,7 @@ function restart(){
   all.forEach(s=>{ const [x,y,h] = START[s.name]; Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0, roll:0, spin3:0, turning:false});
     [s.x,s.y] = onShore(s.x,s.y); s.to = [s.x,s.y]; });
 }
-window.pool = {showPond:on=>{ water.visible = on; },all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,addRing,dropRing,
+window.pool = {showPond:on=>{ water.visible = on; },all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,addRing,dropRing,ringAll,
   get ringOn(){ return ringOn; }, set ringOn(v){ ringOn = v; if(!v){ fingers.clear(); all.forEach(s=>{ s.finger = null; dropRing(s); }); } },
   get gatherNext(){ return gatherNext; }, set gatherNext(v){ gatherNext = v; },
   get pace(){ return pace; }, set pace(v){ pace = v; },
