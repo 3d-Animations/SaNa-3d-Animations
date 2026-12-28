@@ -456,6 +456,7 @@ function snake(){
   let t = 0, tick = 0;
   return {name:'snake', obj:group, len:LEN, wide:30, speed:0.95, world:true, real:true,
     hit(x,y){ let best = 1e9; for(let i=0;i<trail.length;i+=3) best = Math.min(best,Math.hypot(trail[i].x-x,trail[i].y-y)); return best; },
+    mid(){ const p = trail[N>>1]; return p?[p.x,p.y]:null; },
     place(x,y,h,scale,dt,swim,z,roll=0){
       t += dt*(2+swim*7); water.value += dt/all;
       const gap = LEN*scale/N;
@@ -463,6 +464,7 @@ function snake(){
       trail[0].x = x; trail[0].y = y;
       for(let i=1;i<=N;i++){ const a = trail[i-1], b = trail[i] || (trail[i] = {x:a.x,y:a.y}), dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy)||1; b.x = a.x+dx/d*gap; b.y = a.y+dy/d*gap; }
       trail.length = N+1;
+      if(this.avoid) trail.forEach(p=>this.avoid(p));
       const line = trail.map((p,i)=>{ const q = trail[Math.max(0,i-1)], r = trail[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, w = Math.sin(t-i*0.19)*Math.min(1,i/17)*20*scale;
         return {x:p.x-(r.y-q.y)/d*w, y:p.y+(r.x-q.x)/d*w}; });
       for(let i=0;i<=N;i++){ const p = line[i], q = line[Math.max(0,i-1)], r = line[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, nx = -(r.y-q.y)/d, ny = (r.x-q.x)/d, u = i/N;

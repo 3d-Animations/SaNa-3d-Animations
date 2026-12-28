@@ -57,3 +57,7 @@ body.full #full{flex:0 0 44px;height:44px;opacity:.5;pointer-events:auto}
 @media (max-width:600px){#top{--w:38px;--h:40px;--tab:9px}#say{font-size:14px}#top i{font-size:16px;line-height:18px}}
 @media (max-height:500px){#top{--w:40px;--h:34px;--tab:9px;gap:3px}#say{font-size:13px;padding:1px 8px}#top button i{display:none}#sana img{width:20px;height:20px}#sana small{display:none}}
 @media (max-width:380px){#top{--w:36px;gap:3px}}
+
+/* guard ring tab */
+#ring{background:#d9e7ff}#ring[aria-pressed=true]{background:#ffd23f}
+#ring strong,#ring b{font-weight:800}

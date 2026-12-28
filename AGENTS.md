@@ -127,3 +127,9 @@ Layout rule added.
 
 ## Aqua Pool turning (V-0.34)
 - A dragged (held) friend turns over at an even rate set by the Speed tab: rolls (back, tummy), then spins (front, side, tail). Let go and it rights itself. Every new friend needs a painted tummy/underside.
+
+## Aqua Pool guard ring and speeds (V-0.35)
+- Speed tab: Slow 1/4, Medium 1/2, Normal 1, Fast 2 (each step double). It applies to everything that moves, held friends too.
+- Ring tab On: tap a friend to ring it, tap again to free it. Several at once. A ringed friend stays in one place, others cannot enter, water touches leave it alone.
+- Slide on a ringed friend to turn it in 3D; slide round the ring's edge to spin it. It keeps the angle until freed.
+- Ring tab Off, New and Demo remove every ring.

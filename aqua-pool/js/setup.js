@@ -22,11 +22,15 @@ $('steps').onclick = ()=>{ pool.soundOn = !pool.soundOn; soundButtons(); pool.bl
 soundButtons();
 
 // speed: equal steps, round and round
-const SPEEDS = [['Slow',0.625],['Medium',1],['Normal',1.6],['Fast',2.56]];
+const SPEEDS = [['Slow',0.25],['Medium',0.5],['Normal',1],['Fast',2]]; // each step is double the one before
 function setSpeed(n){ const [name,k] = SPEEDS[n]; pool.pace = k; $('pace').dataset.step = name; $('pace').querySelector('strong').textContent = name; }
-let speed = SPEEDS.findIndex(s=>s[0]===read('aquaSpeed')); if(speed<0) speed = 1;
+let speed = SPEEDS.findIndex(s=>s[0]===read('aquaSpeed')); if(speed<0) speed = 2;
 setSpeed(speed);
 $('pace').onclick = ()=>{ closeMenus(); speed = (speed+1)%SPEEDS.length; setSpeed(speed); keep('aquaSpeed',SPEEDS[speed][0]); };
+
+// Guard ring: on, a tap rings a friend; off, every ring goes and all swim freely
+function setRing(on){ pool.ringOn = on; $('ring').setAttribute('aria-pressed',on); $('ring').querySelector('strong').textContent = on?'On':'Off'; }
+$('ring').onclick = ()=>{ closeMenus(); stopDemo(); setRing(!pool.ringOn); pool.bloop(); };
 
 // full screen and tips
 const full = on=>{ document.body.classList.toggle('full',on); $('full').setAttribute('aria-pressed',on); closeMenus(); pool.fit(); };
@@ -76,7 +80,7 @@ function play(now){
 }
 $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
-  closeMenus(); pool.restart(); say.classList.remove('quiet'); say.classList.add('demoing');
+  closeMenus(); setRing(false); pool.restart(); say.classList.remove('quiet'); say.classList.add('demoing');
   $('demo').setAttribute('aria-pressed',true); $('demo').querySelector('b').textContent = 'Stop';
   demo = {last:performance.now()}; step(0); demo.frame = requestAnimationFrame(play);
 };
