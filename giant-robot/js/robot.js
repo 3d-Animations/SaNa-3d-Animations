@@ -144,6 +144,11 @@ let drag = null;
 const SPEEDS = [2.1,3.36,5.38,8.6], PACES = ['Slow','Medium','Normal','Fast'], MEDIUM = SPEEDS[1];
 const hero = {name:'robot', obj:robot, limbs, zones:{body:[body], joints:[dark], parts:[steel]}, mid:5, size:0.7, speed:MEDIUM, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
 const actors = [hero];
+const friendShelf = $('friends');
+const friendButtons = [...friendShelf.querySelectorAll('button[id^="pick-"]')];
+const friendName = button=>button.id.slice(5);
+const originalRoster = friendButtons.filter(button=>!button.dataset.robotAge);
+let roster = originalRoster, robotAge, starter = hero;
 hero.inner = new THREE.Group(); hero.inner.add(...robot.children); robot.add(hero.inner);
 let cur = hero, picked = false; // cur: the one the child plays with; picked: its rectangle is showing
 // from the feet to the middle of a character, following its tilt
@@ -343,11 +348,16 @@ function screenOf(v){
   camera.updateMatrixWorld(); const n = v.clone().project(camera);
   return [(n.x+1)/2*innerWidth,(1-n.y)/2*innerHeight];
 }
-const onRobot = (o,x,y,z)=>{ robot.updateMatrixWorld(true); return screenOf(o.localToWorld(new THREE.Vector3(x,y,z))); };
+const onRobot = (o,x,y,z)=>screenOf(o.localToWorld(new THREE.Vector3(x,y,z)));
 const onButton = id=>{ const r = $(id).getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; };
 function point([x,y]){ finger.hidden = false; finger.style.left = x+'px'; finger.style.top = y+'px'; }
 const wave = k=>Math.sin(k*Math.PI); // 0 -> 1 -> 0
-const chest = ()=>onRobot(robot,0,6,0.8);
+const chest = ()=>onRobot(demo.actor.obj,0,demo.actor.mid+1,0.8);
+const demoPart = (kind,index=0)=>demo.actor.limbs.filter(l=>l.userData.limb===kind)[index];
+const pointAtPart = (limb,x,y,z)=>{
+  const target = limb.userData.rest;
+  point(target ? onRobot(limb,...target.toArray()) : onRobot(limb,x,y,z));
+};
 // each step: words, seconds, what happens (k runs from 0 to 1)
 const STEPS = [
   ['\u{1F446} Tap a spot and I walk there', 4, k=>{
@@ -357,21 +367,25 @@ const STEPS = [
     if(!demo.once){ demo.once = true; walkTo(innerWidth*0.25,innerHeight*0.9); }
     if(k<0.4) finger.hidden = true; else { stopWalk(); point(chest()); } }],
   ['\u270B Slide my body to move me anywhere', 4, k=>{
-    if(!demo.once){ demo.once = true; robot.rotation.set(0,0,0); demo.from = robot.position.clone(); }
-    robot.position.set(demo.from.x+3*wave(k), demo.from.y+1*wave(k), demo.from.z); place(); point(chest()); }],
+    const actor = demo.actor;
+    if(!demo.once){ demo.once = true; actor.obj.rotation.set(0,actor.turned||0,0); demo.from = actor.obj.position.clone(); }
+    actor.obj.position.set(demo.from.x+3*wave(k), demo.from.y+1*wave(k), demo.from.z); place(); point(chest()); }],
   ['\u{1F4AA} Slide my arm to move it', 3, k=>{
-    arms[1].rotation.set(0,0,2.3*wave(k)); point(onRobot(arms[1],1.27,-2.27,0)); }],
+    const arm = demoPart('arm',1);
+    arm.rotation.set(0,0,2.3*wave(k)); pointAtPart(arm,1.27,-2.27,0); }],
   ['\u{1F642} Slide my head to turn it', 3, k=>{
-    head.rotation.set(0,Math.sin(k*Math.PI*2),0); point(onRobot(head,Math.sin(k*Math.PI*2),1,1)); }],
+    const head = demoPart('head');
+    head.rotation.set(0,Math.sin(k*Math.PI*2),0); pointAtPart(head,Math.sin(k*Math.PI*2),1,1); }],
   ['\u{1F9B5} Slide my leg to kick', 3, k=>{
-    const leg = limbs.filter(l=>l.userData.limb==='leg')[1];
-    leg.rotation.set(-0.8*wave(k),0,0.5*wave(k)); point(onRobot(leg,0.27,-3.73,0.3)); }],
+    const leg = demoPart('leg',1);
+    leg.rotation.set(-0.8*wave(k),0,0.5*wave(k)); pointAtPart(leg,0.27,-3.73,0.3); }],
   ['\u{1F504} Slide the empty space to spin me', 3, k=>{
     turn((k-demo.last)*Math.PI*2,0); point([innerWidth*(0.12+0.25*k),innerHeight*0.6]); }],
   ['\u{1F3A8} Body, Joints and Parts change colours', 3, k=>{
-    setColour(hero,'body',1+Math.floor(k*3.99)); point(onButton('cbody')); }],
+    setColour(demo.actor,'body',1+Math.floor(k*3.99)); point(onButton('cbody')); }],
   ['\u{1F465} Drag a friend from the top row', 4, k=>{
-    const [x,y] = onButton('pick-tiger'), t = Math.min(1,k*1.4);
+    const button = roster.find(friend=>friend.id==='pick-tiger') || roster[0];
+    const [x,y] = onButton(button.id), t = Math.min(1,k*1.4);
     point([x+(innerWidth*0.75-x)*t, y+(innerHeight*0.8-y)*t]); }],
   ['\u2795 Tap me, then pull a corner to resize', 3, ()=>point(chest())],
   ['\u{1F6B6} Speed: Slow, Medium, Normal, Fast', 3, ()=>point(onButton('pace'))],
@@ -393,12 +407,12 @@ function playDemo(dt){
   demo.last = k;
   if(k<1) return;
   if(demo.step===STEPS.length-1){ stopDemo(); return; }
-  stopWalk(); limbs.forEach(l=>l.rotation.set(0,0,0));
+  stopWalk(); demo.actor.limbs.forEach(l=>l.rotation.set(0,0,0));
   showStep(demo.step+1);
 }
 function stopDemo(){
   if(!demo) return;
-  setColour(hero,'body',demo.colour); demo = null;
+  setColour(demo.actor,'body',demo.colour); demo = null;
   finger.hidden = true; words.textContent = allTips;
   actors.forEach(a=>{ a.obj.visible = a.blob.visible = a.on; });
   $('say').classList.remove('demoing'); $('demo').setAttribute('aria-pressed',false);
@@ -408,8 +422,8 @@ $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
   closeMenus(); tipOff(); setRoam(null); setPicked(false);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
-  hero.on = true; hero.obj.visible = hero.blob.visible = true; select(hero); marks(); resetRobot();
-  demo = {colour:hero.pick.body}; showStep(0);
+  starter.on = true; starter.obj.visible = starter.blob.visible = true; select(starter); marks(); resetRobot();
+  demo = {actor:starter,colour:starter.pick.body}; showStep(0);
   $('say').classList.remove('quiet'); $('say').classList.add('demoing');
   $('demo').setAttribute('aria-pressed',true); $('demo').textContent = 'Stop demo';
 };
@@ -427,11 +441,13 @@ function resetRobot(){
   place();
 }
 // New: friends go home to the row, the robot starts again
-$('new').onclick = ()=>{
-  stopDemo(); setRoam(null); actors.slice(1).forEach(a=>leave(a));
-  hero.on = true; hero.obj.visible = hero.blob.visible = true;
-  select(hero); setPicked(false); setSize(0.7); marks(); resetRobot();
-};
+function resetRound() {
+  stopDemo(); setRoam(null);
+  actors.filter(a=>a!==starter).forEach(leave);
+  starter.on = true; starter.obj.visible = starter.blob.visible = true;
+  select(starter); setPicked(false); setSize(0.7); marks(); resetRobot();
+}
+$('new').onclick = resetRound;
 
 // Walk: touch a point and the chosen one turns to it and walks there
 const floorPlane = new THREE.Plane(new THREE.Vector3(0,1,0),0), spot = new THREE.Vector3();
@@ -562,6 +578,7 @@ const VOICES = {
   bee:['sawtooth',[[210,260,0,.18],[260,200,.18,.18],[220,270,.36,.2]]],
   kitty:['triangle',[[800,1150,0,.16],[1150,650,.16,.3]]],
   guard:['triangle',[[440,660,0,.1],[660,880,.12,.14]]], dino:['sawtooth',[[120,70,0,.3],[90,60,.28,.35]]],
+  'armored-dino':['triangle',[[180,120,0,.2],[140,85,.22,.25]]],
 };
 let audio = null, soundOn = true;
 try{ soundOn = localStorage.getItem('robotSound')!=='off'; }catch(e){}
@@ -644,6 +661,7 @@ const GAITS = {
   kitty:{pace:1.2, beat:1.5, step:['sine',[[1500,1900,0,.05],[1900,1500,.08,.05]]], say:[1.6,1,['Mew, mew!','Purr, purr, play with me!']]},
   guard:{pace:1.15, beat:1, step:['square',[[660,660,0,.04],[990,990,.06,.04]]], say:[0.9,1,['Gold Guard on the way!','Ready to help!']]},
   dino: {pace:0.8, beat:0.75, step:['sawtooth',[[80,40,0,.32],[55,35,.1,.24]]], say:[0.6,0.85,['Raaar! Dino Bot is here!','Big feet, stomp, stomp!']]},
+  'armored-dino': {pace:0.84, beat:0.79, step:['triangle',[[108,55,0,.23],[152,76,.07,.16]]], say:[0.83,0.9,['Hello, I am Armored Dino!','Watch my tail sway when I stomp!']]},
 };
 const gait = a=>GAITS[a.name] || GAITS.robot;
 let lastStep = 0, lastWords = 0, stepper = null, stepUntil = 0, lastStepper = -1;
@@ -706,7 +724,7 @@ function style(a){
   if(a.name==='bee'){ body.position.y = s*0.3; body.rotation.x = 0.2;                            // buzz
     a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*Math.sin(a.stride*2)*0.7,l.userData.side*Math.sin(a.stride*2)*0.2); }); }
   if(a.name==='guard'){ body.position.y = up*0.35; body.rotation.x = 0.12; arms.forEach(h=>h.rotation.x *= 1.6); } // run
-  if(a.name==='dino'){ body.position.y = up*up*0.45; body.rotation.z = s*0.08; arms.forEach(h=>h.rotation.x *= 0.6); } // stomp
+  if(a.name==='dino' || a.name==='armored-dino'){ body.position.y = up*up*0.45; body.rotation.z = s*0.08; arms.forEach(h=>h.rotation.x *= 0.6); } // stomp
   if(a.name==='vine'){ body.position.y = up*1.1; body.rotation.y = s*0.25; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*(0.6+up*0.8)); } // skip
 }
 
@@ -816,9 +834,9 @@ $('reset').onclick = arrange;
 // All: every friend that is not on the land yet comes at once, and each stands in its own place
 $('all').onclick = ()=>{
   stopDemo(); closeMenus();
-  const coming = actors.filter(a=>!a.clone && !actors.some(o=>o.name===a.name && o.on));
+  const coming = roster.map(button=>byName(friendName(button))).filter(a=>!actors.some(o=>o.name===a.name && o.on));
   coming.slice(0,Math.max(0,MOST-actors.filter(a=>a.on).length)).forEach(a=>{ a.on = true; a.obj.visible = a.blob.visible = true; });
-  marks(); arrange(); select(cur.on ? cur : hero);
+  marks(); arrange(); select(cur.on ? cur : starter);
   actors.forEach(a=>{ if(a.on){ a.hello = 1.4; a.from = null; } }); // everyone waves, with one cheer
   sound('vine');
 };
@@ -880,7 +898,7 @@ function leave(a){
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
   if(a.clone){
     scene.remove(a.obj,a.blob,a.ring); a.mats.forEach(m=>m.dispose()); actors.splice(actors.indexOf(a),1);
-    if(cur===a) select(hero);
+    if(cur===a) select(starter);
   }
   marks();
 }
@@ -888,13 +906,14 @@ function leave(a){
 function overRow(x,y){ return y<$('top').getBoundingClientRect().bottom+6; }
 
 // drag a thumbnail down onto the land (or just tap it)
-document.querySelectorAll('#friends button').forEach(btn=>{
-  // the first of this kind on the land, or else the original waiting in the row
-  const mine = ()=>actors.find(o=>o.name===btn.id.slice(5) && o.on) || byName(btn.id.slice(5));
+friendButtons.forEach(btn=>{
+  // The first of this kind on the land, or else the original waiting in the row.
+  const name = friendName(btn);
+  const mine = ()=>actors.find(o=>o.name===name && o.on) || byName(name);
   let from = null, ghost = null;
   const done = ()=>{ if(ghost) ghost.remove(); ghost = from = null; };
   btn.onpointerdown = e=>{
-    if(from) return;
+    if(from || btn.hidden) return;
     closeMenus(); tipOff(); from = {id:e.pointerId, x:e.clientX, y:e.clientY}; btn.setPointerCapture(e.pointerId);
   };
   btn.onpointermove = e=>{
@@ -911,10 +930,27 @@ document.querySelectorAll('#friends button').forEach(btn=>{
     done();
     if(dragged){ if(!overRow(x,y)){ enter(a,x,y); if(flies(a) && y<innerHeight*0.6){ a.obj.position.copy(airAt(x,y,a)); place(a); } } }
     else if(a.on){ select(a); setPicked(true); sayHello(a); }
-    else { const i = actors.indexOf(a); enter(a,innerWidth*[0.5,0.18,0.82,0.3,0.72,0.1,0.9,0.4,0.62,0.7,0.26,0.58,0.06,0.34][i],innerHeight*[0.86,0.85,0.85,0.95,0.95,0.93,0.93,0.82,0.82,0.86,0.66,0.93,0.82,0.95][i]); }
+    else {
+      const i = roster.indexOf(btn);
+      if (i<0) return;
+      const x = [0.5,0.18,0.82,0.3,0.72,0.1,0.9,0.4,0.62,0.7,0.26,0.58,0.06,0.34][i] ?? (i+1)/(roster.length+1);
+      const y = [0.86,0.85,0.85,0.95,0.95,0.93,0.93,0.82,0.82,0.86,0.66,0.93,0.82,0.95][i] ?? 0.86;
+      enter(a,innerWidth*x,innerHeight*y);
+    }
   };
   btn.onpointercancel = done;
-  btn.onclick = e=>{ const a = mine(); if(!e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
+  btn.onclick = e=>{ const a = mine(); if(!btn.hidden && !e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
+});
+
+friendShelf.addEventListener('robot-age-change',event=>{
+  if (event.detail===robotAge) return;
+  const wasInitial = robotAge===undefined;
+  robotAge = event.detail;
+  const ageFriends = friendButtons.filter(button=>button.dataset.robotAge===robotAge);
+  roster = ageFriends.length ? ageFriends : originalRoster;
+  for (const button of friendButtons) button.hidden = !roster.includes(button);
+  starter = byName(friendName(roster[0]));
+  if (!wasInitial || starter!==hero) resetRound();
 });
 
 function wheel(angle){
