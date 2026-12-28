@@ -10,12 +10,14 @@
 <link rel="icon" href="../assets/app-192.png">
 <link rel="stylesheet" href="../app.css">
 <link rel="stylesheet" href="css/pool.css">
+<link rel="stylesheet" href="../common-controls.css">
+<link rel="stylesheet" href="../book-shell.css">
 </head>
-<body data-playing="1">
+<body class="book-shell aqua-shell" data-playing="1">
 <div id="scene" hidden></div>
 <header id="top">
-<a id="home" class="tab" href="../index.html#books" aria-label="Home: all the books">&#127968;</a>
-<div class="drop tab"><button id="bgbtn" aria-label="Upload or choose a background image" aria-expanded="false" aria-controls="bgs"><b>Upload<br>Image</b></button>
+<a id="home" href="../index.html#books" aria-label="Home: all the books">&#127968;</a>
+<div class="drop"><button id="bgbtn" aria-label="Upload or choose a background image" aria-expanded="false" aria-controls="bgs"><b>Upload<br>Image</b></button>
 <div id="bgs" class="menu" hidden>
 <label class="own">Upload image<input type="file" id="file" accept="image/*"></label>
 <button id="pondbg">&#128167; Pond</button>
@@ -24,13 +26,14 @@
 <button id="space">&#127775; Sky</button>
 <div id="mine"></div>
 </div></div>
-<span class="livev tab wide" role="status"></span>
-<button id="update" class="upd tab wide" data-label="&#8635; Update"><i class="ring"></i><span class="lbl">&#8635; Update</span></button>
-<div class="drop tab"><button id="howbtn" aria-expanded="false" aria-controls="how"><b>How to<br>Play &#9662;</b></button>
+<span class="livev" role="status"></span>
+<button id="update" class="upd" data-label="&#8635; Update"><i class="ring"></i><span class="lbl">&#8635; Update</span></button>
+<div class="drop"><button id="howbtn" aria-expanded="false" aria-controls="how"><b>How to Play &#9662;</b></button>
 <ul id="how" class="menu" hidden>
 <li>&#128032; Touch a friend and drag: only that one follows, and it turns round to show its back, tummy and front. Speed sets how fast it turns</li>
-<li>&#11093; Ring On: tap a friend to guard it in a ring. Slide on it to turn it any way, round the edge to spin it. Tap again, or Ring Off, to let it go</li>
-<li>&#128167; Tap the water: everyone goes to the shore</li>
+<li>&#11093; Ring On: tap a friend to give it a moving guard ring. Slide on its body to see every side. Tap its body again to let it go</li>
+<li>&#11093; Ring All gives each friend its own ring. Ring Off lets everyone go</li>
+<li>&#128167; Tap the water: free friends go to the shore</li>
 <li>&#128167; Tap again: everyone gathers where you tap; hold and slide to lead them all</li>
 <li>&#129295; Pinch: hold a friend, use a second finger to make it bigger or smaller</li>
 <li>&#128168; Speed: Slow, Medium, Normal, Fast</li>
@@ -39,19 +42,19 @@
 <li>&#127748; Upload Image: use your own picture as the background</li>
 <li>&#128266; Sound: music and water sounds</li>
 </ul></div>
-<button id="full" class="tab" aria-label="Full screen" aria-pressed="false"><span></span></button>
-<button id="sana" class="tab" aria-label="Show or hide SaNa's tips"><img src="../assets/puppy.png" alt=""><small>SaNa</small></button>
-<i class="br"></i>
-<button id="demo" class="tab" aria-pressed="false"><i>&#128070;</i><b>Demo</b></button>
-<button id="new" class="tab"><i>&#8635;</i><b>New</b></button>
-<button id="pace" class="tab" aria-label="Speed" data-step="Medium"><b>Speed</b><strong>Medium</strong></button>
-<button id="ring" class="tab" aria-label="Guard ring" aria-pressed="false"><b>&#11093; Ring</b><strong>Off</strong></button>
-<div class="drop tab"><button id="sound" aria-label="Sounds" aria-expanded="false" aria-controls="sounds"><i>&#128266;</i><b>Sound</b></button>
+<button id="full" aria-label="Full screen" aria-pressed="false"><span></span></button>
+<button id="sana" aria-label="Show or hide SaNa's tips"><img src="../assets/puppy.png" alt=""><small>SaNa</small></button>
+<button id="demo" aria-pressed="false"><i>&#128070;</i><b>Demo</b></button>
+<button id="new"><i>&#8635;</i><b>New</b></button>
+<button id="pace" data-step="Medium"><b>Speed</b><strong>Medium</strong></button>
+<button id="ring" aria-pressed="false"><b>&#11093; Ring</b><strong>Off</strong></button>
+<button id="ring-all" type="button"><b>Ring All</b></button>
+<div class="drop"><button id="sound" aria-label="Sounds" aria-expanded="false" aria-controls="sounds"><i>&#128266;</i><b>Sound</b></button>
 <div id="sounds" class="menu" hidden>
 <button id="music">&#127925; Music</button>
 <button id="steps">&#128167; Water sounds</button>
 </div></div>
-<div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128032; Touch a friend and drag: only that one follows, and it turns round to show all sides. &#11093; Ring On: tap a friend to guard it, then slide to turn it. &#128167; Tap the water: everyone goes to the shore. Tap again: everyone gathers there. &#129295; Pinch a friend to make it bigger or smaller. &#127748; Upload Image gives a new background.</span></div></div>
+<div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128032; Touch a friend and drag: only that one follows, and it turns round to show all sides. &#11093; Ring On: tap a friend to give it a moving ring. Slide on its body to turn it. Ring All gives everyone a ring. &#128167; Tap the water: everyone goes to the shore. Tap again: everyone gathers there. &#129295; Pinch a friend to make it bigger or smaller. &#127748; Upload Image gives a new background.</span></div></div>
 </header>
 <script src="../version.js"></script>
 <script src="../giant-robot/js/three.min.js"></script>
@@ -61,5 +64,9 @@
 <script src="../app.js"></script>
 <script src="../books.js"></script>
 <script src="../nav.js"></script>
+<script src="../shell-settings.js"></script>
+<script src="../shell-icons.js"></script>
+<script src="../controls-guide.js"></script>
+<script src="../book-shell.js"></script>
 </body>
 </html>
