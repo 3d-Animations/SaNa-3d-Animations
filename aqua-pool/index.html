@@ -14,7 +14,9 @@
 <link rel="stylesheet" href="../book-shell.css">
 </head>
 <body class="book-shell aqua-shell" data-playing="1">
+<div id="pond-opening" role="status"><span>Opening Aqua Pool…</span></div>
 <div id="scene" hidden></div>
+<canvas id="pool-canvas"></canvas>
 <header id="top">
 <a id="home" href="../index.html#books" aria-label="Home: all the books">&#127968;</a>
 <div class="drop"><button id="bgbtn" aria-label="Upload or choose a background image" aria-expanded="false" aria-controls="bgs"><b>Upload<br>Image</b></button>
@@ -56,11 +58,11 @@
 </div></div>
 <div id="say" aria-label="Tips"><div id="words"><span>Hello, little explorer! &#128032; Touch a friend and drag: only that one follows, and it turns round to show all sides. &#11093; Ring On: tap a friend to give it a moving ring. Slide on its body to turn it. Ring All gives everyone a ring. &#128167; Tap the water: everyone goes to the shore. Tap again: everyone gathers there. &#129295; Pinch a friend to make it bigger or smaller. &#127748; Upload Image gives a new background.</span></div></div>
 </header>
+<script defer src="../giant-robot/js/three.min.js"></script>
+<script defer src="js/swimmers.js"></script>
+<script defer src="js/pool.js"></script>
+<script defer src="js/setup.js"></script>
 <script src="../version.js"></script>
-<script src="../giant-robot/js/three.min.js"></script>
-<script src="js/swimmers.js"></script>
-<script src="js/pool.js"></script>
-<script src="js/setup.js"></script>
 <script src="../app.js"></script>
 <script src="../books.js"></script>
 <script src="../nav.js"></script>
