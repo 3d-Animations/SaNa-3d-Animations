@@ -2,6 +2,25 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#4fb3bd;font-family:"Trebuchet MS",sans-serif;font-weight:bold;color:#14363a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 canvas{display:block;position:fixed;left:0;z-index:1;touch-action:none}
 #scene{position:fixed;left:0;right:0;bottom:0;background:center/cover no-repeat}
+/* Show the pond while the 3D scene opens, with the final controls mounted in their own rows. */
+body.aqua-shell:not(.book-shell-ready) #top{visibility:hidden}
+body.aqua-shell:not(.pond-ready) #pool-canvas{visibility:hidden}
+#pond-opening{
+  position:fixed;inset:0;display:grid;place-items:center;isolation:isolate;
+  overflow:hidden;background:#78b5b7;pointer-events:none
+}
+#pond-opening::before{
+  content:'';position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(#234a4533,#234a4533),url("../assets/pool.webp") center/cover
+}
+#pond-opening span{
+  padding:7px 14px;border-radius:12px;background:#e5eee0;color:#214438
+}
+@media (orientation:portrait){
+  #pond-opening::before{
+    inset:50% auto auto 50%;width:100dvh;height:100vw;transform:translate(-50%,-50%) rotate(90deg)
+  }
+}
 [hidden]{display:none!important}
 button{font:inherit;cursor:pointer;margin:0;border:2px solid #0002;border-radius:14px;color:#14363a;background:#fff;box-shadow:0 2px 0 #0002;padding:2px}
 #top{--w:56px;--h:52px;--tab:12px;position:fixed;top:0;left:0;right:0;z-index:5;display:flex;flex-wrap:wrap;gap:4px;padding:4px;padding-top:calc(4px + env(safe-area-inset-top));background:#dbeff2;border-bottom:2px solid #c9b98f;box-sizing:border-box}
