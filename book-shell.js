@@ -80,12 +80,13 @@
       button.setAttribute('aria-checked',String(active));
       button.tabIndex = active ? 0 : -1;
     }
+    if (friends) friends.dispatchEvent(new CustomEvent('robot-age-change',{detail:selected}));
   }
   function pickAge(button) {
     if (button.getAttribute('aria-checked') === 'true') return;
     try { localStorage.setItem('sana3dAge',button.dataset.age); } catch { return; }
     paintAge();
-    nativeNew.click();
+    if (!robot) nativeNew.click();
   }
   for (const button of ageOptions) button.addEventListener('click',()=>pickAge(button));
   ages.addEventListener('keydown',event=>{
