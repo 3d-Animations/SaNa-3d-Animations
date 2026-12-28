@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="../game-input-guard.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="../manifest.webmanifest">
@@ -19,7 +20,7 @@
 <header id="top">
 <div id="head">
 <a class="round" href="../index.html#books" aria-label="Home: all the books">&#127968;</a>
-<div class="drop"><button id="bgbtn" aria-label="Upload or choose a background image" aria-expanded="false" aria-controls="bgs"><b>Upload<br>Image</b></button>
+<div class="drop"><button id="bgbtn" aria-label="Theme" aria-expanded="false" aria-controls="bgs"><b>Theme</b></button>
 <div id="bgs" hidden>
 <label class="own">Upload image<input type="file" id="file" accept="image/*"></label>
 <button id="meadow">&#127807; Meadow</button>
@@ -49,7 +50,7 @@
 <li>&#128260; Slide the empty space: spin it all the way round</li>
 <li>&#128101; Drag a friend from the top row onto the land</li>
 <li>&#8596; Back and Front: go to the book before or after. &#127968; shows all the books</li>
-<li>&#127748; Upload Image: use your own picture as the background</li>
+<li>&#127748; Theme: choose a background or upload your own picture</li>
 <li>&#128101; All Friends: every friend comes at once, each in its own place</li>
 <li>&#129413; Eagle, Sky Sana and Bee fly anywhere: tap high up, and they turn when something is in the way</li>
 <li>&#9635; Tap a friend: pull a corner to resize, tap outside or wait 3 seconds to set</li>
@@ -76,6 +77,7 @@
 <button id="pick-guard" aria-label="Gold Guard" aria-pressed="false"><img src="assets/friends/guard-thumb.webp" alt="" draggable="false"></button>
 <button id="pick-dino" aria-label="Dino Bot" aria-pressed="false"><img src="assets/friends/dino-thumb.webp" alt="" draggable="false"></button>
 <button id="pick-kitty" aria-label="Kitty" aria-pressed="false"><img src="assets/friends/kitty-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-armored-dino" data-robot-age="3" type="button" aria-label="Armored Dino" aria-pressed="false" hidden><img src="assets/friends/armored-dino-thumb.webp" alt="" draggable="false"></button>
 </div>
 <button id="demo">&#128070; Demo</button>
 <button id="new">&#8634; New</button>
@@ -102,6 +104,7 @@
 <div id="tip" role="status" hidden></div>
 <script src="../version.js"></script>
 <script src="js/three.min.js"></script>
+<script src="js/armored-dino.js"></script>
 <script src="js/friends.js"></script>
 <script src="js/robot.js"></script>
 <script src="js/install.js"></script>
