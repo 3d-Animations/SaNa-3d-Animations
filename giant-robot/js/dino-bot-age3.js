@@ -144,16 +144,74 @@ const DinoBotAge3 = (() => {
     for (const side of [-1,1]) {
       const shoulder = add('arm'+side,'arm',trunk,side*0.181,0.741,0.15,[side*0.065,-0.2,0.015]);
       const elbow = add('elbow'+side,'elbow',shoulder,side*0.245,0.615,0.148,[side*0.001,-0.13,0.035]);
-      add('wrist'+side,'wrist',elbow,side*0.24,0.477,0.197,[-side*0.016,-0.05,0.018]);
+      add('wrist'+side,'wrist',elbow,side*0.248,0.477,0.197,[-side*0.016,-0.05,0.018]);
       const hip = add('leg'+side,'leg',trunk,side*0.103,0.448,0.186,[side*0.025,-0.37,-0.025]);
       add('knee'+side,'knee',hip,side*0.116,0.254,0.174,[side*0.018,-0.22,0.004]);
     }
     return {bones,limbs,lookup};
   }
 
+  const shoulderSeam = 0.72;
+
+  function separateArms(geometry) {
+    const positions = geometry.attributes.position;
+    const edges = geometry.index.array;
+    const groups = Uint32Array.from({length:positions.count},(_,i)=>i);
+    const seamVertices = new Map();
+
+    function root(i) {
+      while (i!==groups[i]) {
+        groups[i] = groups[groups[i]];
+        i = groups[i];
+      }
+      return i;
+    }
+
+    function connect(a,b) {
+      if (positions.getY(a)<=shoulderSeam && positions.getY(b)<=shoulderSeam) {
+        groups[root(a)] = root(b);
+      }
+    }
+
+    // Weld duplicate vertices across texture seams. Below the shoulder, each
+    // arm is a separate surface from the flank and thigh beside it.
+    for (let i=0;i<positions.count;i++) {
+      if (positions.getY(i)>shoulderSeam) continue;
+      const key = [positions.getX(i),positions.getY(i),positions.getZ(i)]
+        .map(value=>Math.round(value*1e6)).join('/');
+      if (seamVertices.has(key)) connect(i,seamVertices.get(key));
+      else seamVertices.set(key,i);
+    }
+    for (let i=0;i<edges.length;i+=3) {
+      connect(edges[i],edges[i+1]);
+      connect(edges[i+1],edges[i+2]);
+      connect(edges[i+2],edges[i]);
+    }
+
+    function nearestGroup(x,y,z) {
+      let nearest = 0, distance = Infinity;
+      for (let i=0;i<positions.count;i++) {
+        const delta = (positions.getX(i)-x)**2+(positions.getY(i)-y)**2+(positions.getZ(i)-z)**2;
+        if (delta<distance) { nearest = i; distance = delta; }
+      }
+      return root(nearest);
+    }
+    const forearms = new Set([-1,1].map(side=>nearestGroup(side*0.235,0.42,0.215)));
+    const torso = nearestGroup(0,0.53,0.235);
+    return Uint8Array.from(groups,(_,i)=>{
+      if (positions.getY(i)>shoulderSeam) return 0;
+      const surface = root(i);
+      if (forearms.has(surface)) return 1;
+      // Small disconnected bolts and trim follow the lower arm they sit on.
+      return Number(surface!==torso && Math.abs(positions.getX(i))>0.18
+        && positions.getY(i)>0.395 && positions.getZ(i)>0.075);
+    });
+  }
+
   function applyWeights(geometry,lookup) {
     if (geometry.hasAttribute('skinIndex')) return;
     const points = geometry.attributes.position;
+    const arms = separateArms(geometry);
     const indices = new Uint16Array(points.count*4);
     const weights = new Float32Array(points.count*4);
     for (let i=0;i<points.count;i++) {
@@ -161,10 +219,11 @@ const DinoBotAge3 = (() => {
       const side = x<0 ? -1 : 1;
       const head = smooth(y,0.789,0.867);
       const tail = (1-head)*(1-smooth(z,-0.114,0.105))*(1-smooth(y,0.49,0.60));
-      const arm = (1-head-tail)*smooth(ax,y>0.64 ? 0.12 : 0.152,y>0.64 ? 0.22 : 0.198)*smooth(y,0.395,0.486);
+      const shoulder = smooth(ax,0.12,0.22);
+      const arm = (1-head-tail)*T.MathUtils.lerp(arms[i],shoulder,smooth(y,0.685,shoulderSeam));
       const leg = (1-head-tail-arm)*(1-smooth(y,0.377,0.488));
       const elbow = 1-smooth(y,0.57,0.654);
-      const wrist = 1-smooth(y,0.446,0.508);
+      const wrist = 1-smooth(y,0.458,0.495);
       const knee = 1-smooth(y,0.214,0.278);
       const influences = [
         ['head',head],['tail',tail],['trunk',1-head-tail-arm-leg],
@@ -225,6 +284,7 @@ const DinoBotAge3 = (() => {
     const face = asset.decoration.clone(true);
     face.position.copy(lookup.head.at).negate();
     lookup.head.bone.add(face);
+    const drop = settleDinoStance(model,limbs);
     function hitLimb(hit) {
       if (hit.object!==mesh || !hit.face) return null;
       const totals = new Float32Array(bones.length);
@@ -246,10 +306,11 @@ const DinoBotAge3 = (() => {
         const swivel = name => lookup[name+side].bone.rotation;
         swivel('elbow').x = -Math.abs(swivel('arm').x)*0.62-Math.abs(swivel('arm').z)*0.18;
         swivel('wrist').x = Math.abs(swivel('elbow').x)*0.25;
-        swivel('knee').x = Math.max(0,-swivel('leg').x)*0.75;
+        const leg = lookup['leg'+side].bone, knee = lookup['knee'+side].bone;
+        knee.rotation.x = knee.userData.restPitch+Math.max(0,leg.userData.restPitch-leg.rotation.x)*0.75;
       }
     }
-    return {inner,limbs,zones,mid:4.9,turned:0.43,hitLimb,setPaint,flex,
+    return {inner,limbs,zones,mid:4.9-drop,turned:0.43,hitLimb,setPaint,flex,
       cloneModel:create,disposeModel:()=>{ mesh.skeleton.dispose(); material.dispose(); }};
   }
   return {load,create};
