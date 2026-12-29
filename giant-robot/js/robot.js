@@ -216,6 +216,7 @@ function hitAt(x,y){
       if(!limb && o.userData.limb) limb = o;
       actor = actor || onLand.find(a=>a.obj===o);
     }
+    limb = limb || actor?.hitLimb?.(hit);
     return {actor, limb, body:!limb};
   }
   return {};
@@ -243,14 +244,21 @@ function pointPart(l,x,y){
   const rest = l.userData.rest ? l.userData.rest.clone()
              : l.userData.limb==='arm' ? new THREE.Vector3(Math.sign(l.position.x)*1.27,-2.27,0)
              : new THREE.Vector3(Math.sign(l.position.x)*0.27,-3.73,0);
-  const reach = Math.max(20,at.distanceTo(toPx(joint.clone().add(new THREE.Vector3(0,rest.length()*cur.size,0)))));
+  const reach = Math.max(20,at.distanceTo(toPx(joint.clone().add(new THREE.Vector3(0,rest.length()*(l.isBone ? l.getWorldScale(new THREE.Vector3()).y : cur.size),0)))));
   const sx = x-at.x, sy = at.y-y, far = Math.hypot(sx,sy);
   if(l.userData.limb==='head'){
     l.rotation.set(clamp(-Math.atan2(sy,reach),-0.6,0.6), clamp(Math.atan2(sx,reach)-Math.atan2(2*(cur.obj.quaternion.x*cur.obj.quaternion.z+cur.obj.quaternion.w*cur.obj.quaternion.y),1-2*(cur.obj.quaternion.x**2+cur.obj.quaternion.y**2)),-1.4,1.4), 0);
     return;
   }
   const n = far/reach, a = Math.min((Math.min(n,1)+Math.max(0,n-2.5))*Math.PI/2,Math.PI*0.83), k = far ? Math.sin(a)/far : 0;
-  const dir = new THREE.Vector3(sx*k,sy*k,Math.cos(a)).applyQuaternion(cur.obj.quaternion.clone().invert());
+  if(l.isBone && ['knee','elbow','wrist'].includes(l.userData.limb)){
+    const limit = {knee:[0,1.2],elbow:[-1.25,0],wrist:[-0.65,0.65]}[l.userData.limb];
+    const direction = l.userData.limb==='knee' ? -1 : 1;
+    l.rotation.x = clamp(direction*sy/reach,...limit);
+    return;
+  }
+  const basis = l.isBone ? l.parent.getWorldQuaternion(new THREE.Quaternion()) : cur.obj.quaternion.clone();
+  const dir = new THREE.Vector3(sx*k,sy*k,Math.cos(a)).applyQuaternion(basis.invert());
   l.quaternion.setFromUnitVectors(rest.normalize(),dir.normalize());
 }
 
@@ -441,11 +449,14 @@ function resetRobot(){
   place();
 }
 // New: friends go home to the row, the robot starts again
+function dinoStageSize(){ return innerHeight<=420 && innerWidth<=700 && innerWidth>innerHeight ? 0.5 : 0.7; }
 function resetRound() {
   stopDemo(); setRoam(null);
   actors.filter(a=>a!==starter).forEach(leave);
   starter.on = true; starter.obj.visible = starter.blob.visible = true;
-  select(starter); setPicked(false); setSize(0.7); marks(); resetRobot();
+  select(starter); setPicked(false);
+  if(starter.name==='dino-age3') starter.defaultStageSize = dinoStageSize();
+  setSize(starter.defaultStageSize ?? 0.7); marks(); resetRobot();
 }
 $('new').onclick = resetRound;
 
@@ -550,6 +561,7 @@ function step(a,dt){
     else if(kind==='wing') l.rotation.set(0,l.userData.side*swing*1.4,0);
   });
   style(a);
+  a.flex?.();
   if(Math.floor(a.stride/Math.PI)!==before) footfall(a);
   place(a);
   a.calm = Math.max(0,(a.calm||0)-dt); // just turned: give it a moment to fly clear
@@ -578,7 +590,7 @@ const VOICES = {
   bee:['sawtooth',[[210,260,0,.18],[260,200,.18,.18],[220,270,.36,.2]]],
   kitty:['triangle',[[800,1150,0,.16],[1150,650,.16,.3]]],
   guard:['triangle',[[440,660,0,.1],[660,880,.12,.14]]], dino:['sawtooth',[[120,70,0,.3],[90,60,.28,.35]]],
-  'armored-dino':['triangle',[[180,120,0,.2],[140,85,.22,.25]]],
+  'dino-age3':['triangle',[[180,120,0,.2],[140,85,.22,.25]]],
 };
 let audio = null, soundOn = true;
 try{ soundOn = localStorage.getItem('robotSound')!=='off'; }catch(e){}
@@ -661,7 +673,7 @@ const GAITS = {
   kitty:{pace:1.2, beat:1.5, step:['sine',[[1500,1900,0,.05],[1900,1500,.08,.05]]], say:[1.6,1,['Mew, mew!','Purr, purr, play with me!']]},
   guard:{pace:1.15, beat:1, step:['square',[[660,660,0,.04],[990,990,.06,.04]]], say:[0.9,1,['Gold Guard on the way!','Ready to help!']]},
   dino: {pace:0.8, beat:0.75, step:['sawtooth',[[80,40,0,.32],[55,35,.1,.24]]], say:[0.6,0.85,['Raaar! Dino Bot is here!','Big feet, stomp, stomp!']]},
-  'armored-dino': {pace:0.84, beat:0.79, step:['triangle',[[108,55,0,.23],[152,76,.07,.16]]], say:[0.83,0.9,['Hello, I am Armored Dino!','Watch my tail sway when I stomp!']]},
+  'dino-age3': {pace:0.84, beat:0.79, step:['triangle',[[108,55,0,.23],[152,76,.07,.16]]], say:[0.83,0.9,['Hello, I am Dino Bot!','Watch my tail sway when I stomp!']]},
 };
 const gait = a=>GAITS[a.name] || GAITS.robot;
 let lastStep = 0, lastWords = 0, stepper = null, stepUntil = 0, lastStepper = -1;
@@ -724,7 +736,7 @@ function style(a){
   if(a.name==='bee'){ body.position.y = s*0.3; body.rotation.x = 0.2;                            // buzz
     a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*Math.sin(a.stride*2)*0.7,l.userData.side*Math.sin(a.stride*2)*0.2); }); }
   if(a.name==='guard'){ body.position.y = up*0.35; body.rotation.x = 0.12; arms.forEach(h=>h.rotation.x *= 1.6); } // run
-  if(a.name==='dino' || a.name==='armored-dino'){ body.position.y = up*up*0.45; body.rotation.z = s*0.08; arms.forEach(h=>h.rotation.x *= 0.6); } // stomp
+  if(a.name==='dino' || a.name==='dino-age3'){ body.position.y = up*up*0.45; body.rotation.z = s*0.08; arms.forEach(h=>h.rotation.x *= 0.6); } // stomp
   if(a.name==='vine'){ body.position.y = up*1.1; body.rotation.y = s*0.25; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*(0.6+up*0.8)); } // skip
 }
 
@@ -758,27 +770,32 @@ function greet(a,dt){
     a.limbs.filter(l=>l.userData.limb==='leg')[1].rotation.x = -lift*(1.1+shake*0.25);
   }
   a.limbs.filter(l=>l.userData.limb==='tail').forEach(t=>t.rotation.z = shake*0.4*lift);
+  a.flex?.();
 }
 
 // friends: 3D models from friends.js that live on the same land
 const startSize = ()=>innerWidth<600 ? 0.4 : 0.55; // smaller on a phone, so they all fit
-function friend(name){
-  const model = FRIENDS[name](), obj = new THREE.Group();
+function friend(name, model=FRIENDS[name]()){
+  const obj = new THREE.Group();
   obj.add(model.inner); scene.add(obj);
-  actors.push({name, obj, ...model, size:startSize(), speed:MEDIUM, on:false, goal:null, stride:0, hello:0,
-    blob:newBlob(), ring:newRing(0xffe45c)});
-  obj.visible = false; actors[actors.length-1].blob.visible = false;
+  const actor = {name, obj, ...model, size:startSize(), speed:MEDIUM, on:false, goal:null, stride:0, hello:0,
+    blob:newBlob(), ring:newRing(0xffe45c)};
+  obj.visible = actor.blob.visible = false;
+  actors.push(actor);
+  return actor;
 }
-Object.keys(FRIENDS).forEach(friend);
+Object.keys(FRIENDS).forEach(name=>friend(name));
 // colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
 const ZONES = ['body','joints','parts'];
 const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
-actors.forEach(a=>{
+function initPaint(a){
   a.pick = {body:0, joints:0, parts:0};
   a.own = new Map(ZONES.flatMap(z=>a.zones[z]).map(m=>[m,m.color.getHex()]));
-});
+}
+actors.forEach(initPaint);
 function setColour(a,zone,i){
   a.pick[zone] = i;
+  a.setPaint?.(zone,palette[i]);
   a.zones[zone].forEach(m=>palette[i] ? m.color.set(palette[i]) : m.color.setHex(a.own.get(m)));
   if(a===cur) buttons();
 }
@@ -851,6 +868,14 @@ function marks(){ actors.forEach(a=>$('pick-'+a.name).setAttribute('aria-pressed
 // Clone: one more of the chosen friend, as many as the land can take
 const MOST = 20; // more than this would make a phone slow
 function copyOf(src){
+  if(src.cloneModel){
+    const a = friend(src.name,src.cloneModel());
+    Object.assign(a,{clone:true,size:src.size,speed:src.speed,on:true});
+    initPaint(a);
+    ZONES.forEach(z=>setColour(a,z,src.pick[z]));
+    a.obj.visible = a.blob.visible = true;
+    return a;
+  }
   const obj = src.obj.clone(true), from = [], to = [], mats = new Map();
   src.obj.traverse(o=>from.push(o)); obj.traverse(o=>to.push(o));
   const twin = o=>to[from.indexOf(o)];
@@ -897,7 +922,16 @@ function leave(a){
   if(a!==hero){ a.size = startSize(); ZONES.forEach(z=>setColour(a,z,0)); a.speed = MEDIUM; } a.on = false; a.hello = 0; a.obj.visible = a.blob.visible = false;
   if(a===cur){ setPicked(false); const next = actors.find(o=>o.on); if(next) select(next); }
   if(a.clone){
-    scene.remove(a.obj,a.blob,a.ring); a.mats.forEach(m=>m.dispose()); actors.splice(actors.indexOf(a),1);
+    scene.remove(a.obj,a.blob,a.ring);
+    a.mats?.forEach(m=>m.dispose());
+    a.disposeModel?.();
+    if(a.disposeModel){
+      a.blob.material.map.dispose();
+      a.blob.material.dispose();
+      a.ring.geometry.dispose();
+      a.ring.material.dispose();
+    }
+    actors.splice(actors.indexOf(a),1);
     if(cur===a) select(starter);
   }
   marks();
@@ -942,10 +976,30 @@ friendButtons.forEach(btn=>{
   btn.onclick = e=>{ const a = mine(); if(!btn.hidden && !e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
 });
 
-friendShelf.addEventListener('robot-age-change',event=>{
-  if (event.detail===robotAge) return;
+let ageRequest = 0;
+friendShelf.addEventListener('robot-age-change',async event=>{
+  const request = ++ageRequest;
+  const age = event.detail;
+  if (age==='3' && !byName('dino-age3')){
+    friendShelf.setAttribute('aria-busy','true');
+    try {
+      await DinoBotAge3.load();
+    } catch (error) {
+      if(request===ageRequest){
+        friendShelf.removeAttribute('aria-busy');
+        $('tip').textContent = 'Dino Bot could not load. Open Update, then reopen this page.';
+        $('tip').hidden = false;
+      }
+      console.error(error);
+      return;
+    }
+    if(request!==ageRequest) return;
+    initPaint(friend('dino-age3',DinoBotAge3.create()));
+  }
+  friendShelf.removeAttribute('aria-busy');
+  if (age===robotAge) return;
   const wasInitial = robotAge===undefined;
-  robotAge = event.detail;
+  robotAge = age;
   const ageFriends = friendButtons.filter(button=>button.dataset.robotAge===robotAge);
   roster = ageFriends.length ? ageFriends : originalRoster;
   for (const button of friendButtons) button.hidden = !roster.includes(button);
@@ -1011,6 +1065,7 @@ function danceStep(a,t){
     feet.forEach(f=>f.rotation.z = side(f)*up*0.45); }
   all('wing').forEach(w=>w.rotation.set(0,w.userData.side*Math.sin(t*2)*0.35,w.userData.side*s*0.4));
   all('tail').forEach(w=>w.rotation.set(0,Math.sin(t*2)*0.5,0));
+  a.flex?.();
 }
 // in the middle of any dance a friend suddenly turns all the way round, each at its own random moment
 const TURN_TIME = 1.1; // seconds for one full turn
@@ -1203,6 +1258,10 @@ function resize(){
   camera.aspect = innerWidth/innerHeight;
   camera.position.set(0,6,Math.max(17.5,10/camera.aspect));
   camera.lookAt(0,5,0); camera.updateProjectionMatrix();
+  if(starter.name==='dino-age3' && starter.size===starter.defaultStageSize){
+    starter.defaultStageSize = dinoStageSize();
+    setSize(starter.defaultStageSize,starter);
+  }
 }
 addEventListener('resize',resize); resize(); place(); marks(); buttons();
 
