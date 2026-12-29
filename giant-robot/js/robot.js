@@ -246,12 +246,17 @@ function pointPart(l,x,y){
              : new THREE.Vector3(Math.sign(l.position.x)*0.27,-3.73,0);
   const reach = Math.max(20,at.distanceTo(toPx(joint.clone().add(new THREE.Vector3(0,rest.length()*(l.isBone ? l.getWorldScale(new THREE.Vector3()).y : cur.size),0)))));
   const sx = x-at.x, sy = at.y-y, far = Math.hypot(sx,sy);
+  if(l.userData.tiltRange){
+    const limit = l.userData.tiltRange;
+    l.rotation.set(clamp(-Math.atan2(sy,reach),-limit,limit),clamp(Math.atan2(sx,reach),-limit,limit),0);
+    return;
+  }
   if(l.userData.limb==='head'){
     l.rotation.set(clamp(-Math.atan2(sy,reach),-0.6,0.6), clamp(Math.atan2(sx,reach)-Math.atan2(2*(cur.obj.quaternion.x*cur.obj.quaternion.z+cur.obj.quaternion.w*cur.obj.quaternion.y),1-2*(cur.obj.quaternion.x**2+cur.obj.quaternion.y**2)),-1.4,1.4), 0);
     return;
   }
   const n = far/reach, a = Math.min((Math.min(n,1)+Math.max(0,n-2.5))*Math.PI/2,Math.PI*0.83), k = far ? Math.sin(a)/far : 0;
-  if(l.isBone && ['knee','elbow','wrist'].includes(l.userData.limb)){
+  if(l.userData.hinge || (l.isBone && ['knee','elbow','wrist'].includes(l.userData.limb))){
     const limit = {knee:[0,1.2],elbow:[-1.25,0],wrist:[-0.65,0.65]}[l.userData.limb];
     const direction = l.userData.limb==='knee' ? -1 : 1;
     l.rotation.x = clamp(direction*sy/reach,...limit);
@@ -380,7 +385,13 @@ const STEPS = [
     actor.obj.position.set(demo.from.x+3*wave(k), demo.from.y+1*wave(k), demo.from.z); place(); point(chest()); }],
   ['\u{1F4AA} Slide my arm to move it', 3, k=>{
     const arm = demoPart('arm',1);
-    arm.rotation.set(0,0,2.3*wave(k)); pointAtPart(arm,1.27,-2.27,0); }],
+    if(arm){ arm.rotation.set(0,0,2.3*wave(k)); pointAtPart(arm,1.27,-2.27,0); }
+    else {
+      const foreleg = demoPart('leg',1);
+      foreleg.rotation.set(-0.8*wave(k),0,0);
+      demo.actor.flex?.();
+      pointAtPart(foreleg,0,-2,0);
+    } }],
   ['\u{1F642} Slide my head to turn it', 3, k=>{
     const head = demoPart('head');
     head.rotation.set(0,Math.sin(k*Math.PI*2),0); pointAtPart(head,Math.sin(k*Math.PI*2),1,1); }],
@@ -405,7 +416,7 @@ const STEPS = [
 let demo = null;
 function showStep(n){
   demo.step = n; demo.time = 0; demo.last = 0; demo.once = false;
-  words.textContent = STEPS[n][0];
+  words.textContent = n===3 && !demoPart('arm') ? '\u{1F9B5} Slide a front leg to lift it' : STEPS[n][0];
 }
 function playDemo(dt){
   const [,seconds,act] = STEPS[demo.step];
@@ -415,7 +426,7 @@ function playDemo(dt){
   demo.last = k;
   if(k<1) return;
   if(demo.step===STEPS.length-1){ stopDemo(); return; }
-  stopWalk(); demo.actor.limbs.forEach(l=>l.rotation.set(0,0,0));
+  stopWalk(); demo.actor.limbs.forEach(l=>l.rotation.set(l.userData.restPitch ?? 0,0,0));
   showStep(demo.step+1);
 }
 function stopDemo(){
@@ -430,8 +441,9 @@ $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
   closeMenus(); tipOff(); setRoam(null); setPicked(false);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
-  starter.on = true; starter.obj.visible = starter.blob.visible = true; select(starter); marks(); resetRobot();
-  demo = {actor:starter,colour:starter.pick.body}; showStep(0);
+  const subject = robotAge==='3' && cur.on ? cur : starter;
+  subject.on = true; subject.obj.visible = subject.blob.visible = true; select(subject); marks(); resetRobot();
+  demo = {actor:subject,colour:subject.pick.body}; showStep(0);
   $('say').classList.remove('quiet'); $('say').classList.add('demoing');
   $('demo').setAttribute('aria-pressed',true); $('demo').textContent = 'Stop demo';
 };
@@ -440,7 +452,7 @@ document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stop
 
 function setSize(v,a=cur){ a.size = clamp(v,0.2,1.2); place(a); }
 function rest(a){
-  a.limbs.forEach(l=>{ l.rotation.set(0,0,0); if(l.userData.base) l.position.copy(l.userData.base); });
+  a.limbs.forEach(l=>{ l.rotation.set(l.userData.restPitch ?? 0,0,0); if(l.userData.base) l.position.copy(l.userData.base); });
   if(a.inner){ a.inner.position.set(0,0,0); a.inner.rotation.set(0,0,0); }
 }
 function resetRobot(){
@@ -555,7 +567,7 @@ function step(a,dt){
   let legs = 0, hands = 0;
   a.limbs.forEach(l=>{
     const kind = l.userData.limb;
-    if(kind==='leg'){ const ph = l.userData.phase ?? legs*Math.PI; l.rotation.set(-Math.sin(a.stride+ph)*0.5,0,0); legs++; }
+    if(kind==='leg'){ const ph = l.userData.phase ?? legs*Math.PI; l.rotation.set((l.userData.restPitch ?? 0)-Math.sin(a.stride+ph)*(G.swing ?? 0.5),0,0); legs++; }
     else if(kind==='arm'){ l.rotation.set(hands ? -swing : swing,0,0); hands++; }
     else if(kind==='tail') l.rotation.set(0,0,swing*0.5);
     else if(kind==='wing') l.rotation.set(0,l.userData.side*swing*1.4,0);
@@ -591,6 +603,19 @@ const VOICES = {
   kitty:['triangle',[[800,1150,0,.16],[1150,650,.16,.3]]],
   guard:['triangle',[[440,660,0,.1],[660,880,.12,.14]]], dino:['sawtooth',[[120,70,0,.3],[90,60,.28,.35]]],
   'dino-age3':['triangle',[[180,120,0,.2],[140,85,.22,.25]]],
+  'long-neck-dino':['sine',[[190,155,0,.18],[238,189,.17,.19]]],
+  'club-tail-dino':['triangle',[[156,96,0,.16],[104,72,.14,.24]]],
+  'three-horn-dino':['sine',[[243,182,0,.14],[304,220,.12,.18]]],
+  'plate-back-dino':['sine',[[233,172,0,.14],[294,210,.12,.18]]],
+  'trumpet-crest-dino':['sine',[[267,206,0,.14],[328,244,.12,.18]]],
+  'sail-back-dino':['sine',[[249,188,0,.14],[310,226,.12,.18]]],
+  'duck-bill-dino':['sine',[[305,244,0,.14],[366,282,.12,.18]]],
+  'dome-head-dino':['sine',[[280,219,0,.14],[341,257,.12,.18]]],
+  'swift-claw-dino':['sine',[[366,305,0,.14],[427,343,.12,.18]]],
+  'twin-crest-dino':['sine',[[322,261,0,.14],[383,299,.12,.18]]],
+  'horn-brow-dino':['sine',[[237,176,0,.14],[298,214,.12,.18]]],
+  'whip-tail-dino':['sine',[[228,167,0,.14],[289,205,.12,.18]]],
+  'feather-fan-dino':['sine',[[383,322,0,.14],[444,360,.12,.18]]],
 };
 let audio = null, soundOn = true;
 try{ soundOn = localStorage.getItem('robotSound')!=='off'; }catch(e){}
@@ -674,6 +699,19 @@ const GAITS = {
   guard:{pace:1.15, beat:1, step:['square',[[660,660,0,.04],[990,990,.06,.04]]], say:[0.9,1,['Gold Guard on the way!','Ready to help!']]},
   dino: {pace:0.8, beat:0.75, step:['sawtooth',[[80,40,0,.32],[55,35,.1,.24]]], say:[0.6,0.85,['Raaar! Dino Bot is here!','Big feet, stomp, stomp!']]},
   'dino-age3': {pace:0.84, beat:0.79, step:['triangle',[[108,55,0,.23],[152,76,.07,.16]]], say:[0.83,0.9,['Hello, I am Dino Bot!','Watch my tail sway when I stomp!']]},
+  'long-neck-dino': {pace:0.82, beat:0.72, swing:0.32, step:['sine',[[131,74,0,.18]]], say:[1.1,0.9,['Hello! I am Long Neck Dino.','Look how high I can reach!']]},
+  'club-tail-dino': {pace:0.67, beat:0.91, swing:0.29, step:['triangle',[[104,54,0,.19],[82,53,.08,.12]]], say:[0.86,0.88,['Hello! I am Club Tail Dino.','Watch my little tail wiggle!']]},
+  'three-horn-dino': {pace:0.76, beat:0.82, swing:0.3, step:['triangle',[[118,72,0,.16]]], say:[0.95,0.91,['Hello! I am Three Horn Dino.','Look at my three horns!']]},
+  'plate-back-dino': {pace:0.71, beat:0.86, swing:0.27, step:['triangle',[[108,79,0,.16]]], say:[0.89,0.91,['Hello! I am Plate Back Dino.','My plates shine when I turn.']]},
+  'trumpet-crest-dino': {pace:0.88, beat:0.83, swing:0.35, step:['triangle',[[142,97,0,.16]]], say:[1.08,0.91,['Hello! I am Trumpet Crest Dino.','Can you see the crest on my head?']]},
+  'sail-back-dino': {pace:0.84, beat:0.74, swing:0.32, step:['triangle',[[124,65,0,.16]]], say:[0.87,0.91,['Hello! I am Sail Back Dino.','My tall sail sways when I turn!']]},
+  'duck-bill-dino': {pace:0.8, beat:0.9, swing:0.31, step:['triangle',[[180,101,0,.16]]], say:[0.99,0.91,['Hello! I am Duck Bill Dino.','See my wide bill?']]},
+  'dome-head-dino': {pace:0.9, beat:1.01, swing:0.36, step:['triangle',[[155,114,0,.16]]], say:[1.11,0.91,['Hello! I am Dome Head Dino.','My head has a round dome!']]},
+  'swift-claw-dino': {pace:1.12, beat:1.13, swing:0.38, step:['triangle',[[241,174,0,.16]]], say:[1.19,0.91,['Hello! I am Swift Claw Dino.','I take quick little steps!']]},
+  'twin-crest-dino': {pace:0.99, beat:0.96, swing:0.34, step:['triangle',[[197,123,0,.16]]], say:[1.05,0.91,['Hello! I am Twin Crest Dino.','Can you count the two crests on my head?']]},
+  'horn-brow-dino': {pace:0.86, beat:0.84, swing:0.32, step:['triangle',[[112,62,0,.16]]], say:[0.84,0.91,['Hello! I am Horn Brow Dino.','Look for a little horn over each eye.']]},
+  'whip-tail-dino': {pace:0.7, beat:0.67, swing:0.25, step:['triangle',[[103,61,0,.16]]], say:[0.94,0.91,['Hello! I am Whip Tail Dino.','I have a very long tail.']]},
+  'feather-fan-dino': {pace:1.02, beat:1.08, swing:0.36, step:['triangle',[[258,143,0,.16]]], say:[1.16,0.91,['Hello! I am Feather Fan Dino.','My tail opens like a little fan!']]},
 };
 const gait = a=>GAITS[a.name] || GAITS.robot;
 let lastStep = 0, lastWords = 0, stepper = null, stepUntil = 0, lastStepper = -1;
@@ -737,6 +775,14 @@ function style(a){
     a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*Math.sin(a.stride*2)*0.7,l.userData.side*Math.sin(a.stride*2)*0.2); }); }
   if(a.name==='guard'){ body.position.y = up*0.35; body.rotation.x = 0.12; arms.forEach(h=>h.rotation.x *= 1.6); } // run
   if(a.name==='dino' || a.name==='dino-age3'){ body.position.y = up*up*0.45; body.rotation.z = s*0.08; arms.forEach(h=>h.rotation.x *= 0.6); } // stomp
+  if(Object.hasOwn(DinoFriends,a.name)){
+    body.position.y = up*0.14;
+    if(head) head.rotation.x = s*0.12;
+    const neck = a.limbs.find(l=>l.userData.limb==='neck');
+    if(neck) neck.rotation.x = -s*0.055;
+    const tail = a.limbs.find(l=>l.userData.limb==='tail');
+    tail.rotation.set(0,s*0.23,0);
+  }
   if(a.name==='vine'){ body.position.y = up*1.1; body.rotation.y = s*0.25; arms.forEach((h,i)=>h.rotation.z = (i?1:-1)*(0.6+up*0.8)); } // skip
 }
 
@@ -784,7 +830,7 @@ function friend(name, model=FRIENDS[name]()){
   actors.push(actor);
   return actor;
 }
-Object.keys(FRIENDS).forEach(name=>friend(name));
+Object.keys(FRIENDS).filter(name=>!Object.hasOwn(DinoFriends,name)).forEach(name=>friend(name));
 // colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
 const ZONES = ['body','joints','parts'];
 const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
@@ -819,6 +865,13 @@ $('pace').onclick = ()=>{
 };
 function select(a){ if(roaming==='alone' && a!==cur) stopWalk(cur); cur = a; buttons(); }
 const byName = n=>actors.find(a=>a.name===n);
+function friendFromShelf(name){
+  const existing = byName(name);
+  if(existing) return existing;
+  const actor = friend(name);
+  initPaint(actor);
+  return actor;
+}
 // Reset: everyone on the land stands in their own space, in rows, not touching
 function feetAt(x,y){
   aim(x,y);
@@ -831,8 +884,13 @@ function arrange(){
   const all = actors.filter(a=>a.on); if(!all.length) return;
   // every row stands on the ground, between the far grass and the front of the screen
   const rows = Math.min(all.length>9 && innerHeight>innerWidth ? 4 : 3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
-  const per = Math.ceil(all.length/rows), front = innerHeight*0.92, back = innerHeight*(rows>3 ? 0.55 : 0.64);
-  const rowH = rows>1 ? (front-back)/(rows-1) : innerHeight*0.4;
+  const per = Math.ceil(all.length/rows);
+  const footer = robotAge==='3' && document.querySelector('.three-footer');
+  const bottom = footer?.getBoundingClientRect?.().top || innerHeight;
+  const front = Math.min(innerHeight*0.92,bottom-25);
+  const back = Math.min(front-35,innerHeight*(rows>3 ? 0.55 : 0.64));
+  const farthestFeet = footer ? Math.min(front-24,Math.max(back,screenOf(new THREE.Vector3(0,0,-12))[1]+1)) : back;
+  const rowH = rows>1 ? (front-farthestFeet)/(rows-1) : innerHeight*0.4;
   all.forEach((a,i)=>{
     const row = Math.floor(i/per), inRow = Math.min(per,all.length-row*per), cell = innerWidth/inRow;
     const x = cell*(i-row*per+0.5), y = front-row*rowH;
@@ -851,8 +909,11 @@ $('reset').onclick = arrange;
 // All: every friend that is not on the land yet comes at once, and each stands in its own place
 $('all').onclick = ()=>{
   stopDemo(); closeMenus();
-  const coming = roster.map(button=>byName(friendName(button))).filter(a=>!actors.some(o=>o.name===a.name && o.on));
-  coming.slice(0,Math.max(0,MOST-actors.filter(a=>a.on).length)).forEach(a=>{ a.on = true; a.obj.visible = a.blob.visible = true; });
+  const coming = roster.map(friendName).filter(name=>!actors.some(a=>a.name===name && a.on));
+  coming.slice(0,Math.max(0,MOST-actors.filter(a=>a.on).length)).forEach(name=>{
+    const a = friendFromShelf(name);
+    a.on = a.obj.visible = a.blob.visible = true;
+  });
   marks(); arrange(); select(cur.on ? cur : starter);
   actors.forEach(a=>{ if(a.on){ a.hello = 1.4; a.from = null; } }); // everyone waves, with one cheer
   sound('vine');
@@ -886,7 +947,7 @@ function copyOf(src){
   const zones = {}, own = new Map();
   ZONES.forEach(z=>zones[z] = src.zones[z].map(m=>{ const n = mats.get(m) || m; own.set(n,src.own.get(m)); return n; }));
   const a = {name:src.name, clone:true, mats, obj, inner:src.inner && twin(src.inner), limbs:src.limbs.map(twin), spinner:src.spinner && twin(src.spinner),
-    mid:src.mid, turned:src.turned, zones, own, pick:{...src.pick}, size:src.size, speed:src.speed, on:true, goal:null, stride:0, hello:0,
+    mid:src.mid, turned:src.turned, flex:src.flex, zones, own, pick:{...src.pick}, size:src.size, speed:src.speed, on:true, goal:null, stride:0, hello:0,
     blob:newBlob(), ring:newRing(0xffe45c)};
   scene.add(obj); obj.visible = a.blob.visible = true; rest(a);
   actors.push(a); return a;
@@ -943,7 +1004,7 @@ function overRow(x,y){ return y<$('top').getBoundingClientRect().bottom+6; }
 friendButtons.forEach(btn=>{
   // The first of this kind on the land, or else the original waiting in the row.
   const name = friendName(btn);
-  const mine = ()=>actors.find(o=>o.name===name && o.on) || byName(name);
+  const mine = ()=>actors.find(o=>o.name===name && o.on) || friendFromShelf(name);
   let from = null, ghost = null;
   const done = ()=>{ if(ghost) ghost.remove(); ghost = from = null; };
   btn.onpointerdown = e=>{
@@ -973,13 +1034,22 @@ friendButtons.forEach(btn=>{
     }
   };
   btn.onpointercancel = done;
-  btn.onclick = e=>{ const a = mine(); if(!btn.hidden && !e.detail){ if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86); } }; // keyboard
+  btn.onclick = e=>{ // keyboard activation
+    if(btn.hidden || e.detail) return;
+    const a = mine();
+    if(a.on) leave(a); else enter(a,innerWidth/2,innerHeight*0.86);
+  };
 });
 
-let ageRequest = 0;
+let ageRequest = 0, danceAllowed = true;
+const danceButton = $('dance'), danceTip = $('how-dance');
 friendShelf.addEventListener('robot-age-change',async event=>{
   const request = ++ageRequest;
   const age = event.detail;
+  danceAllowed = age!=='3';
+  danceButton.hidden = danceButton.disabled = !danceAllowed;
+  danceTip.hidden = !danceAllowed;
+  if(!danceAllowed && dance){ setDance(0); walkButton(); }
   if (age==='3' && !byName('dino-age3')){
     friendShelf.setAttribute('aria-busy','true');
     try {
@@ -1033,12 +1103,12 @@ function walkButton(){
 const DANCES = ['Hands up','Wave','Kicks','Head','Bow','Twist','Slide','Jump'];
 let dance = 0, beatTime = 0; // 0: nobody is dancing, 1 to 8: the dance in DANCES
 function setDance(n){
-  if(!n && !dance) return;
+  if((n && !danceAllowed) || (!n && !dance)) return;
   dance = n; beatTime = 0;
   actors.forEach(a=>{ a.turnWait = a.turning = undefined; if(a.on) rest(a); });
-  $('dance').dataset.move = dance;
-  $('dance').setAttribute('aria-pressed',!!dance);
-  $('dance').querySelector('strong').textContent = DANCES[dance-1] || 'Off';
+  danceButton.dataset.move = dance;
+  danceButton.setAttribute('aria-pressed',!!dance);
+  danceButton.querySelector('strong').textContent = DANCES[dance-1] || 'Off';
 }
 // one friend's pose at this moment of the dance. s goes -1..1 with the beat, up goes 0..1
 function danceStep(a,t){
@@ -1065,7 +1135,6 @@ function danceStep(a,t){
     feet.forEach(f=>f.rotation.z = side(f)*up*0.45); }
   all('wing').forEach(w=>w.rotation.set(0,w.userData.side*Math.sin(t*2)*0.35,w.userData.side*s*0.4));
   all('tail').forEach(w=>w.rotation.set(0,Math.sin(t*2)*0.5,0));
-  a.flex?.();
 }
 // in the middle of any dance a friend suddenly turns all the way round, each at its own random moment
 const TURN_TIME = 1.1; // seconds for one full turn
@@ -1096,7 +1165,8 @@ function setRoam(mode){
   if(mode) setPicked(false);
   walkButton(); buttons();
 }
-$('dance').onclick = ()=>{
+danceButton.onclick = ()=>{
+  if(!danceAllowed) return;
   stopDemo(); closeMenus();
   if(!actors.some(a=>a.on)) return;
   const next = dance%DANCES.length+1; // after the last dance comes the first again
