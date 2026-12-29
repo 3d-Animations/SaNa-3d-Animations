@@ -58,6 +58,7 @@
   syncStatus();
   start.append(home,brand,live,update,how);
   const title = element('h1','three-book-title');
+  const originalPageTitle = document.title;
   title.textContent = game;
   const ages = element('div','three-ages','<span>Age:</span>');
   ages.setAttribute('role','radiogroup');
@@ -75,6 +76,11 @@
     let saved;
     try { saved = localStorage.getItem('sana3dAge'); } catch {}
     const selected = ageOptions.some(button=>button.dataset.age===saved) ? saved : '5';
+    if (robot) {
+      const isDinoRoom = selected==='3';
+      title.textContent = isDinoRoom ? 'Dino Robots' : game;
+      document.title = isDinoRoom ? 'Dino Robots' : originalPageTitle;
+    }
     for (const button of ageOptions) {
       const active = button.dataset.age === selected;
       button.setAttribute('aria-checked',String(active));

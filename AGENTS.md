@@ -148,3 +148,5 @@ Layout rule added.
 - V-0.42: Armored Dino is the first Super Robots character in the Age 3 roster. Add future Age 3 character buttons with data-robot-age="3" and register their rig in FRIENDS. The Theme tab keeps the existing background options. Suppress browser context menus and secondary mouse actions throughout the app while keeping its own Print / Save controls.
 
 - V-0.43: Super Robots Age 3 replaces Armored Dino with the owner-supplied textured Dino Bot and articulated joints. Age 3 uses the shared meadow, play tools and common controls.
+
+- V-0.44: Super Robots Age 3 opens as Dino Robots with 14 distinct friends, including the owner-supplied horned Dino Bot. Keep its palms and fingers attached to the wrists. Use a deeper, grounded knee bend for long legs and a slight bend for short legs. Remove Dance from Age 3 and keep the original controls in ages 2, 4 and 5. The welcome and shelf cover still say Super Robots.
