@@ -146,3 +146,5 @@ Layout rule added.
 - V-0.40: Aqua Pool Ring All gives all 23 swimmers moving guard rings. Fit their models by a common scale, preserve clearance between rings, and keep the snake in a calm folded Z pose. Touch a ringed swimmer to pause and turn it. A second tap on its body releases it.
 - V-0.41: Normal view shows all controls. Fit playroom keeps game tools with Normal view and Play Lock. Locked play hides the toolbars and requests device fullscreen where available. Hold Unlock for three seconds to return to the previous view. The owner confirmed parent permission for the existing family welcome photo in this public app.
 - V-0.42: Armored Dino is the first Super Robots character in the Age 3 roster. Add future Age 3 character buttons with data-robot-age="3" and register their rig in FRIENDS. The Theme tab keeps the existing background options. Suppress browser context menus and secondary mouse actions throughout the app while keeping its own Print / Save controls.
+
+- V-0.43: Super Robots Age 3 replaces Armored Dino with the owner-supplied textured Dino Bot and articulated joints. Age 3 uses the shared meadow, play tools and common controls.
