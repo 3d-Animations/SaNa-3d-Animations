@@ -154,3 +154,5 @@ Layout rule added.
 - V-0.45: Age 4 has 14 Space Rovers. Move rolls the wheels and cycles one rover, all rovers and stop. Slide the cameras, antennas, sensors and collectors to pose them. The Age 4 Theme menu adds Mars Surface.
 
 - V-0.46: contrasting wheel spokes and sidewall marks show each turn on Space Rovers. Move starts rolling immediately, and sliding the rover across the play area turns its wheels too.
+
+- V-0.47: the Age 4 rover movement control is called Search. It keeps all eight rover movements and the Stop control.
