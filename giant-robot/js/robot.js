@@ -302,7 +302,27 @@ el.onpointermove = e=>{
   drag.x = e.clientX; drag.y = e.clientY;
   if(drag.body){ // slide the body: carry the character anywhere
     const from = onWall(drag.x-dx,drag.y-dy), to = onWall(drag.x,drag.y);
-    if(from && to){ cur.obj.position.add(to.sub(from)); keepOnScreen(); }
+    if(from && to){
+      const offset = to.sub(from);
+      const was = cur.drive && cur.obj.position.clone();
+      cur.obj.position.add(offset);
+      keepOnScreen();
+      if(was){
+        const x = cur.obj.position.x-was.x, z = cur.obj.position.z-was.z;
+        const forward = x*Math.sin(cur.obj.rotation.y)+z*Math.cos(cur.obj.rotation.y);
+        cur.roll(Math.sign(forward || x)*Math.hypot(x,z)/cur.size);
+      }
+    }
+  } else if(drag.limb?.userData.control) {
+    const {vertical,limits,horizontal,turnLimits} = drag.limb.userData.control;
+    const rotation = drag.limb.rotation;
+    const rotate = (axis, by, range)=>{
+      if(axis) rotation[axis] = range ? clamp(rotation[axis]+by,...range) : (rotation[axis]+by)%(Math.PI*2);
+    };
+    const sensitivity = Math.PI/Math.max(90,innerHeight*0.27);
+    const lift = vertical==='z' ? -dy*Math.sign(drag.limb.userData.rest.x || 1) : dy;
+    rotate(vertical,lift*sensitivity,limits);
+    rotate(horizontal,(horizontal==='z' ? -dx : dx)*sensitivity,turnLimits);
   } else if(drag.limb) pointPart(drag.limb,drag.x,drag.y);
   else if(cur.on) turn(dx/innerWidth*Math.PI*2, dy/innerHeight*Math.PI*2); // slide the empty space: spin
 };
@@ -332,7 +352,10 @@ function tipOff(){ if($('tip')) $('tip').hidden = true; }
 // Demo: shows every function, with a finger where the child would touch. Any touch ends it
 const finger = document.createElement('div');
 finger.id = 'finger'; finger.textContent = '\u{1F446}'; finger.hidden = true; document.body.append(finger);
-const words = document.querySelector('#words span'), allTips = words.textContent;
+const words = document.querySelector('#words span'), robotTips = words.textContent;
+const roverTips = 'Tap a spot and I roll there. Slide my body to move me. Slide my camera, antenna, sensor or collector to pose it. Slide the empty space to turn me. Tap Move for one rover, then the group. Tap a friend to show the resizing and turning corners.';
+const roomTips = ()=>robotAge==='4' ? roverTips : robotTips;
+const roverHelp = [...document.querySelectorAll('[data-rover-help]')].map(item=>[item,item.textContent]);
 // the scrolling tips bar is always in the third row. Extra tabs share that row and the bar fills the rest
 function placeSay(){
   const say = $('say'), items = [];
@@ -413,13 +436,33 @@ const STEPS = [
   ['\u{1F50A} Sound: music and walking sounds', 3, ()=>point(onButton('sound'))],
   ['\u21BA Tap New to start again', 3, ()=>point(onButton('new'))],
 ];
+function roverDemoPart(index,k){
+  const part = demo.actor.limbs[index%demo.actor.limbs.length];
+  const {horizontal,turnLimits,vertical,limits} = part.userData.control;
+  const axis = horizontal || vertical;
+  const range = horizontal ? turnLimits : limits;
+  const tip = wave(k);
+  const extent = range && (Math.abs(range[0])>Math.abs(range[1]) ? range[0] : range[1]);
+  part.rotation[axis] = (extent ?? 1.4)*tip;
+  pointAtPart(part,0,0.4,0.35);
+}
+const ROVER_STEPS = {
+  0:['Tap a spot and I roll there',4,STEPS[0][2]],
+  3:['Slide my equipment to move it',3,k=>roverDemoPart(0,k)],
+  4:['Slide another part to turn it',3,k=>roverDemoPart(1,k)],
+  5:['Try the next moving part',3,k=>roverDemoPart(2,k)],
+  11:['Move: one rover, all rovers, then stop',3,STEPS[11][2]],
+  12:['Reset spaces the rovers apart',3,STEPS[12][2]],
+  13:['Sound: music and rover sounds',3,STEPS[13][2]],
+};
+const demoStep = n=>demo.actor.drive && ROVER_STEPS[n] || STEPS[n];
 let demo = null;
 function showStep(n){
   demo.step = n; demo.time = 0; demo.last = 0; demo.once = false;
-  words.textContent = n===3 && !demoPart('arm') ? '\u{1F9B5} Slide a front leg to lift it' : STEPS[n][0];
+  words.textContent = n===3 && !demo.actor.drive && !demoPart('arm') ? '\u{1F9B5} Slide a front leg to lift it' : demoStep(n)[0];
 }
 function playDemo(dt){
-  const [,seconds,act] = STEPS[demo.step];
+  const [,seconds,act] = demoStep(demo.step);
   demo.time += dt;
   const k = Math.min(1,demo.time/seconds);
   act(k); if(!demo) return;
@@ -432,7 +475,7 @@ function playDemo(dt){
 function stopDemo(){
   if(!demo) return;
   setColour(demo.actor,'body',demo.colour); demo = null;
-  finger.hidden = true; words.textContent = allTips;
+  finger.hidden = true; words.textContent = roomTips();
   actors.forEach(a=>{ a.obj.visible = a.blob.visible = a.on; });
   $('say').classList.remove('demoing'); $('demo').setAttribute('aria-pressed',false);
   $('demo').innerHTML = '&#128070; Demo'; resetRobot();
@@ -441,7 +484,7 @@ $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
   closeMenus(); tipOff(); setRoam(null); setPicked(false);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
-  const subject = robotAge==='3' && cur.on ? cur : starter;
+  const subject = (robotAge==='3' || robotAge==='4') && cur.on ? cur : starter;
   subject.on = true; subject.obj.visible = subject.blob.visible = true; select(subject); marks(); resetRobot();
   demo = {actor:subject,colour:subject.pick.body}; showStep(0);
   $('say').classList.remove('quiet'); $('say').classList.add('demoing');
@@ -469,13 +512,39 @@ function resetRound() {
   select(starter); setPicked(false);
   if(starter.name==='dino-age3') starter.defaultStageSize = dinoStageSize();
   setSize(starter.defaultStageSize ?? 0.7); marks(); resetRobot();
+  if(starter.drive) fitRoverStarter();
 }
 $('new').onclick = resetRound;
+
+// Age 4 uses the same stage, with ground targets kept above the common footer.
+function roverGround(){
+  const top = $('top').getBoundingClientRect().bottom;
+  const bottom = document.querySelector('.three-footer')?.getBoundingClientRect().top || innerHeight;
+  return {top:Math.max(top+38,innerHeight*0.66),bottom:bottom-25,header:top};
+}
+function fitRoverStarter(){
+  const {bottom,header} = roverGround();
+  const center = screenOf(starter.obj.position)[1];
+  if(center>bottom) starter.obj.position.copy(feetAt(innerWidth/2,bottom));
+  starter.defaultStageSize = innerWidth<650 ? 0.84 : 1.1;
+  setSize(starter.defaultStageSize,starter);
+  const b = screenBox(starter);
+  const fit = Math.min(1,(bottom-header-7)/(b.b-b.t),innerWidth*0.84/(b.r-b.l));
+  if(fit<1){
+    starter.defaultStageSize = Math.max(0.2,starter.size*fit);
+    setSize(starter.defaultStageSize,starter);
+  }
+}
 
 // Walk: touch a point and the chosen one turns to it and walks there
 const floorPlane = new THREE.Plane(new THREE.Vector3(0,1,0),0), spot = new THREE.Vector3();
 // always on the ground: low on the screen is near, higher is farther back
 function groundAt(x,y){
+  if(robotAge==='4'){
+    const {top,bottom} = roverGround();
+    x = clamp(x,innerWidth*0.10,innerWidth*0.90);
+    y = clamp(y,Math.min(top,bottom-18),bottom);
+  }
   aim(x,y);
   const z = ray.ray.intersectPlane(floorPlane,spot) ? clamp(spot.z,farZ,6) : farZ; // stays on the picture's ground
   const t = (z-ray.ray.origin.z)/ray.ray.direction.z;
@@ -545,17 +614,38 @@ function glide(a){
 }
 function walkTo(x,y,a=cur){
   if(a.hello){ endHello(a); a.hello = 0; }
-  upright(a); const starting = !a.goal; rest(a); a.turning = false; a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
+  upright(a);
+  const starting = !a.goal;
+  if(a.drive) a.obj.position.y = 0; else rest(a);
+  a.turning = false; a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
   a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !roaming && !flies(a);
   if(starting) footfall(a);
 }
 function stopWalk(a=cur){
   if(!a.goal) return;
   const head = a.limbs.find(l=>l.userData.limb==='head'), tilt = head && head.rotation.clone();
-  a.goal = null; a.ring.visible = false; rest(a);
+  a.goal = null; a.ring.visible = false; if(!a.drive) rest(a);
   if(head){ head.rotation.copy(tilt); if(a.name==='robot' || a.name==='night') head.rotation.y = 0; } // stop looking about
 }
+function rollToGoal(a,dt){
+  const p = a.obj.position, dx = a.goal.x-p.x, dz = a.goal.z-p.z;
+  const distance = Math.hypot(dx,dz);
+  if(distance<0.08){ stopWalk(a); return; }
+  const target = Math.atan2(dx,dz), difference = target-a.obj.rotation.y;
+  const angle = Math.atan2(Math.sin(difference),Math.cos(difference));
+  const turn = clamp(angle,-dt*3.8,dt*3.8);
+  a.obj.rotation.y += turn;
+  const aligned = Math.abs(angle-turn)<0.12;
+  const travel = aligned ? Math.min(distance,a.speed*a.drive.pace*dt) : 0;
+  p.x += dx/distance*travel; p.z += dz/distance*travel;
+  a.roll(travel/a.size,turn);
+  const before = Math.floor(a.stride/Math.PI);
+  a.stride += dt*6*a.drive.beat*(a.speed/MEDIUM);
+  if(Math.floor(a.stride/Math.PI)!==before) footfall(a);
+  place(a);
+}
 function step(a,dt){
+  if(a.drive){ rollToGoal(a,dt); return; }
   const p = a.obj.position, dx = a.goal.x-p.x, dy = a.goal.y-p.y, dz = a.goal.z-p.z, d = Math.hypot(dx,dy,dz);
   if(d<0.1){ stopWalk(a); return; }
   const G = gait(a), m = Math.min(d,a.speed*G.pace*dt); // same speed on every screen
@@ -713,7 +803,7 @@ const GAITS = {
   'whip-tail-dino': {pace:0.7, beat:0.67, swing:0.25, step:['triangle',[[103,61,0,.16]]], say:[0.94,0.91,['Hello! I am Whip Tail Dino.','I have a very long tail.']]},
   'feather-fan-dino': {pace:1.02, beat:1.08, swing:0.36, step:['triangle',[[258,143,0,.16]]], say:[1.16,0.91,['Hello! I am Feather Fan Dino.','My tail opens like a little fan!']]},
 };
-const gait = a=>GAITS[a.name] || GAITS.robot;
+const gait = a=>a.drive || GAITS[a.name] || GAITS.robot;
 let lastStep = 0, lastWords = 0, stepper = null, stepUntil = 0, lastStepper = -1;
 function hush(){ if(window.speechSynthesis) speechSynthesis.cancel(); }
 addEventListener('pagehide',hush);
@@ -799,7 +889,9 @@ function stars(a){
 }
 // hello: a hop and a wave; every second time a jump all the way round
 function sayHello(a){
-  stopWalk(a); if(a.hello) endHello(a); else rest(a);
+  stopWalk(a);
+  if(a.drive){ footfall(a); stars(a); return; }
+  if(a.hello) endHello(a); else rest(a);
   a.hello = 1.4; a.hellos = (a.hellos||0)+1; a.from = a.hellos%2 ? null : a.obj.rotation.y;
   sound(a.name); stars(a);
 }
@@ -830,7 +922,7 @@ function friend(name, model=FRIENDS[name]()){
   actors.push(actor);
   return actor;
 }
-Object.keys(FRIENDS).filter(name=>!Object.hasOwn(DinoFriends,name)).forEach(name=>friend(name));
+Object.keys(FRIENDS).filter(name=>!Object.hasOwn(DinoFriends,name) && !Object.hasOwn(RoverFriends,name)).forEach(name=>friend(name));
 // colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
 const ZONES = ['body','joints','parts'];
 const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
@@ -885,7 +977,7 @@ function arrange(){
   // every row stands on the ground, between the far grass and the front of the screen
   const rows = Math.min(all.length>9 && innerHeight>innerWidth ? 4 : 3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
   const per = Math.ceil(all.length/rows);
-  const footer = robotAge==='3' && document.querySelector('.three-footer');
+  const footer = (robotAge==='3' || robotAge==='4') && document.querySelector('.three-footer');
   const bottom = footer?.getBoundingClientRect?.().top || innerHeight;
   const front = Math.min(innerHeight*0.92,bottom-25);
   const back = Math.min(front-35,innerHeight*(rows>3 ? 0.55 : 0.64));
@@ -915,7 +1007,7 @@ $('all').onclick = ()=>{
     a.on = a.obj.visible = a.blob.visible = true;
   });
   marks(); arrange(); select(cur.on ? cur : starter);
-  actors.forEach(a=>{ if(a.on){ a.hello = 1.4; a.from = null; } }); // everyone waves, with one cheer
+  actors.forEach(a=>{ if(a.on && !a.drive){ a.hello = 1.4; a.from = null; } }); // everyone waves, with one cheer
   sound('vine');
 };
 // Remove: the chosen one goes home to the top row; the next one is marked, so the child sees who is chosen now
@@ -1068,13 +1160,21 @@ friendShelf.addEventListener('robot-age-change',async event=>{
   }
   friendShelf.removeAttribute('aria-busy');
   if (age===robotAge) return;
+  if(dance){ setDance(0); walkButton(); }
   const wasInitial = robotAge===undefined;
   robotAge = age;
   const ageFriends = friendButtons.filter(button=>button.dataset.robotAge===robotAge);
   roster = ageFriends.length ? ageFriends : originalRoster;
   for (const button of friendButtons) button.hidden = !roster.includes(button);
-  starter = byName(friendName(roster[0]));
+  starter = friendFromShelf(friendName(roster[0]));
   if (!wasInitial || starter!==hero) resetRound();
+  const roverRoom = robotAge==='4';
+  $('how-fly').hidden = roverRoom;
+  $('mars').hidden = !roverRoom;
+  roverHelp.forEach(([item, original])=>{ item.textContent = roverRoom ? item.dataset.roverHelp : original; });
+  words.textContent = roomTips();
+  showScene();
+  walkButton();
 });
 
 function wheel(angle){
@@ -1090,17 +1190,25 @@ function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; }); } // a group 
 let shownWalk = null;
 function walkButton(){
   const mode = dance ? 'dance' : roaming || 'off';
-  if(mode===shownWalk) return;
-  shownWalk = mode;
+  const roverRoom = robotAge==='4';
+  const display = robotAge+':'+mode;
+  if(display===shownWalk) return;
+  shownWalk = display;
   const b = $('walkmode');
   b.dataset.mode = mode;
   b.setAttribute('aria-pressed',!!roaming);
-  b.querySelector('i').textContent = {off:'\u{1F6B6}', alone:'\u{1F6B6}', all:'\u{1F46A}', dance:'\u{1F6D1}'}[mode];
-  b.querySelector('b').textContent = {off:'Walk', alone:'Alone walk', all:'Group walk', dance:'Stop'}[mode];
-  b.setAttribute('aria-label', {off:'Start Alone walk', alone:'Alone walk is on: tap for Group walk', all:'Group walk is on: tap to stop', dance:'Stop dancing'}[mode]);
+  const icon = roverRoom ? '\u25B6' : '\u{1F6B6}';
+  b.querySelector('i').textContent = {off:icon, alone:icon, all:'\u{1F46A}', dance:'\u{1F6D1}'}[mode];
+  const label = roverRoom ? {off:'Move',alone:'Move One',all:'Move All',dance:'Stop'}
+    : {off:'Walk',alone:'Alone walk',all:'Group walk',dance:'Stop'};
+  b.querySelector('b').textContent = label[mode];
+  const access = roverRoom ? {off:'Move one rover',alone:'Move all rovers',all:'Stop all rovers',dance:'Stop dancing'}
+    : {off:'Start Alone walk',alone:'Alone walk is on: tap for Group walk',all:'Group walk is on: tap to stop',dance:'Stop dancing'};
+  b.setAttribute('aria-label',access[mode]);
 }
 // Dance: each tap of the tab gives the next dance, round and round; the walk tab says Stop and ends the dancing
 const DANCES = ['Hands up','Wave','Kicks','Head','Bow','Twist','Slide','Jump'];
+const ROVER_DANCES = ['Scan','Signal','Turn','Sweep','Look up','Tilt','Search','Full turn'];
 let dance = 0, beatTime = 0; // 0: nobody is dancing, 1 to 8: the dance in DANCES
 function setDance(n){
   if((n && !danceAllowed) || (!n && !dance)) return;
@@ -1108,7 +1216,7 @@ function setDance(n){
   actors.forEach(a=>{ a.turnWait = a.turning = undefined; if(a.on) rest(a); });
   danceButton.dataset.move = dance;
   danceButton.setAttribute('aria-pressed',!!dance);
-  danceButton.querySelector('strong').textContent = DANCES[dance-1] || 'Off';
+  danceButton.querySelector('strong').textContent = (robotAge==='4' ? ROVER_DANCES : DANCES)[dance-1] || 'Off';
 }
 // one friend's pose at this moment of the dance. s goes -1..1 with the beat, up goes 0..1
 function danceStep(a,t){
@@ -1148,12 +1256,27 @@ function fullTurn(a,dt){
   if(a.turning>=1){ a.turning = undefined; a.turnWait = 2+Math.random()*5; return; }
   a.inner.rotation.y += a.turnWay*Math.PI*2*(1-Math.cos(a.turning*Math.PI))/2; // gentle start and finish
 }
+function roverDance(a,t){
+  const swing = Math.sin(t), before = a.inner.rotation.y;
+  const turns = [0,0,0.62,0.26,0,0.14,0.78,Math.PI];
+  a.inner.rotation.y = turns[dance-1]*swing;
+  a.roll(0,a.inner.rotation.y-before);
+  a.limbs.forEach((part,i)=>{
+    const {vertical,horizontal,limits,turnLimits} = part.userData.control;
+    const axis = dance%2 ? horizontal || vertical : vertical || horizontal;
+    const range = axis===vertical ? limits : turnLimits;
+    const phase = Math.sin(t*(dance===4 ? 2 : 1)+i*0.46);
+    part.rotation[axis] = range ? clamp(phase*0.38,...range) : phase*0.68;
+  });
+}
 function playDance(dt){
   if(!dance || demo) return;
   beatTime += dt;
   actors.forEach((a,i)=>{
     if(!a.on || a.goal || a.hello || (a===cur && (pinch || (drag && drag.moved)))) return; // not while the child holds it
-    danceStep(a,beatTime*4.2*Math.max(0.6,Math.min(1.8,a.speed/MEDIUM)));
+    const time = beatTime*4.2*clamp(a.speed/MEDIUM,0.6,1.8);
+    if(a.drive){ roverDance(a,time); return; }
+    danceStep(a,time);
     fullTurn(a,dt);
   });
 }
@@ -1161,7 +1284,7 @@ function setRoam(mode){
   setDance(0); // walking, Stop, Reset and New end a dance
   if(mode!==roaming){ hush(); stepper = null; lastStepper = -1; }
   roaming = mode; if(mode==='all') sameSpeed();
-  actors.forEach(a=>{ a.pause = undefined; stopWalk(a); });
+  actors.forEach(a=>{ a.pause = mode && a.drive ? 0 : undefined; stopWalk(a); });
   if(mode) setPicked(false);
   walkButton(); buttons();
 }
@@ -1235,12 +1358,12 @@ frame.querySelectorAll('i').forEach(h=>{
 });
 
 // background: meadow (first choice), house, or a picture from this device
-const SCENES = {meadow:'assets/meadow.webp', house:'assets/background.png', space:'../assets/space-sky.jpg'};
+const SCENES = {meadow:'assets/meadow.webp', house:'assets/background.png', space:'../assets/space-sky.jpg', mars:'assets/mars-surface.webp'};
 let farZ = -9; // how far back the robot can walk on this picture
 function setBg(src){ document.body.style.backgroundImage = `url("${src}")`; }
 function keep(key,value){ try{ value===null ? localStorage.removeItem(key) : localStorage.setItem(key,value); }catch(e){} }
 function scenePick(name){
-  place_ = name; setBg(SCENES[name]); farZ = name==='meadow' ? -9 : -2;
+  place_ = name==='mars' ? 'space' : name; setBg(SCENES[name]); farZ = name==='mars' ? -12 : name==='meadow' ? -9 : -2;
   Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name));
 }
 function ownPicture(src){
@@ -1250,6 +1373,8 @@ function ownPicture(src){
 function read(key){ try{ return localStorage.getItem(key); }catch(e){ return null; } }
 
 // my pictures: saved inside the app (they stay through updates) and listed in the Background menu
+const sceneKey = ()=>robotAge==='4' ? 'robotRoverScene' : 'robotScene';
+const defaultScene = ()=>robotAge==='4' ? 'mars' : 'meadow';
 let pictures = [], chosen = null; // pictures: [{id, src}]
 const vault = new Promise(done=>{
   try{
@@ -1270,7 +1395,7 @@ async function store(mode,work){ // false: this device would not save it
 function mark(){
   document.querySelectorAll('#mine .pic').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===chosen));
 }
-function usePicture(p){ chosen = p.id; ownPicture(p.src); mark(); keep('robotScene','pic:'+p.id); }
+function usePicture(p){ chosen = p.id; ownPicture(p.src); mark(); keep(sceneKey(),'pic:'+p.id); }
 function listPictures(){
   $('mine').textContent = '';
   pictures.forEach((p,n)=>{
@@ -1283,30 +1408,41 @@ function listPictures(){
       if(!confirm('Delete this picture?')) return;
       await store('readwrite',s=>s.delete(p.id));
       pictures = pictures.filter(o=>o!==p); listPictures();
-      if(chosen===p.id){ chosen = null; scenePick('meadow'); keep('robotScene','meadow'); }
+      if(chosen===p.id){ chosen = null; scenePick(defaultScene()); keep(sceneKey(),null); }
     };
     item.append(pick,bin); $('mine').append(item);
   });
   mark();
 }
-async function addPicture(src){
+async function addPicture(src,key=sceneKey()){
   const p = {id:Date.now(), src};
   const saved = await store('readwrite',s=>s.put(p));
-  pictures.push(p); listPictures(); usePicture(p);
+  pictures.push(p); listPictures();
+  if(key===sceneKey()) usePicture(p); else keep(key,'pic:'+p.id);
   if(!saved) alert('This device could not save the picture. It stays only until you close the app.');
 }
 
-const kept = read('robotScene');
-scenePick(SCENES[kept] ? kept : 'meadow');
+function showScene(){
+  const kept = read(sceneKey());
+  const picture = pictures.find(p=>'pic:'+p.id===kept);
+  if(picture){ usePicture(picture); return; }
+  chosen = null;
+  scenePick(Object.hasOwn(SCENES,kept) && (kept!=='mars' || robotAge==='4') ? kept : defaultScene());
+  mark();
+}
+showScene();
 (async()=>{
   pictures = await store('readonly',s=>s.getAll()) || [];
   listPictures();
   const old = read('robotBg'); // the one picture an earlier version kept
-  if(old){ keep('robotBg',null); await addPicture(old); return; }
-  const p = pictures.find(o=>'pic:'+o.id===kept);
-  if(p) usePicture(p);
+  if(old){
+    keep('robotBg',null);
+    await addPicture(old,'robotScene');
+    return;
+  }
+  showScene();
 })();
-Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep('robotScene',n); closeMenus(); });
+Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep(sceneKey(),n); closeMenus(); });
 $('file').onchange = e=>{
   const f = e.target.files[0]; if(!f) return;
   const r = new FileReader();
@@ -1332,6 +1468,7 @@ function resize(){
     starter.defaultStageSize = dinoStageSize();
     setSize(starter.defaultStageSize,starter);
   }
+  if(starter.drive && starter.size===starter.defaultStageSize && starter.on) fitRoverStarter();
 }
 addEventListener('resize',resize); resize(); place(); marks(); buttons();
 
@@ -1341,7 +1478,7 @@ renderer.setAnimationLoop(t=>{
   actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); else roam(a,dt); });
   actors.forEach(a=>{
     if(a.spinner) a.spinner.rotation.z += dt*(a.goal?9:2);
-    if(!a.on) return;
+    if(!a.on || a.drive) return;
     // breathing, and tails that sway
     a.phase = a.phase ?? Math.random()*6;
     a.flap = (a.flap||0)+dt*(a.name==='bee'?14:4)*(a.speed/MEDIUM); // resting wings beat at the chosen speed too
