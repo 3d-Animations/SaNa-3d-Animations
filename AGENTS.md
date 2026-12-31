@@ -150,3 +150,7 @@ Layout rule added.
 - V-0.43: Super Robots Age 3 replaces Armored Dino with the owner-supplied textured Dino Bot and articulated joints. Age 3 uses the shared meadow, play tools and common controls.
 
 - V-0.44: Super Robots Age 3 opens as Dino Robots with 14 distinct friends, including the owner-supplied horned Dino Bot. Keep its palms and fingers attached to the wrists. Use a deeper, grounded knee bend for long legs and a slight bend for short legs. Remove Dance from Age 3 and keep the original controls in ages 2, 4 and 5. The welcome and shelf cover still say Super Robots.
+
+- V-0.45: Age 4 has 14 Space Rovers. Move rolls the wheels and cycles one rover, all rovers and stop. Slide the cameras, antennas, sensors and collectors to pose them. The Age 4 Theme menu adds Mars Surface.
+
+- V-0.46: contrasting wheel spokes and sidewall marks show each turn on Space Rovers. Move starts rolling immediately, and sliding the rover across the play area turns its wheels too.

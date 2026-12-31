@@ -6,12 +6,12 @@ const flatMat = c=>new THREE.MeshBasicMaterial({color:c});
 const metal = (c,m=0.45,r=0.4)=>new THREE.MeshStandardMaterial({color:c,metalness:m*0.6,roughness:r});
 
 // box with soft corners
-function rbox(w,h,d,r=0.2){
+function rbox(w,h,d,r=0.2,curveSegments=8,bevelSegments=4){
   r = Math.min(r,w/2-0.01,h/2-0.01,d/2-0.01);
   const x = w/2-r, y = h/2-r, s = new THREE.Shape();
   s.absarc(x,y,r,0,Math.PI/2); s.absarc(-x,y,r,Math.PI/2,Math.PI);
   s.absarc(-x,-y,r,Math.PI,Math.PI*1.5); s.absarc(x,-y,r,Math.PI*1.5,Math.PI*2);
-  const g = new THREE.ExtrudeGeometry(s,{depth:d-2*r,bevelThickness:r,bevelSize:r*0.6,bevelSegments:4,curveSegments:8});
+  const g = new THREE.ExtrudeGeometry(s,{depth:d-2*r,bevelThickness:r,bevelSize:r*0.6,bevelSegments,curveSegments});
   g.center(); return g;
 }
 function egg(g,m,x,y,z,rx,ry,rz){ const p = part(g,ball(1),m,x,y,z); p.scale.set(rx,ry,rz); return p; }
@@ -674,4 +674,4 @@ function kitty(){
   return {inner, limbs, mid:3.2, zones:{body:[fur], joints:[dark], parts:[white,pink]}, turned:-0.6};
 }
 
-const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero, eagle:eagleMan, bee:beeFriend, guard:goldGuard, dino:dinoBot, kitty, ...DinoFriends};
+const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero, eagle:eagleMan, bee:beeFriend, guard:goldGuard, dino:dinoBot, kitty, ...DinoFriends, ...RoverFriends};

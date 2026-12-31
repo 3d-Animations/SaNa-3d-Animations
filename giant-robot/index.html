@@ -26,6 +26,7 @@
 <button id="meadow">&#127807; Meadow</button>
 <button id="house">&#127969; House</button>
 <button id="space">&#127775; Sky</button>
+<button id="mars" hidden>&#128308; Mars Surface</button>
 <div id="mine"></div>
 </div></div>
 <img class="face" src="../assets/puppy.png" alt="">
@@ -33,26 +34,26 @@
 <span class="livev" role="status"></span><button id="update" class="upd" data-label="↻ Update"><i class="ring"></i><span class="lbl">↻ Update</span></button>
 <div class="drop"><button id="howbtn" aria-expanded="false" aria-controls="how">How to Play &#9662;</button>
 <ul id="how" hidden>
-<li>&#128070; Tap a spot: the robot walks there</li>
-<li>&#128721; Tap the robot: it stops</li>
+<li data-rover-help="Tap a spot and the rover rolls there.">&#128070; Tap a spot: the robot walks there</li>
+<li data-rover-help="Tap the rover to stop it.">&#128721; Tap the robot: it stops</li>
 <li>&#9995; Slide its body: move it anywhere</li>
-<li>&#128170; Slide its head, arm or leg: move that part</li>
+<li data-rover-help="Touch and slide a turret, antenna, camera, sensor or collector to move that part.">&#128170; Slide its head, arm or leg: move that part</li>
 <li>&#11088; Tap a chosen friend again: it says hello</li>
 <li>&#8635; Drag a &#8635; corner round in a circle: turn it like a wheel</li>
 <li>&#127912; Body, Joints, Parts: change colours</li>
 <li>&#128694; Speed: each tap shows Slow, Medium, Normal, Fast, then Slow again</li>
-<li>&#128106; Walk tab: first tap Alone walk, next tap Group walk, next tap stops</li>
-<li id="how-dance">&#128131; Dance: each tap gives a new dance and a new colour, round and round, with surprise full turns; the walk tab says Stop to end it</li>
-<li>&#8634; Reset: everyone stands apart</li>
+<li data-rover-help="Move: tap for one rover, tap for the group, then tap to stop.">&#128106; Walk tab: first tap Alone walk, next tap Group walk, next tap stops</li>
+<li id="how-dance" data-rover-help="Dance: try eight rover routines. Tap Stop to end a routine.">&#128131; Dance: each tap gives a new dance and a new colour, round and round, with surprise full turns; the walk tab says Stop to end it</li>
+<li data-rover-help="Reset spaces the rovers apart and restores their parts.">&#8634; Reset: everyone stands apart</li>
 <li>&#10133; Clone: tap a friend, then Clone adds one more of it</li>
 <li>&#10134; Remove: tap a friend, then Remove sends it home</li>
-<li>&#128266; Sound: music and walking sounds</li>
+<li data-rover-help="Sound has music and rover sounds.">&#128266; Sound: music and walking sounds</li>
 <li>&#128260; Slide the empty space: spin it all the way round</li>
 <li>&#128101; Drag a friend from the top row onto the land</li>
 <li>&#8596; Back and Front: go to the book before or after. &#127968; shows all the books</li>
 <li>&#127748; Theme: choose a background or upload your own picture</li>
 <li>&#128101; All Friends: every friend comes at once, each in its own place</li>
-<li>&#129413; Eagle, Sky Sana and Bee fly anywhere: tap high up, and they turn when something is in the way</li>
+<li id="how-fly">&#129413; Eagle, Sky Sana and Bee fly anywhere: tap high up, and they turn when something is in the way</li>
 <li>&#9635; Tap a friend: pull a corner to resize, tap outside or wait 3 seconds to set</li>
 <li>&#11014; Drag a friend back to the row to send it home</li>
 </ul></div>
@@ -91,6 +92,20 @@
 <button id="pick-horn-brow-dino" data-robot-age="3" type="button" aria-label="Horn Brow Dino" title="Horn Brow Dino" aria-pressed="false" hidden><img src="assets/friends/horn-brow-dino-thumb.webp" alt="" draggable="false"></button>
 <button id="pick-whip-tail-dino" data-robot-age="3" type="button" aria-label="Whip Tail Dino" title="Whip Tail Dino" aria-pressed="false" hidden><img src="assets/friends/whip-tail-dino-thumb.webp" alt="" draggable="false"></button>
 <button id="pick-feather-fan-dino" data-robot-age="3" type="button" aria-label="Feather Fan Dino" title="Feather Fan Dino" aria-pressed="false" hidden><img src="assets/friends/feather-fan-dino-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-mars-scout" data-robot-age="4" type="button" aria-label="Mars Scout" title="Mars Scout" aria-pressed="false" hidden><img src="assets/friends/mars-scout-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-dune-digger" data-robot-age="4" type="button" aria-label="Dune Digger" title="Dune Digger" aria-pressed="false" hidden><img src="assets/friends/dune-digger-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-signal-relay" data-robot-age="4" type="button" aria-label="Signal Relay" title="Signal Relay" aria-pressed="false" hidden><img src="assets/friends/signal-relay-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-solar-ranger" data-robot-age="4" type="button" aria-label="Solar Ranger" title="Solar Ranger" aria-pressed="false" hidden><img src="assets/friends/solar-ranger-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-crystal-claw" data-robot-age="4" type="button" aria-label="Crystal Claw" title="Crystal Claw" aria-pressed="false" hidden><img src="assets/friends/crystal-claw-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-dust-sweeper" data-robot-age="4" type="button" aria-label="Dust Sweeper" title="Dust Sweeper" aria-pressed="false" hidden><img src="assets/friends/dust-sweeper-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-lunar-lab" data-robot-age="4" type="button" aria-label="Lunar Lab" title="Lunar Lab" aria-pressed="false" hidden><img src="assets/friends/lunar-lab-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-rock-hauler" data-robot-age="4" type="button" aria-label="Rock Hauler" title="Rock Hauler" aria-pressed="false" hidden><img src="assets/friends/rock-hauler-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-radar-buggy" data-robot-age="4" type="button" aria-label="Radar Buggy" title="Radar Buggy" aria-pressed="false" hidden><img src="assets/friends/radar-buggy-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-star-mapper" data-robot-age="4" type="button" aria-label="Star Mapper" title="Star Mapper" aria-pressed="false" hidden><img src="assets/friends/star-mapper-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-ice-drill" data-robot-age="4" type="button" aria-label="Ice Drill" title="Ice Drill" aria-pressed="false" hidden><img src="assets/friends/ice-drill-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-rescue-rover" data-robot-age="4" type="button" aria-label="Rescue Rover" title="Rescue Rover" aria-pressed="false" hidden><img src="assets/friends/rescue-rover-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-sand-sifter" data-robot-age="4" type="button" aria-label="Sand Sifter" title="Sand Sifter" aria-pressed="false" hidden><img src="assets/friends/sand-sifter-thumb.webp" alt="" draggable="false"></button>
+<button id="pick-orbit-explorer" data-robot-age="4" type="button" aria-label="Orbit Explorer" title="Orbit Explorer" aria-pressed="false" hidden><img src="assets/friends/orbit-explorer-thumb.webp" alt="" draggable="false"></button>
 </div>
 <button id="demo">&#128070; Demo</button>
 <button id="new">&#8634; New</button>
@@ -119,6 +134,7 @@
 <script src="js/three.min.js"></script>
 <script src="js/dino-bot-age3.js"></script>
 <script src="js/dino-friends.js"></script>
+<script src="js/rover-friends.js"></script>
 <script src="js/friends.js"></script>
 <script src="js/robot.js"></script>
 <script src="js/install.js"></script>

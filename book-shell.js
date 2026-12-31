@@ -77,9 +77,9 @@
     try { saved = localStorage.getItem('sana3dAge'); } catch {}
     const selected = ageOptions.some(button=>button.dataset.age===saved) ? saved : '5';
     if (robot) {
-      const isDinoRoom = selected==='3';
-      title.textContent = isDinoRoom ? 'Dino Robots' : game;
-      document.title = isDinoRoom ? 'Dino Robots' : originalPageTitle;
+      const room = {'3':'Dino Robots','4':'Space Rovers'}[selected];
+      title.textContent = room || game;
+      document.title = room || originalPageTitle;
     }
     for (const button of ageOptions) {
       const active = button.dataset.age === selected;
@@ -107,7 +107,6 @@
     next.focus();
   });
   addEventListener('pageshow',paintAge);
-  paintAge();
   header.append(start,title,ages);
 
   const companion = element('div','three-companion');
@@ -228,6 +227,7 @@
   const placeLock = () => document.body.style.setProperty('--three-footer-height',footer.offsetHeight+'px');
   new ResizeObserver(placeLock).observe(footer);
   placeLock();
+  paintAge();
 
   let locked = false;
   let fitMode = false;
@@ -414,6 +414,10 @@
 
 
   exportButton.addEventListener('click',async()=>{
+    const activeTitle = title.textContent;
+    printTitle.textContent = activeTitle;
+    printArt.alt = activeTitle + ' play area';
+    exportDownload.download = activeTitle.replaceAll(' ','-') + '.png';
     try {
       const data = await snapshot();
       exportPreview.src = data;
