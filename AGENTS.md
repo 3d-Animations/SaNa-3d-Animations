@@ -156,3 +156,5 @@ Layout rule added.
 - V-0.46: contrasting wheel spokes and sidewall marks show each turn on Space Rovers. Move starts rolling immediately, and sliding the rover across the play area turns its wheels too.
 
 - V-0.47: the Age 4 rover movement control is called Search. It keeps all eight rover movements and the Stop control.
+
+- V-0.48: the group button says All Robots in Age 2, All Dino-Bots in Age 3, and All Rowers in Age 4.
