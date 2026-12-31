@@ -1135,6 +1135,7 @@ friendButtons.forEach(btn=>{
 
 let ageRequest = 0, danceAllowed = true;
 const danceButton = $('dance'), danceTip = $('how-dance');
+const danceLabel = danceButton.getAttribute('aria-label');
 friendShelf.addEventListener('robot-age-change',async event=>{
   const request = ++ageRequest;
   const age = event.detail;
@@ -1169,6 +1170,8 @@ friendShelf.addEventListener('robot-age-change',async event=>{
   starter = friendFromShelf(friendName(roster[0]));
   if (!wasInitial || starter!==hero) resetRound();
   const roverRoom = robotAge==='4';
+  danceButton.querySelector('b').textContent = roverRoom ? 'Search' : 'Dance';
+  danceButton.setAttribute('aria-label',roverRoom ? 'Search: tap for a different rover movement' : danceLabel);
   $('how-fly').hidden = roverRoom;
   $('mars').hidden = !roverRoom;
   roverHelp.forEach(([item, original])=>{ item.textContent = roverRoom ? item.dataset.roverHelp : original; });
@@ -1202,13 +1205,13 @@ function walkButton(){
   const label = roverRoom ? {off:'Move',alone:'Move One',all:'Move All',dance:'Stop'}
     : {off:'Walk',alone:'Alone walk',all:'Group walk',dance:'Stop'};
   b.querySelector('b').textContent = label[mode];
-  const access = roverRoom ? {off:'Move one rover',alone:'Move all rovers',all:'Stop all rovers',dance:'Stop dancing'}
+  const access = roverRoom ? {off:'Move one rover',alone:'Move all rovers',all:'Stop all rovers',dance:'Stop search'}
     : {off:'Start Alone walk',alone:'Alone walk is on: tap for Group walk',all:'Group walk is on: tap to stop',dance:'Stop dancing'};
   b.setAttribute('aria-label',access[mode]);
 }
 // Dance: each tap of the tab gives the next dance, round and round; the walk tab says Stop and ends the dancing
 const DANCES = ['Hands up','Wave','Kicks','Head','Bow','Twist','Slide','Jump'];
-const ROVER_DANCES = ['Scan','Signal','Turn','Sweep','Look up','Tilt','Search','Full turn'];
+const ROVER_DANCES = ['Scan','Signal','Turn','Sweep','Look up','Tilt','Survey','Full turn'];
 let dance = 0, beatTime = 0; // 0: nobody is dancing, 1 to 8: the dance in DANCES
 function setDance(n){
   if((n && !danceAllowed) || (!n && !dance)) return;
