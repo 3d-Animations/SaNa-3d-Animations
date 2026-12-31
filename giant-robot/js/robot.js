@@ -1170,6 +1170,11 @@ friendShelf.addEventListener('robot-age-change',async event=>{
   starter = friendFromShelf(friendName(roster[0]));
   if (!wasInitial || starter!==hero) resetRound();
   const roverRoom = robotAge==='4';
+  const groupName = {'2':'Robots','3':'Dino-Bots','4':'Rowers'}[robotAge] || 'Friends';
+  const groupButton = $('all');
+  groupButton.querySelector('span').textContent = groupName;
+  groupButton.setAttribute('aria-label','All '+groupName);
+  $('how-all').textContent = '\u{1F465} Tap All '+groupName+' to bring everyone into the play area at once.';
   danceButton.querySelector('b').textContent = roverRoom ? 'Search' : 'Dance';
   danceButton.setAttribute('aria-label',roverRoom ? 'Search: tap for a different rover movement' : danceLabel);
   $('how-fly').hidden = roverRoom;
