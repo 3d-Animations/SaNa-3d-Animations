@@ -589,12 +589,17 @@ function birdGround(a,x,y){
   const box = screenBox(a), hw = Math.min(innerWidth*0.45,(box.r-box.l)/2);
   return feetAt(clamp(x,hw+6,innerWidth-hw-6),Math.min(y,stageBottom()-18));
 }
+function showTargetRing(a,visible){
+  a.ring.visible = visible;
+  if(visible) a.ring.position.set(a.goal.x,0.1,a.goal.z);
+}
 function landBirds(){
   setRoam(null);
   actors.filter(a=>a.on && a.flight && a.obj.position.y>0).forEach(a=>{
     upright(a);
     const [x,y] = screenOf(new THREE.Vector3(a.obj.position.x,0,a.obj.position.z));
     a.goal = birdGround(a,x,y);
+    showTargetRing(a,true);
   });
 }
 
@@ -691,7 +696,7 @@ function walkTo(x,y,a=cur,automatic=false){
   }else{
     a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
   }
-  a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !roaming && !flies(a);
+  showTargetRing(a,!roaming && (a.flight ? a.goal.y===0 : !flies(a)));
   if(starting) footfall(a);
 }
 function stopWalk(a=cur){
