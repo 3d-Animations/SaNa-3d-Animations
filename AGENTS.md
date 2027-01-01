@@ -180,3 +180,4 @@ Layout rule added.
 - V-0.65: Age 3 Aquarium fills the play area with its own tank and uses the full width for swimming. Aqua Pool Ages 4 and 5 are blank. Back and Front visit each age in each book, and opening a cover starts at Age 2.
 - V-0.66: Free Age 3 fish follow a moving touch in a spaced school. Quick drops through different slots split the school so each group can eat at its slot.
 - V-0.67: Gathering fish leave a visible gap, including between their fins and tails, while following a touch or waiting around a tap.
+- V-0.68: Hold and drag an individual Age 3 fish, like in the Age 2 pond. Touch open water to gather the fish with space between them.

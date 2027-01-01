@@ -560,7 +560,28 @@ function clearFingers(){
   fingers.forEach(f=>{ f.up = true; });
   fingers.clear();
 }
+const tankPointerRay = new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));
+const touchOffsets = [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-0.7,-0.7],[0.7,-0.7],[-0.7,0.7],[0.7,0.7]];
+function touchedTankFish(x,y){
+  const tolerance = Math.min(18,5/viewScale);
+  const nearby = all.filter(s=>!s.guard && Math.hypot(x-s.x,y-s.y)<s.ringRadius*s.size+tolerance+8);
+  if(!nearby.length) return null;
+  nearby.forEach(s=>s.obj.updateWorldMatrix(true,true));
+  // Prefer the visible fish directly under the touch. A small allowance makes
+  // thin fins easier to pick without turning the whole area into a fish target.
+  for(const [dx,dy] of touchOffsets){
+    tankPointerRay.ray.origin.set(x+dx*tolerance,y+dy*tolerance,1400);
+    let picked = null, nearest = Infinity;
+    for(const s of nearby){
+      const hit = tankPointerRay.intersectObject(s.obj,true).find(result=>result.object.visible);
+      if(hit && hit.distance<nearest){ picked = s; nearest = hit.distance; }
+    }
+    if(picked) return picked;
+  }
+  return null;
+}
 function touched(x,y){ // the swimmer under this place, the topmost first
+  if(aquarium) return touchedTankFish(x,y);
   for(let i=all.length-1;i>=0;i--){ const s = all[i];
     if (s.guard) continue;
     if(s.hit){ if(s.hit(x,y)<s.wide*s.size) return s; continue; }
@@ -656,8 +677,10 @@ function slide(id,x,y){
   }
   else if(f.kind==='lead' && Math.hypot(x-f.x,y-f.y)>12 && Math.random()<0.2) ripple(x,y,0.6);
   f.x = x; f.y = y;
-  if(aquarium && (f.kind==='water' || (f.kind==='lead' && !f.pinched)) && f.far>14) f.gather = true;
-  if(f.gather && (f.kind==='water' || (f.kind==='lead' && !f.pinched))) gather(f);
+  if(f.kind==='water'){
+    if(aquarium && f.far>14) f.gather = true;
+    if(f.gather) gather(f);
+  }
 }
 function release(id,cancelled=false){
   const f = fingers.get(id); if(!f) return;
