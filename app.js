@@ -69,6 +69,7 @@ function register(){
   if(!updater) return Promise.resolve(false);
   if(!registering){
     const request = updater.register(new URL('sw.js',base),{updateViaCache:'none'}).then(r=>{
+      if(!r) return false;
       if(reg!==r){ reg = r; r.addEventListener('updatefound',()=>follow(r.installing)); }
       follow(r.installing);
       if(r.waiting && r.active && (!playing || !touched)) apply();
