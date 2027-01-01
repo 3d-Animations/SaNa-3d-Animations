@@ -9,6 +9,7 @@
   const friends = find('friends');
   const robot = Boolean(friends);
   const game = robot ? 'Super Robots' : '3D Aqua Pool';
+  const navigation = window.SaNaBookNavigation;
   const back = find('goback');
   const front = find('gofront');
   const nativeNew = find('new');
@@ -63,7 +64,7 @@
   const ages = element('div','three-ages','<span>Age:</span>');
   ages.setAttribute('role','radiogroup');
   ages.setAttribute('aria-label','Choose age');
-  const ageOptions = [2,3,4,5].map(age=>{
+  const ageOptions = navigation.ages.map(age=>{
     const button = element('button','three-age');
     button.type = 'button';
     button.dataset.age = String(age);
@@ -72,10 +73,7 @@
     ages.append(button);
     return button;
   });
-  function paintAge() {
-    let saved;
-    try { saved = localStorage.getItem('sana3dAge'); } catch {}
-    const selected = ageOptions.some(button=>button.dataset.age===saved) ? saved : '5';
+  function paintAge(selected) {
     const room = robot ? {'3':'Dino Robots','4':'Space Rovers','5':'Bird-Bots'}[selected]
       : selected==='3' ? 'Aquarium' : null;
     title.textContent = room || game;
@@ -88,15 +86,11 @@
     if (friends) friends.dispatchEvent(new CustomEvent('robot-age-change',{detail:selected}));
     else {
       document.body.dataset.aquaAge = selected;
+      document.body.classList.toggle('aqua-empty',selected==='4' || selected==='5');
       document.dispatchEvent(new CustomEvent('aqua-age-change',{detail:selected}));
     }
   }
-  function pickAge(button) {
-    if (button.getAttribute('aria-checked') === 'true') return;
-    try { localStorage.setItem('sana3dAge',button.dataset.age); } catch { return; }
-    paintAge();
-    if (!robot) nativeNew.click();
-  }
+  function pickAge(button) { navigation.goToAge(button.dataset.age); }
   for (const button of ageOptions) button.addEventListener('click',()=>pickAge(button));
   ages.addEventListener('keydown',event=>{
     const directions = {ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1};
@@ -109,7 +103,6 @@
     pickAge(next);
     next.focus();
   });
-  addEventListener('pageshow',paintAge);
   header.append(start,title,ages);
 
   const companion = element('div','three-companion');
@@ -230,7 +223,8 @@
   const placeLock = () => document.body.style.setProperty('--three-footer-height',footer.offsetHeight+'px');
   new ResizeObserver(placeLock).observe(footer);
   placeLock();
-  paintAge();
+  navigation.connect(paintAge,tell);
+  paintAge(navigation.age);
 
   let locked = false;
   let fitMode = false;
@@ -417,12 +411,8 @@
       }
     }
     if (tank) {
-      const photo = find('aqua-tank-art');
-      if (!photo.complete) await photo.decode().catch(()=>{});
-      if (photo.naturalWidth) {
-        const rect = photo.getBoundingClientRect();
-        painter.drawImage(photo,(rect.left-sceneBox.left)*density,(rect.top-sceneBox.top)*density,rect.width*density,rect.height*density);
-      }
+      const art = find('aqua-tank-art');
+      painter.drawImage(art,0,0,image.width,image.height);
       painter.drawImage(canvas,(waterBox.left-sceneBox.left)*density,(waterBox.top-sceneBox.top)*density);
     } else painter.drawImage(canvas, 0, 0);
     return image.toDataURL('image/png');
