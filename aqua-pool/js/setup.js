@@ -3,7 +3,7 @@
 const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span');
 const pondTips = words.textContent;
 const oldDragHelp = $('aqua-drag-help').textContent;
-const aquariumTips = '🐠 Slide through the water and the fish follow. Feed through different slots to split the school.';
+const aquariumTips = '🐠 Hold and drag one fish. Tap or slide through open water to lead the school. Use different slots to feed separate groups.';
 const tips = ()=>pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
@@ -68,7 +68,7 @@ const STEPS = [
       run(d,k){ pool.slide('demo2',d.s.x+25+90*Math.sin(Math.min(1,k*1.2)*Math.PI),d.s.y); point([d.s.x,d.s.y]); if(k>=1){ pool.release('demo2'); pool.release('demo'); d.s.size = d.startSize; } }}],
 ];
 const AQUARIUM_STEPS = [
-  ['Drag a fish and watch the school follow with space between them',STEPS[0][1],STEPS[0][2]],
+  ['Hold and drag one fish to move it',STEPS[0][1],STEPS[0][2]],
   ['Tap the water to gather the fish',4,tap(true)],
   ['Double-tap the water to send fish toward the edges',4,tap(false)],
   STEPS[3],
@@ -199,7 +199,7 @@ function paintRoom(){
   $('aqua-water-repeat').textContent = aquarium ? '💧 Double-tap to send the fish to the edges. Hold and slide to lead them' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
   $('aqua-food-help').hidden = !aquarium;
   $('aqua-drag-help').textContent = aquarium
-    ? '🐠 Drag a fish or slide through the water. The free fish follow with space between them.'
+    ? '🐠 Touch and hold a fish, then slide to move that fish. Slide through open water to lead the whole school.'
     : oldDragHelp;
   restoreScene();
 }
