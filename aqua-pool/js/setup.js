@@ -124,9 +124,8 @@ document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stop
 const SCENES = {pondbg:null, meadow:'../giant-robot/assets/meadow.webp', house:'../giant-robot/assets/background.png', space:'../assets/space-sky.jpg'};
 function show(src){
   const scene = $('scene');
-  const picture = src || (pool.aquarium ? SCENES.meadow : null);
-  scene.hidden = !picture;
-  scene.style.backgroundImage = picture ? 'url('+JSON.stringify(picture)+')' : '';
+  scene.hidden = pool.empty || (!pool.aquarium && !src);
+  scene.style.backgroundImage = src ? 'url('+JSON.stringify(src)+')' : '';
   pool.showPond(!src);
   if(pool.aquarium) pool.fit();
 }
@@ -186,6 +185,7 @@ $('file').onchange = e=>{
 };
 Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep(sceneKey(),n); closeMenus(); });
 function restoreScene(){
+  if(pool.empty) { show(null); return; }
   const kept = read(sceneKey()), p = pictures.find(o=>'pic:'+o.id===kept);
   if(p) usePicture(p);
   else { chosen = null; scenePick(kept in SCENES ? kept : 'pondbg'); mark(); }
@@ -200,10 +200,8 @@ function paintRoom(){
   restoreScene();
 }
 document.addEventListener('aqua-age-change',e=>{
-  const aquarium = e.detail==='3';
-  if(pool.aquarium===aquarium) return;
   stopDemo(); closeMenus(); setRing(false);
-  pool.setAquarium(aquarium);
+  pool.setAge(e.detail);
   paintRoom();
 });
 paintRoom();

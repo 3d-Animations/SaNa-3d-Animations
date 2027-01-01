@@ -97,6 +97,7 @@ body.book-shell #top :is(#how,#bgs){position:absolute;top:calc(100% + 3px);left:
 .three-footer :is(a,button) svg{width:21px;height:21px;flex:none;display:block}
 .three-footer #goback{justify-self:start;background:#ffe17a}
 .three-footer #gofront{justify-self:end;background:#ffe17a}
+.three-footer :is(#goback,#gofront)[aria-disabled=true]{background:#e5e9d8;border-color:#96a78e;color:#41574b;cursor:default}
 .three-footer #full{order:0!important;background:#dacafa;border-color:#7b54ae}
 .three-footer #full span{width:auto;height:auto;display:inline;margin:0;border:0;background:none}
 .three-footer #sound{background:#f9e4c2;border-color:#b08249;color:#173e35}

@@ -1,6 +1,5 @@
 // Align the invisible play targets with the jars and openings in the tank photograph.
 const AquaTank = (() => {
-  const PHOTO_W = 1672, PHOTO_H = 941;
   const art = document.getElementById('aqua-tank-art');
   const board = document.getElementById('aqua-food');
   const boxes = [...board.querySelectorAll('.food-box')];
@@ -16,34 +15,86 @@ const AquaTank = (() => {
   const falling = new Map();
   let chosen = null, drag = null, feed = null;
 
+  const photo = new Image();
+  const floor = document.createElement('canvas');
+  let view, ready = false;
+  photo.onload = () => { ready = true; if(view) paint(); };
+  photo.onerror = () => { ready = true; };
+
+  // Use the tank and its feeding lid as the playroom itself. The countertop and
+  // room along the outside of the original photo are outside these crops.
+  const lid = {x:66,y:88,width:1548,height:243};
+  const feederHeight = 166;
+  const tankFloor = {x:80,y:331,width:1512,height:458};
+
+  function paint() {
+    const {w,h,waterline,deck,custom} = view;
+    const density = Math.min(devicePixelRatio,2);
+    art.width = Math.ceil(w*density);
+    art.height = Math.ceil(h*density);
+    const brush = art.getContext('2d');
+    brush.setTransform(density,0,0,density,0,0);
+
+    const water = brush.createLinearGradient(0,waterline,0,h);
+    water.addColorStop(0,'#06485f');
+    water.addColorStop(.7,'#086987');
+    water.addColorStop(1,'#11738a');
+    if(!custom){
+      brush.fillStyle = water;
+      brush.fillRect(0,waterline,w,h-waterline);
+    }
+    brush.fillStyle = '#303d3f';
+    brush.fillRect(0,0,w,waterline);
+    if(!photo.naturalWidth) return;
+
+    // Give the jars their natural proportions where height permits, and use
+    // a shallower rim on wide screens to leave more room below the lid.
+    brush.drawImage(photo,lid.x,lid.y,lid.width,feederHeight,0,0,w,deck);
+    brush.drawImage(photo,lid.x,lid.y+feederHeight,lid.width,lid.height-feederHeight,0,deck,w,waterline-deck);
+
+    // Keep the rock, plant and gravel proportions at every aspect ratio.
+    // Taller screens gain open water above the planted floor.
+    const pictureHeight = Math.min(w*tankFloor.height/tankFloor.width,(h-waterline)/.86);
+    const floorTop = Math.max(waterline,h-pictureHeight);
+    const floorHeight = h-floorTop;
+    floor.width = art.width;
+    floor.height = Math.ceil(floorHeight*density);
+    const floorBrush = floor.getContext('2d');
+    floorBrush.setTransform(density,0,0,density,0,0);
+    floorBrush.drawImage(photo,tankFloor.x,tankFloor.y,tankFloor.width,tankFloor.height,0,floorHeight-pictureHeight,w,pictureHeight);
+    const blend = floorBrush.createLinearGradient(0,0,0,Math.max(1,Math.min(floorHeight*.8,custom?floorHeight*.78:Math.max(16,floorHeight*.19))));
+    blend.addColorStop(0,'transparent');
+    blend.addColorStop(1,'#fff');
+    floorBrush.globalCompositeOperation = 'destination-in';
+    floorBrush.fillStyle = blend;
+    floorBrush.fillRect(0,0,w,floorHeight);
+    brush.drawImage(floor,0,floorTop,w,floorHeight);
+  }
+
   function layout(w,h,stageTop,backdrop){
-    const portrait = w<h;
-    // A narrower crop keeps all three feeding stations within reach on a phone.
-    const scale = portrait ? Math.min(w/906,h/702) : Math.min(w/PHOTO_W,h/(PHOTO_H*0.79));
-    const width = PHOTO_W*scale, height = PHOTO_H*scale;
-    const left = portrait ? w/2-1010*scale : (w-width)/2;
-    const top = Math.max((h-height)/2,3-93*scale);
-    const waterline = top+331*scale;
-    const x = Math.max(3,left+80*scale);
-    const right = Math.min(w-3,left+1592*scale);
-    const wet = {x,y:waterline,width:right-x,height:Math.min(h-4,top+769*scale)-waterline};
-    if(!art.hasAttribute('src')) art.src = 'assets/acrylic-feeding-tank.webp';
+    const scale = w/lid.width;
+    const waterline = Math.round(Math.min(lid.height*scale,h*.33));
+    const deck = Math.min(feederHeight*scale,waterline*.83);
+    const custom = Boolean(backdrop.style.backgroundImage);
+    if(!view || view.w!==w || view.h!==h || view.custom!==custom) {
+      view = {w,h,waterline,deck,custom};
+      paint();
+    }
+    if(!photo.hasAttribute('src')) photo.src = 'assets/acrylic-feeding-tank.webp';
     art.hidden = false;
-    Object.assign(art.style,{left:left+'px',top:top+'px',width:width+'px',height:height+'px'});
     backdrop.classList.add('aqua-tank-scene');
     board.hidden = false;
-    const bounds = (el,point,pw,ph)=>{
-      const maxHeight = 79*scale;
+    const bounds = (el,[x,y],pw,ph)=>{
       Object.assign(el.style,{
-        left:(left+point[0]*scale)+'px',
-        top:(stageTop+top+point[1]*scale)+'px',
+        left:((x-lid.x)*scale)+'px',
+        top:(stageTop+(y-lid.y)*deck/feederHeight)+'px',
         width:Math.max(36,pw*scale)+'px',
-        height:Math.min(maxHeight,Math.max(26,ph*scale))+'px',
+        height:Math.min(79,Math.max(26,ph))*deck/feederHeight+'px',
       });
     };
     boxes.forEach((el,i)=>bounds(el,jarPixels[i],149,91));
     slots.forEach((el,i)=>bounds(el,slotPixels[i],165,51));
-    return wet;
+    return {x:0,y:waterline,width:w,height:h-waterline};
   }
 
   function select(box){
@@ -196,5 +247,5 @@ const AquaTank = (() => {
     document.getElementById('pool-canvas').addEventListener('pointerdown',()=>{ if(chosen && !drag) select(null); });
   }
   function resetDrag(){ done(); select(null); }
-  return {layout,hide,bind,reset,showPinch,hidePinch:()=>{ghost.hidden=true;},demoDrop:()=>releaseGrains(slots[1],1)};
+  return {get ready(){ return ready; },layout,hide,bind,reset,showPinch,hidePinch:()=>{ghost.hidden=true;},demoDrop:()=>releaseGrains(slots[1],1)};
 })();

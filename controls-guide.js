@@ -6,6 +6,7 @@
   const sounds = (icons.sound || '') + (icons.vibration || '');
   const chip = (label,color,art='') => '<span class="guide-chip" data-color="'+color+'">'+art+'<span>'+label+'</span></span>';
   const rows = [
+    ['Back, Games and Front',chip('Back','yellow',icons.back)+chip('Games','yellow',icons.home)+chip('Front','yellow',icons.front),'Books open at Age 2. Front turns through Ages 3, 4 and 5, then opens the next book at Age 2. Back reverses the order. The age buttons jump straight to that page. Games opens the shelf.'],
     ['Play settings',chip('Sound &amp; vibration','peach',sounds),'Open all three sound and touch settings.'],
     ['Game sound',chip('Sound','green',icons.sound),'Turn game sounds and the Demo voice on or off.'],
     ['Background music',chip('Music','pink',icons.music),'Turn background music on or off independently.'],
@@ -15,7 +16,6 @@
     ['How to Play',chip('How to Play ▾','pink'),'See the instructions for the current book.'],
     ['Demo',chip('Demo ▾','peach',icons.demo || '👆'),'Watch a practice round. Tap the game to stop.'],
     ['New',chip('New','mint',icons.reset || '↺'),'Start a fresh round in the current game.'],
-    ['Back, Games and Front',chip('Back','yellow',icons.back)+chip('Games','yellow',icons.home)+chip('Front','yellow',icons.front),'Back and Front change books. Games opens the shelves.'],
     ['Print / Save',chip('Print / Save','mint',icons.print),'Print the playroom or save an image or PDF.'],
     ['Return to Welcome',chip('Welcome','mint','<img src="'+puppy+'" alt="">'),'Return to Welcome to change the optional Addition Lock.'],
     ['Age 2, 3, 4 and 5',chip('2','teal')+chip('3','blue')+chip('4','pink')+chip('5','mint'),'Choose an age. Changing age starts a fresh round.'],

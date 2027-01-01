@@ -172,3 +172,4 @@ Layout rule added.
 - V-0.60: Publish the approved Age 3 Freshwater Aquarium with 16 fish, three full glass grain jars, and a lid with the light strip removed. Age 2 keeps the original pond and 23 swimmers.
 - V-0.61: Age 3 Aquarium adds 18 fish with distinct bodies and fins. Red, green, and golden pellets stay visible when picked up. Each serving draws the free-swimming school to the chosen slot. Age 2 keeps its pond and controls.
 - V-0.64: The green field fills the space around the Age 3 tank. Interrupted updates offer a retry and keep the playable saved version available. The game also opens in browsers with offline setup disabled.
+- V-0.65: Age 3 Aquarium fills the play area with its own tank and uses the full width for swimming. Aqua Pool Ages 4 and 5 are blank. Back and Front visit each age in each book, and opening a cover starts at Age 2.
