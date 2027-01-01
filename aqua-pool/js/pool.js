@@ -16,7 +16,7 @@ scene.add(new T.HemisphereLight('#ffffff','#5f8f9a',0.66));
 const sun = new T.DirectionalLight('#fff6df',0.5); sun.position.set(-0.4,0.7,1); scene.add(sun);
 // real shadows on the pool floor for the finely made friends
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-const high = new T.DirectionalLight('#fff6df',0.14); high.position.set(160,320,1000); high.castShadow = true; scene.add(high);
+const high = new T.DirectionalLight('#fff6df',0.14); high.position.set(160,320,1000); high.castShadow = !aquarium; scene.add(high);
 Object.assign(high.shadow.camera,{left:-800,right:800,top:800,bottom:-800,near:100,far:2000});
 high.shadow.mapSize.setScalar(Math.min(screen.width,screen.height)<700?1024:2048); high.shadow.radius = 4;
 const floor = new T.Mesh(new T.PlaneGeometry(1700,1700),new T.ShadowMaterial({color:'#06323a',opacity:0.34,depthWrite:false}));
@@ -109,7 +109,7 @@ const START = {arowana:[490,230,-0.55],koi:[635,165,-1.1],redkoi:[760,215,-2.4],
   snake:[805,278,-2.7],frog:[190,166,-0.6],frog2:[1262,678,2.4],snail:[274,456,0.2],snail2:[96,683,0.3],
   starfish:[775,82,1.6],redstar:[1235,354,1.9],goldstar:[620,689,1.3],duck:[870,480,2.9],duckling1:[975,550,2.9],duckling2:[1048,520,2.9],turtle:[778,605,1.75],seahorse:[1100,350,PI]};
 function tankStart(i,count){
-  const cols = seen.w/seen.h>2.4 ? 4 : 3, rows = Math.ceil(count/cols);
+  const cols = seen.w/seen.h>2.4 ? 7 : 5, rows = Math.ceil(count/cols);
   const row = Math.floor(i/cols), col = i%cols;
   const x = ((col+0.50+((row%2)-0.5)*0.35)/cols)*1.85-0.925;
   const y = 0.88-((row+0.46+Math.sin(i*2.4)*0.13)/rows)*1.76;
@@ -144,7 +144,8 @@ function showSwimmers(){
 const rings = [];
 const grains = [], bubbles = [];
 const grainGeometry = new T.IcosahedronGeometry(1,0);
-const grainColours = ['#ffe1a0','#e9a467','#ffce85'].map(color=>new T.MeshBasicMaterial({color}));
+const grainColours = [['#f07f5e','#ffad83'],['#a6ce6b','#c5e590'],['#ffc76a','#ffe393']]
+  .map(pair=>pair.map(color=>new T.MeshBasicMaterial({color})));
 const bubbleShape = new T.RingGeometry(0.77,1,16);
 const bubbleSurface = new T.MeshBasicMaterial({color:'#9ce2f1',transparent:true,opacity:0.48,depthWrite:false});
 const sand = (() => {
@@ -167,39 +168,53 @@ const sand = (() => {
   const mesh = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
   mesh.visible = false; scene.add(mesh); return mesh;
 })();
-let nextBubble = 0, eaten = 0;
+let nextBubble = 0, eaten = 0, feeding = null;
 function removeGrain(index){
   const [grain] = grains.splice(index,1); scene.remove(grain.mesh);
 }
 function clearFeeding(){
   for(let i=grains.length-1;i>=0;i--) removeGrain(i);
   all.forEach(s=>{ s.food = null; s.bite = null; s.mouthOpen = 0; });
+  feeding = null;
   eaten = 0;
   AquaTank.reset();
 }
-function feedAt(clientX,index){
-  if(!aquarium) return;
+function feedAt(clientX,colour){
   const [x] = toPool({clientX,clientY:box().top});
-  if(grains.length>=40) removeGrain(0);
-  const mesh = new T.Mesh(grainGeometry,grainColours[index%grainColours.length]);
-  mesh.position.set(x,seen.h/2-2,94+index);
-  const radius = 1.15+index%3*0.16;
-  mesh.scale.set(radius,radius*0.78,radius*0.86);
-  scene.add(mesh);
-  grains.push({mesh,age:0,fall:46+index%5*10,phase:index*2.1,eater:null});
-  if(index===0) bloop();
+  const depth = seen.h/2-122;
+  const batch = {x,time:0,school:all.filter(s=>!s.finger && !s.guard)
+    .sort((a,b)=>Math.hypot(a.x-x,a.y-depth)-Math.hypot(b.x-x,b.y-depth))};
+  feeding = batch;
+  return (dropX,index)=>{
+    if(!aquarium) return;
+    if(grains.length>=138) removeGrain(0);
+    const [entryX] = toPool({clientX:dropX,clientY:box().top});
+    const mesh = new T.Mesh(grainGeometry,grainColours[colour][index%2]);
+    mesh.position.set(entryX,seen.h/2-2,94+index);
+    const radius = 1.5+index%3*0.15;
+    mesh.scale.set(radius,radius*0.83,radius*0.89);
+    scene.add(mesh);
+    const currentX = Math.max(-seen.w/2+68,Math.min(seen.w/2-68,x+(index%9-4)*30));
+    grains.push({mesh,age:0,fall:50+index%6*11,phase:index*2.1,currentX,
+      bottomOffset:75+index%4*11,owner:batch.school[index],batch,eater:null});
+    if(index===0){ ripple(entryX,seen.h/2-4,0.24); bloop(); }
+  };
 }
 const tankHeading = h=>Math.atan2(Math.sin(h)*0.55,Math.cos(h));
 function updateFeeding(dt){
+  if(feeding){
+    feeding.time+=dt;
+    if(feeding.time>4 && !grains.some(g=>g.batch===feeding)) feeding=null;
+  }
   for(let i=grains.length-1;i>=0;i--){
     const g=grains[i], p=g.mesh.position;
     g.age+=dt;
     if(!g.eater){
-      p.y-=g.fall*dt;
-      p.x+=Math.sin(g.phase+g.age*3)*dt*13;
+      p.y=Math.max(-seen.h/2+g.bottomOffset,p.y-g.fall*dt);
+      p.x+=((g.currentX-p.x)*0.85+Math.sin(g.phase+g.age*3)*12)*dt;
     }
     g.mesh.rotation.z+=dt*(1+g.phase*0.15);
-    if(p.y < -seen.h/2+14 || g.age>10) removeGrain(i);
+    if(g.age>14) removeGrain(i);
   }
   all.forEach(s=>{
     s.food = null;
@@ -209,7 +224,7 @@ function updateFeeding(dt){
       s.bite = null;
       return;
     }
-    const heading = tankHeading(s.h), nx = Math.cos(heading), ny = Math.sin(heading);
+    const nx = Math.cos(s.h), ny = Math.sin(s.h);
     const mouthX = s.x+nx*s.mouthReach*s.size, mouthY = s.y+ny*s.mouthReach*s.size;
     if(s.bite){
       const bite = s.bite;
@@ -229,14 +244,24 @@ function updateFeeding(dt){
       if(bite.time>=0.34){ bite.grain.eater = null; s.bite = null; }
       return;
     }
-    let nearest = null, distance = Infinity;
+    let own = null, nearest = null, distance = Infinity;
     for(const grain of grains){
       if(grain.eater) continue;
+      if(grain.owner===s){ own = grain; break; }
+      if(grain.owner && !grain.owner.guard && !grain.owner.finger && grain.batch===feeding && grain.age<10) continue;
       const p = grain.mesh.position, d = Math.hypot(p.x-mouthX,p.y-mouthY);
       if(d<distance){ nearest = grain; distance = d; }
     }
-    if(!nearest) return;
+    nearest = own || nearest;
+    if(!nearest){
+      if(feeding && feeding.time<3.6){
+        const order = feeding.school.indexOf(s);
+        s.food = {x:feeding.x+(order%5-2)*38,y:seen.h/2-124-Math.floor(order/5)*31};
+      }
+      return;
+    }
     const pellet = nearest.mesh.position;
+    distance = Math.hypot(pellet.x-mouthX,pellet.y-mouthY);
     if(distance<16+s.size*4 && (pellet.x-s.x)*nx+(pellet.y-s.y)*ny>0){
       nearest.eater = s;
       s.bite = {grain:nearest,time:0};
@@ -571,9 +596,10 @@ function hopAbout(s,dt){
   if(s.hop>=1){ s.hop = 0; s.rest = 1+Math.random()*3; ripple(s.x,s.y,0.5); }
 }
 function move(s,dt){
+  if(s.bite){ s.v *= Math.max(0,1-dt*8); return; }
   let goal = s.to, fast = 70*s.speed, look = null;
   if(s.finger){ goal = aquarium ? onShore(s.finger.x,s.finger.y) : [s.finger.x,s.finger.y]; fast = 620; look = goal; }
-  else if(s.food){ goal = [s.food.x,s.food.y]; fast = 340; look = goal; }
+  else if(s.food){ goal = [s.food.x,s.food.y]; fast = 455; look = goal; }
   else if(s.flee){ // to the shore or to the finger, a little wait there, then back to its own ways
     goal = s.flee.to; fast = 430; s.flee.time += dt; look = s.flee.at || null;
     const held = s.flee.finger && !s.flee.finger.up; // waits as long as the child holds
@@ -600,7 +626,9 @@ const room2 = s=>(s.world?34:Math.min(78,s.len*0.34))*s.size;
 function apart(dt){
   const free = all.filter(s=>!s.finger && !s.hop && !s.guard), k = Math.min(1,dt*2.2)*0.5;
   for(let i=0;i<free.length;i++) for(let j=i+1;j<free.length;j++){ const a = free[i], b = free[j];
-    let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy); const want = room2(a)+room2(b);
+    let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy);
+    const feedingTogether = (a.food || a.bite) && (b.food || b.bite);
+    const want = (room2(a)+room2(b))*(feedingTogether?0.67:1);
     if(d>=want) continue;
     if(d<1){ dx = Math.cos(i+j); dy = Math.sin(i+j); d = 1; }
     const push = (want-d)*k/d; [a.x,a.y] = onShore(a.x-dx*push,a.y-dy*push); [b.x,b.y] = onShore(b.x+dx*push,b.y+dy*push);
@@ -673,7 +701,7 @@ function update(dt){
       else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-size:size; }
       else {
         // A shallow heading in the front-view tank keeps the guppies' fan tails visible.
-        const h = aquarium ? tankHeading(s.h) : s.h;
+        const h = aquarium && !s.food && !s.bite ? tankHeading(s.h) : s.h;
         s.obj.rotation.set(-s.tilt*Math.cos(h-turn),0,h);
       }
       show3d(s);
@@ -707,7 +735,7 @@ function restart(){
     const [x,y,h] = aquarium ? tankStart(i,all.length) : START[s.name];
     s.h = h;
     [s.x,s.y] = onShore(aquarium ? x*area.x : x-IW/2,aquarium ? y*area.y : IH/2-y);
-    Object.assign(s,{v:0,size:1,rest:1+Math.random()*3,dart:0,finger:null,flee:null,hop:0,roll:0,spin3:0,turning:false});
+    Object.assign(s,{v:0,size:aquarium?0.84:1,rest:1+Math.random()*3,dart:0,finger:null,flee:null,hop:0,roll:0,spin3:0,turning:false});
     s.to = aquarium ? inside(s.x+Math.cos(h)*64,s.y+Math.sin(h)*40) : [s.x,s.y];
   });
 }
@@ -718,6 +746,7 @@ function setAquarium(on){
   all.splice(0).forEach(s=>{ dropRing(s); s.finger = null; scene.remove(s.obj,s.shade); });
   rings.splice(0).forEach(disposeRipple);
   aquarium = on;
+  high.castShadow = !on;
   floor.visible = !on;
   fit(); showSwimmers();
 }

@@ -77,7 +77,7 @@
     try { saved = localStorage.getItem('sana3dAge'); } catch {}
     const selected = ageOptions.some(button=>button.dataset.age===saved) ? saved : '5';
     const room = robot ? {'3':'Dino Robots','4':'Space Rovers','5':'Bird-Bots'}[selected]
-      : selected==='3' ? 'Freshwater Aquarium' : null;
+      : selected==='3' ? 'Aquarium' : null;
     title.textContent = room || game;
     document.title = room || originalPageTitle;
     for (const button of ageOptions) {

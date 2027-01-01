@@ -2,7 +2,7 @@
 (()=>{
 const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span');
 const pondTips = words.textContent;
-const aquariumTips = '🐠 Tap the water to gather fish. Touch a clear jar and slide a pinch of grains into an opening.';
+const aquariumTips = '🐠 Tap the water to gather fish. Touch a glass jar, then slide the pellets or tap a feeding slot.';
 const tips = ()=>pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
@@ -63,8 +63,8 @@ const STEPS = [
   ['\u{1F4A7} Tap the water: everyone goes to the shore', 4, tap(false)],
   ['\u{1F4A7} Tap again: everyone gathers there', 4, tap(true)],
   ['\u{1F90F} Pinch: hold a friend, use a second finger', 4,
-    { start(d){ const s = friend('goldfish'); d.s = s; pool.press('demo',s.x,s.y); pool.press('demo2',s.x+25,s.y); },
-      run(d,k){ pool.slide('demo2',d.s.x+25+90*Math.sin(Math.min(1,k*1.2)*Math.PI),d.s.y); point([d.s.x,d.s.y]); if(k>=1){ pool.release('demo2'); pool.release('demo'); d.s.size = 1; } }}],
+    { start(d){ const s = friend('goldfish'); d.s = s; d.startSize = s.size; pool.press('demo',s.x,s.y); pool.press('demo2',s.x+25,s.y); },
+      run(d,k){ pool.slide('demo2',d.s.x+25+90*Math.sin(Math.min(1,k*1.2)*Math.PI),d.s.y); point([d.s.x,d.s.y]); if(k>=1){ pool.release('demo2'); pool.release('demo'); d.s.size = d.startSize; } }}],
 ];
 const AQUARIUM_STEPS = [
   STEPS[0],
@@ -83,7 +83,7 @@ const AQUARIUM_STEPS = [
       const x = d.start[0]+(d.end[0]-d.start[0])*t;
       const y = d.start[1]+(d.end[1]-d.start[1])*t;
       showFinger(x,y);
-      if(t<1) AquaTank.showPinch({x,y});
+      if(t<1) AquaTank.showPinch({x,y},1);
       if(t===1 && !d.fed){ AquaTank.hidePinch(); AquaTank.demoDrop(); d.fed=true; }
       if(k>0.59) finger.hidden=true;
     },
@@ -92,8 +92,10 @@ const AQUARIUM_STEPS = [
 const demoSteps = ()=>pool.aquarium ? AQUARIUM_STEPS : STEPS;
 function stopDemo(){
   if(!demo) return;
-  cancelAnimationFrame(demo.frame); demo = null;
-  pool.release('demo2'); pool.release('demo'); pool.gatherNext = false; friend('goldfish').size = 1;
+  cancelAnimationFrame(demo.frame);
+  if(demo.s) demo.s.size = demo.startSize;
+  demo = null;
+  pool.release('demo2'); pool.release('demo'); pool.gatherNext = false;
   finger.hidden = true; AquaTank.hidePinch(); words.textContent = tips(); say.classList.remove('demoing');
   $('demo').setAttribute('aria-pressed',false); $('demo').querySelector('b').textContent = 'Demo';
 }
