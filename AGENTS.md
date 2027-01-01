@@ -171,3 +171,4 @@ Layout rule added.
 - V-0.59 preview: Age 3 uses one realistic acrylic tank image with three molded clear feeding stations. Carry a pinch of fine grains into an opening and watch them sink as the fish open their mouths to eat.
 - V-0.60: Publish the approved Age 3 Freshwater Aquarium with 16 fish, three full glass grain jars, and a lid with the light strip removed. Age 2 keeps the original pond and 23 swimmers.
 - V-0.61: Age 3 Aquarium adds 18 fish with distinct bodies and fins. Red, green, and golden pellets stay visible when picked up. Each serving draws the free-swimming school to the chosen slot. Age 2 keeps its pond and controls.
+- V-0.62: The green field fills the space around the Age 3 tank. Interrupted updates offer a retry and keep the playable saved version available.

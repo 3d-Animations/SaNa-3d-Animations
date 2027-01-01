@@ -5,8 +5,8 @@
 .upd.loading .lbl{display:none}
 .upd.loading .ring{display:grid;place-items:center;width:38px;height:38px;margin:-7px auto;border-radius:50%;background:conic-gradient(#22b455 calc(var(--p)*1%),#ddd 0)}
 .upd.loading .ring::after{content:attr(data-p);display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#fff;color:#14363a;font-size:10px;font-weight:bold}
-.upd.new{animation:wiggle 1.2s ease-in-out infinite}
-@keyframes wiggle{50%{transform:scale(1.08)}}
+.upd.new{animation:update-ready 1.2s ease-in-out infinite}
+@keyframes update-ready{50%{box-shadow:0 0 0 3px #ffe38fb0}}
 
 /* Back and Front: move between the books */
 .turn{position:fixed;z-index:6;bottom:calc(8px + env(safe-area-inset-bottom));font:bold 14px/1.1 "Trebuchet MS",sans-serif;text-decoration:none;color:#14363a;border:2px solid #0002;border-radius:14px;padding:11px 14px;box-shadow:0 2px 8px #0006}

@@ -5,8 +5,16 @@ const STORE = 'sana-files', root = new URL('./',self.location).href;
 const wanted = new Map(APP.files.map(([path,hash,size])=>[path,{url:root+path+'?h='+hash, size}]));
 wanted.set('version.js',{url:root+'version.js?h='+APP.version, size:1});
 
-async function tell(percent){
-  (await clients.matchAll({includeUncontrolled:true,type:'window'})).forEach(c=>c.postMessage({percent,version:APP.version}));
+async function tell(percent,failed=false){
+  (await clients.matchAll({includeUncontrolled:true,type:'window'})).forEach(c=>c.postMessage({percent,failed,version:APP.version}));
+}
+async function save(cache,item){
+  const stop = new AbortController(), timer = setTimeout(()=>stop.abort(),30000);
+  try{
+    const answer = await fetch(item.url,{cache:'reload',signal:stop.signal});
+    if(!answer.ok) throw new Error('Could not download '+item.url);
+    await cache.put(item.url,answer);
+  }finally{ clearTimeout(timer); }
 }
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache = await caches.open(STORE), need = [];
@@ -14,13 +22,14 @@ self.addEventListener('install',e=>e.waitUntil((async()=>{
   const total = need.reduce((n,i)=>n+i.size,0); let done = 0;
   await tell(0);
   for(const item of need){ // one at a time: kinder to a weak connection
-    const answer = await fetch(item.url,{cache:'reload'});
-    if(!answer.ok) throw new Error('could not get '+item.url); // tried again later; saved files are kept
-    await cache.put(item.url,answer);
+    await save(cache,item);
     done += item.size; await tell(Math.round(done/total*100));
   }
   await tell(100);
-})()));
+})().catch(async error=>{
+  await tell(null,true);
+  throw error; // The active worker and its cached files remain available.
+})));
 self.addEventListener('message',e=>{ if(e.data==='apply') self.skipWaiting(); });
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
   const cache = await caches.open(STORE), keep = new Set([...wanted.values()].map(i=>i.url));
