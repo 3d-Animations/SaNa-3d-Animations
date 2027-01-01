@@ -174,8 +174,10 @@ function newBlob(){
   const b = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(blobArt),depthWrite:false}));
   scene.add(b); return b;
 }
-function newRing(colour){
-  const r = new THREE.Mesh(new THREE.TorusGeometry(0.7,0.12,8,32),new THREE.MeshBasicMaterial({color:colour}));
+function newRing(colour,thin=false){
+  const tube = thin ? 0.065 : 0.12;
+  const radius = thin ? 0.755 : 0.7; // both rings have the same outer radius
+  const r = new THREE.Mesh(new THREE.TorusGeometry(radius,tube,8,32),new THREE.MeshBasicMaterial({color:colour}));
   r.rotation.x = Math.PI/2; r.visible = false; scene.add(r); return r;
 }
 hero.blob = newBlob(); hero.ring = newRing(0xffe45c);
@@ -1037,7 +1039,7 @@ function friend(name, model=FRIENDS[name]()){
   const obj = new THREE.Group();
   obj.add(model.inner); scene.add(obj);
   const actor = {name, obj, ...model, size:startSize(), speed:MEDIUM, on:false, goal:null, stride:0, hello:0,
-    blob:newBlob(), ring:newRing(0xffe45c)};
+    blob:newBlob(), ring:newRing(0xffe45c,!!model.flight)};
   obj.visible = actor.blob.visible = false;
   actors.push(actor);
   return actor;
@@ -1160,7 +1162,7 @@ function copyOf(src){
   ZONES.forEach(z=>zones[z] = src.zones[z].map(m=>{ const n = mats.get(m) || m; own.set(n,src.own.get(m)); return n; }));
   const a = {name:src.name, clone:true, mats, obj, inner:src.inner && twin(src.inner), limbs:src.limbs.map(twin), spinner:src.spinner && twin(src.spinner),
     mid:src.mid, turned:src.turned, flex:src.flex, flight:src.flight, zones, own, pick:{...src.pick}, size:src.size, speed:src.speed, on:true, goal:null, stride:0, hello:0,
-    blob:newBlob(), ring:newRing(0xffe45c)};
+    blob:newBlob(), ring:newRing(0xffe45c,!!src.flight)};
   scene.add(obj); obj.visible = a.blob.visible = true; rest(a);
   actors.push(a); return a;
 }
