@@ -174,13 +174,11 @@ function newBlob(){
   const b = new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(blobArt),depthWrite:false}));
   scene.add(b); return b;
 }
-function newRing(colour,thin=false){
-  const tube = thin ? 0.065 : 0.12;
-  const radius = thin ? 0.755 : 0.7; // both rings have the same outer radius
-  const r = new THREE.Mesh(new THREE.TorusGeometry(radius,tube,8,32),new THREE.MeshBasicMaterial({color:colour}));
+function newRing(){
+  const r = new THREE.Mesh(new THREE.TorusGeometry(0.755,0.065,8,32),new THREE.MeshBasicMaterial({color:0xffe45c}));
   r.rotation.x = Math.PI/2; r.visible = false; scene.add(r); return r;
 }
-hero.blob = newBlob(); hero.ring = newRing(0xffe45c);
+hero.blob = newBlob(); hero.ring = newRing();
 function place(a=cur){
   a.obj.scale.setScalar(a.size);
   const c = middle(a), y = flies(a) ? 0 : c.y-a.mid*a.size; // a flyer's shadow stays on the grass
@@ -698,7 +696,7 @@ function walkTo(x,y,a=cur,automatic=false){
   }else{
     a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
   }
-  showTargetRing(a,!roaming && (a.flight ? a.goal.y===0 : !flies(a)));
+  showTargetRing(a,!roaming && a.goal.y===0);
   if(starting) footfall(a);
 }
 function stopWalk(a=cur){
@@ -1039,7 +1037,7 @@ function friend(name, model=FRIENDS[name]()){
   const obj = new THREE.Group();
   obj.add(model.inner); scene.add(obj);
   const actor = {name, obj, ...model, size:startSize(), speed:MEDIUM, on:false, goal:null, stride:0, hello:0,
-    blob:newBlob(), ring:newRing(0xffe45c,!!model.flight)};
+    blob:newBlob(), ring:newRing()};
   obj.visible = actor.blob.visible = false;
   actors.push(actor);
   return actor;
@@ -1162,7 +1160,7 @@ function copyOf(src){
   ZONES.forEach(z=>zones[z] = src.zones[z].map(m=>{ const n = mats.get(m) || m; own.set(n,src.own.get(m)); return n; }));
   const a = {name:src.name, clone:true, mats, obj, inner:src.inner && twin(src.inner), limbs:src.limbs.map(twin), spinner:src.spinner && twin(src.spinner),
     mid:src.mid, turned:src.turned, flex:src.flex, flight:src.flight, zones, own, pick:{...src.pick}, size:src.size, speed:src.speed, on:true, goal:null, stride:0, hello:0,
-    blob:newBlob(), ring:newRing(0xffe45c,!!src.flight)};
+    blob:newBlob(), ring:newRing()};
   scene.add(obj); obj.visible = a.blob.visible = true; rest(a);
   actors.push(a); return a;
 }
