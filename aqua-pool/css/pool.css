@@ -1,6 +1,6 @@
 /* the same top bar as in the Super Robots book: see AGENTS.md, "Common book settings" */
 html,body{margin:0;height:100%;overflow:hidden;background:#4fb3bd;font-family:"Trebuchet MS",sans-serif;font-weight:bold;color:#14363a;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-canvas{display:block;position:fixed;left:0;z-index:1;touch-action:none}
+#pool-canvas{display:block;position:fixed;left:0;z-index:1;touch-action:none}
 #scene{position:fixed;left:0;right:0;bottom:0;background:center/cover no-repeat}
 /* Show the pond while the 3D scene opens, with the final controls mounted in their own rows. */
 body.aqua-shell:not(.book-shell-ready) #top{visibility:hidden}
@@ -78,13 +78,13 @@ body.full #full{flex:0 0 44px;height:44px;opacity:.5;pointer-events:auto}
 #ring strong,#ring b{font-weight:800}
 
 /* The feeding hardware is part of one photograph. Buttons only supply hit targets. */
-#scene.aqua-tank-scene{overflow:hidden;background-color:#d9e1d9}
-#aqua-tank-art{position:absolute;display:block;max-width:none;pointer-events:none}
-body.aqua-shell[data-aqua-age="3"] #pool-canvas{border-radius:3px}
-body.aqua-shell[data-aqua-age="3"] #pond-opening::before{
-  inset:0;width:auto;height:auto;transform:none;
-  background:linear-gradient(#143c3033,#143c3033),url("../assets/acrylic-feeding-tank.webp") center/cover no-repeat
-}
+#scene.aqua-tank-scene{overflow:hidden;background-color:#06485f}
+#aqua-tank-art{display:block;width:100%;height:100%;pointer-events:none}
+body.aqua-shell[data-aqua-age="3"] #pond-opening{background:#06485f}
+body.aqua-shell[data-aqua-age="3"] #pond-opening::before{display:none}
+body.aqua-empty{background:#f5fbfb}
+body.aqua-empty :is(#pool-canvas,#pond-opening,#aqua-food,.three-companion,.three-tools,.three-print){display:none!important}
+body.aqua-empty #how li:not(:has(.three-common-help)){display:none}
 #aqua-food{position:fixed;inset:0;z-index:3;pointer-events:none}
 body:not(.pond-ready) #aqua-food{visibility:hidden}
 .food-box,.food-slot{
