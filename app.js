@@ -4,7 +4,7 @@ const base = new URL('./',document.currentScript.src);
 const labels = [...document.querySelectorAll('.livev')], buttons = [...document.querySelectorAll('.upd')];
 const ready = document.getElementById('ready');
 const playing = !!document.getElementById('friends') || !!document.body.dataset.playing; // the game page: never restart it by itself
-const canInstall = 'serviceWorker' in navigator && location.protocol.startsWith('http');
+const updater = location.protocol.startsWith('http') ? navigator.serviceWorker : null;
 let online = navigator.onLine, percent = null, reg = null, applying = false, touched = false, note = '', timer;
 let failed = false, checking = null, registering = null, watched = null;
 
@@ -66,13 +66,13 @@ function follow(worker){
   worker.addEventListener('statechange',changed);
 }
 function register(){
-  if(!canInstall) return Promise.resolve(false);
+  if(!updater) return Promise.resolve(false);
   if(!registering){
-    const request = navigator.serviceWorker.register(new URL('sw.js',base),{updateViaCache:'none'}).then(r=>{
+    const request = updater.register(new URL('sw.js',base),{updateViaCache:'none'}).then(r=>{
       if(reg!==r){ reg = r; r.addEventListener('updatefound',()=>follow(r.installing)); }
       follow(r.installing);
       if(r.waiting && r.active && (!playing || !touched)) apply();
-      show(); navigator.serviceWorker.ready.then(show);
+      show(); updater.ready.then(show);
       return true;
     },()=>false);
     registering = bounded(request).finally(()=>{ registering = null; });
@@ -82,7 +82,7 @@ function register(){
 
 buttons.forEach(b=>b.onclick = async ()=>{
   if(reg && reg.waiting){ apply(); return; }
-  if(!canInstall){ location.reload(); return; }
+  if(!updater){ location.reload(); return; }
   if(!await ping()){ say('No internet'); return; }
   if(reg?.installing) return;
   failed = false; note = 'Checking\u2026'; clearTimeout(timer); show();
@@ -100,14 +100,14 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ ping();
 setInterval(ping,30000); setInterval(look,300000);
 show(); ping();
 
-if(canInstall){
-  navigator.serviceWorker.addEventListener('message',e=>{
+if(updater){
+  updater.addEventListener('message',e=>{
     if(!e.data?.version) return;
     if(e.data.failed){ retry(); return; }
     failed = false; percent = e.data.percent; show();
   });
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(applying) location.reload(); });
-  navigator.serviceWorker.startMessages();
+  updater.addEventListener('controllerchange',()=>{ if(applying) location.reload(); });
+  updater.startMessages();
   register().then(ok=>{ if(!ok) retry(); });
 } else if(ready) ready.hidden = true;
 })();
