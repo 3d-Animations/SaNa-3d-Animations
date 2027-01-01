@@ -298,7 +298,7 @@ el.onpointerdown = e=>{
   if(setting) setPicked(false);
   const again = !!actor && picked && actor===cur, walking = !!actor && !!actor.goal;
   if(actor){ select(actor); stopWalk(); setPicked(true); } // touch a character to stop and choose it
-  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, limb, body, moved:false, closing:closing||setting, again, walking};
+  drag = {id:e.pointerId, x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, limb, body, moved:false, closing:closing||(setting && !cur.flight), again, walking};
 };
 el.onpointermove = e=>{
   if(fingers.has(e.pointerId)) fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -344,7 +344,10 @@ el.onpointerup = e=>{
   if(drag.body && drag.moved && overRow(e.clientX,e.clientY)) leave(cur); // carried back up to the row
   else if(!drag.moved){
     if(drag.again && !drag.walking) sayHello(cur);
-    else if(!drag.limb && !drag.body && !drag.closing && cur.on) walkTo(drag.sx,drag.sy);
+    else if(!drag.limb && !drag.body && !drag.closing && cur.on){
+      if(cur.flight && roaming) setRoam(null);
+      walkTo(drag.sx,drag.sy);
+    }
   }
   drag = null;
 };
@@ -365,7 +368,7 @@ const finger = document.createElement('div');
 finger.id = 'finger'; finger.textContent = '\u{1F446}'; finger.hidden = true; document.body.append(finger);
 const words = document.querySelector('#words span'), robotTips = words.textContent;
 const roverTips = 'Tap a spot and I roll there. Slide my body to move me. Slide my camera, antenna, sensor or collector to pose it. Slide the empty space to turn me. Tap Move for one rover, then the group. Tap a friend to show the resizing and turning corners.';
-const birdTips = 'Tap the sky and I fly. Tap the grass or choose Land to perch. Slide my wing, beak, head, knees or tail. Slide the empty sky to turn me, or tap a bird to resize and rotate it.';
+const birdTips = 'Tap the sky to fly or the grass to perch. The yellow ring shows where I will go. Slide my wing, beak, head, knees or tail. Slide the empty sky to turn me, or tap a bird to resize and rotate it.';
 const roomTips = ()=>robotAge==='5' ? birdTips : robotAge==='4' ? roverTips : robotTips;
 const ageHelp = [...document.querySelectorAll('[data-rover-help],[data-bird-help]')].map(item=>[item,item.textContent]);
 // the scrolling tips bar is always in the third row. Extra tabs share that row and the bar fills the rest
@@ -574,6 +577,7 @@ function fitRoverStarter(){
 }
 
 const stageBottom = ()=>document.querySelector('.three-footer')?.getBoundingClientRect().top || innerHeight;
+const farthestFloor = -12;
 function fitBirdStarter(){
   const top = $('top').getBoundingClientRect().bottom, floor = stageBottom()-18;
   const height = Math.max(40,floor-top);
@@ -591,7 +595,14 @@ function birdGround(a,x,y){
 }
 function showTargetRing(a,visible){
   a.ring.visible = visible;
-  if(visible) a.ring.position.set(a.goal.x,0.1,a.goal.z);
+  if(!visible) return;
+  if(a.goal.y>0){
+    a.ring.position.copy(a.goal).add(off(a));
+    a.ring.quaternion.copy(camera.quaternion);
+  }else{
+    a.ring.position.set(a.goal.x,0.1,a.goal.z);
+    a.ring.rotation.set(Math.PI/2,0,0);
+  }
 }
 function landBirds(){
   setRoam(null);
@@ -621,12 +632,14 @@ function groundAt(x,y){
 // Flying friends go anywhere on the screen, as high as the top buttons, until they meet another friend
 const flies = a=>a.flight || a.name==='eagle' || a.name==='sky' || a.name==='bee';
 // where to fly so that the whole friend ends up at (x,y) on the screen, never off it or under the buttons
-function airAt(x,y,a){
+function airAt(x,y,a,aimAtBody=false){
   const box = screenBox(a), mid = middle(a), n = mid.clone().project(camera), [mx,my] = screenOf(mid);
-  const hw = (box.r-box.l)/2, hh = (box.b-box.t)/2, top = $('top').getBoundingClientRect().bottom;
+  const top = $('top').getBoundingClientRect().bottom, bottom = a.flight ? stageBottom() : innerHeight;
+  const centerX = aimAtBody ? mx : (box.l+box.r)/2;
+  const centerY = aimAtBody ? my : (box.t+box.b)/2;
   const fit = (v,lo,hi)=>lo>hi ? (lo+hi)/2 : clamp(v,lo,hi);
-  const bottom = a.flight ? stageBottom() : innerHeight;
-  const tx = fit(x,hw,innerWidth-hw)+mx-(box.l+box.r)/2, ty = fit(y,top+hh,bottom-hh)+my-(box.t+box.b)/2;
+  const tx = fit(x,centerX-box.l,innerWidth+centerX-box.r)+mx-centerX;
+  const ty = fit(y,top+centerY-box.t,bottom+centerY-box.b)+my-centerY;
   const to = new THREE.Vector3(tx/innerWidth*2-1, 1-ty/innerHeight*2, n.z).unproject(camera);
   const spot_ = a.obj.position.clone().add(to.sub(mid)); spot_.y = Math.max(0,spot_.y); // the grass is the floor
   return spot_;
@@ -688,15 +701,16 @@ function walkTo(x,y,a=cur,automatic=false){
   a.turning = false;
   if(a.flight){
     const top = $('top').getBoundingClientRect().bottom;
-    const grass = top+(stageBottom()-top)*0.68;
-    a.goal = !automatic && y>=grass ? birdGround(a,x,y) : airAt(x,y,a);
+    const bottom = stageBottom();
+    const grass = Math.min(bottom-32,Math.max(top+32,screenOf(new THREE.Vector3(0,0,farthestFloor))[1]));
+    a.goal = !automatic && y>=grass ? birdGround(a,x,y) : airAt(x,y,a,!automatic);
     if(automatic && a.goal.y<0.5 && a.obj.position.y<0.5){
       a.goal = airAt(x,top+(stageBottom()-top)*0.33,a);
     }
   }else{
     a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
   }
-  showTargetRing(a,!roaming && a.goal.y===0);
+  showTargetRing(a,!automatic && !roaming && (a.flight || a.goal.y===0));
   if(starting) footfall(a);
 }
 function stopWalk(a=cur){
@@ -744,7 +758,7 @@ function flyToGoal(a,dt){
   const airborne = p.y>0.05 || goal.y>0.05;
   const travel = Math.min(distance,a.speed*a.flight.pace*dt*(airborne?1.38:0.87));
   const x = p.x, y = p.y, z = p.z;
-  const from = airborne && goal.y>0.05 && !a.calm ? heart(a) : null;
+  const from = roaming && airborne && goal.y>0.05 && !a.calm ? heart(a) : null;
   a.calm = Math.max(0,(a.calm||0)-dt);
   p.set(x+dx/distance*travel,y+dy/distance*travel,z+dz/distance*travel);
   const way = airborne ? clamp(dx*0.37,-0.97,0.97) : Math.atan2(dx,dz);
@@ -754,7 +768,7 @@ function flyToGoal(a,dt){
   const other = from && bumps(a,from);
   if(other){
     p.set(x,y,z); stopWalk(a); a.calm = 0.85;
-    if(roaming){ a.away = other; a.pause = 0.06; }
+    a.away = other; a.pause = 0.06;
   }
   place(a);
 }
@@ -1087,7 +1101,7 @@ function friendFromShelf(name){
 // Reset: everyone on the land stands in their own space, in rows, not touching
 function feetAt(x,y){
   aim(x,y);
-  const z = ray.ray.intersectPlane(floorPlane,spot) ? clamp(spot.z,-12,7) : -12;
+  const z = ray.ray.intersectPlane(floorPlane,spot) ? clamp(spot.z,farthestFloor,7) : farthestFloor;
   const t = (z-ray.ray.origin.z)/ray.ray.direction.z;
   return new THREE.Vector3(ray.ray.origin.x+ray.ray.direction.x*t,0,z);
 }
@@ -1101,7 +1115,7 @@ function arrange(){
   const bottom = footer?.getBoundingClientRect?.().top || innerHeight;
   const front = Math.min(innerHeight*0.92,bottom-25);
   const back = Math.min(front-35,innerHeight*(rows>3 ? 0.55 : 0.64));
-  const farthestFeet = footer ? Math.min(front-24,Math.max(back,screenOf(new THREE.Vector3(0,0,-12))[1]+1)) : back;
+  const farthestFeet = footer ? Math.min(front-24,Math.max(back,screenOf(new THREE.Vector3(0,0,farthestFloor))[1]+1)) : back;
   const rowH = rows>1 ? (front-farthestFeet)/(rows-1) : innerHeight*0.4;
   all.forEach((a,i)=>{
     const row = Math.floor(i/per), inRow = Math.min(per,all.length-row*per), cell = innerWidth/inRow;
