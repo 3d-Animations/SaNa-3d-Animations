@@ -9,7 +9,10 @@ const AquaTank = (() => {
   const ghost = document.getElementById('aqua-food-ghost');
   const jarPixels = [[666,143],[1006,143],[1340,143]];
   const slotPixels = [[662,225],[1011,225],[1358,225]];
-  const pinch = [[-7,1],[-3,-4],[-1,4],[2,-1],[4,-5],[6,3],[8,-1],[0,-7]];
+  const pinch = Array.from({length:46},(_,i)=>{
+    const angle = i*2.39996, radius = Math.sqrt(i)*2.15;
+    return [Math.cos(angle)*radius,Math.sin(angle)*radius*0.72];
+  });
   const falling = new Map();
   let chosen = null, drag = null, feed = null;
 
@@ -47,6 +50,11 @@ const AquaTank = (() => {
     chosen = box;
     boxes.forEach(b=>b.setAttribute('aria-pressed',String(b===box)));
     slots.forEach(slot=>slot.classList.toggle('ready',Boolean(box)));
+    if(!box){ ghost.hidden = true; return; }
+    ghost.dataset.food = boxes.indexOf(box);
+    const b = box.getBoundingClientRect();
+    showPinch({x:b.left+b.width/2,y:b.top+b.height*0.24});
+    status.textContent = 'Pellets picked up. Drop them through any slot.';
   }
   function done(){
     if(drag){
@@ -73,15 +81,17 @@ const AquaTank = (() => {
     reset();
   }
 
-  function releaseGrains(slot){
-    if(board.hidden) return;
+  function releaseGrains(slot,food){
+    if(board.hidden || !slot) return;
     const b = slot.getBoundingClientRect(), i = slots.indexOf(slot);
     const x = b.left+b.width/2, y = b.top+b.height*0.63;
     const waterTop = document.getElementById('pool-canvas').getBoundingClientRect().top;
     const fall = Math.max(0,waterTop-y);
+    const sink = feed(x,food);
     pinch.forEach(([dx,dy],index)=>{
       const grain = document.createElement('span');
       grain.className = 'aqua-granule aqua-falling-granule';
+      grain.dataset.food = food;
       const startX = x+dx*0.50, endX = startX+dx*0.32;
       grain.style.left = startX+'px';
       grain.style.top = y+'px';
@@ -92,12 +102,12 @@ const AquaTank = (() => {
         {transform:'translate('+(endX-startX)*0.65+'px,'+fall*0.65+'px)',opacity:0,offset:0.75},
         {transform:'translate('+(endX-startX)*0.76+'px,'+fall*0.77+'px)',opacity:1,offset:0.85},
         {transform:'translate('+(endX-startX)+'px,'+fall+'px)',opacity:1},
-      ],{duration:210+fall*1.35,delay:index*20,fill:'both'});
+      ],{duration:235+fall*1.45,delay:index*21,fill:'both'});
       falling.set(grain,animation);
       animation.finished.then(()=>{
         if(!board.hidden && falling.has(grain)){
           const current = slot.getBoundingClientRect();
-          feed(current.left+current.width/2+(endX-x),index);
+          sink(current.left+current.width/2+(endX-x),index);
         }
       },()=>{}).finally(()=>{
         falling.delete(grain);
@@ -123,10 +133,11 @@ const AquaTank = (() => {
   function nearbySlot({x,y}){
     return slots.find(slot=>{
       const b = slot.getBoundingClientRect();
-      return x>=b.left-7 && x<=b.right+7 && y>=b.top-7 && y<=b.bottom+7;
+      return x>=b.left-10 && x<=b.right+10 && y>=b.top-6 && y<=b.bottom+14;
     });
   }
-  function showPinch(point){
+  function showPinch(point,food){
+    if(food!==undefined) ghost.dataset.food = food;
     ghost.style.left = point.x+'px';
     ghost.style.top = (point.y-9)+'px';
     ghost.hidden = false;
@@ -160,18 +171,30 @@ const AquaTank = (() => {
         if(!drag?.points.has(e.pointerId)) return;
         drag.points.delete(e.pointerId);
         if(drag.points.size) return;
-        const slot = drag.moved && nearbySlot(drag.last || {x:e.clientX,y:e.clientY});
+        const point = {x:e.clientX,y:e.clientY};
+        const moved = drag.moved || Math.hypot(point.x-drag.origin.x,point.y-drag.origin.y)>=7;
+        const slot = moved && (nearbySlot(point) || (drag.last && nearbySlot(drag.last)));
         done();
-        if(slot) releaseGrains(slot);
+        if(slot) releaseGrains(slot,boxes.indexOf(box));
+        else select(box);
       });
       box.addEventListener('pointercancel',resetDrag);
       box.addEventListener('click',e=>{ if(e.detail===0) select(box); });
     });
+    document.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='touch' || !drag || drag.points.size!==1 || e.target===drag.box) return;
+      const point = center(drag.points);
+      if(Math.hypot(e.clientX-point.x,e.clientY-point.y)>72) return;
+      drag.points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      drag.box.setPointerCapture(e.pointerId);
+      e.stopPropagation();
+    },true);
     slots.forEach(slot=>slot.addEventListener('click',()=>{
-      if(chosen) releaseGrains(slot);
+      if(chosen) releaseGrains(slot,boxes.indexOf(chosen));
       else status.textContent = 'Touch a jar to pick up grains first.';
     }));
+    document.getElementById('pool-canvas').addEventListener('pointerdown',()=>{ if(chosen && !drag) select(null); });
   }
   function resetDrag(){ done(); select(null); }
-  return {layout,hide,bind,reset,showPinch,hidePinch:()=>{ghost.hidden=true;},demoDrop:()=>releaseGrains(slots[1])};
+  return {layout,hide,bind,reset,showPinch,hidePinch:()=>{ghost.hidden=true;},demoDrop:()=>releaseGrains(slots[1],1)};
 })();
