@@ -5,7 +5,8 @@
 (()=>{
 const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all places are measured on it
 const canvas = document.getElementById('pool-canvas'), backdrop = document.getElementById('scene');
-let aquarium = document.body.dataset.aquaAge==='3';
+let age = document.body.dataset.aquaAge;
+let aquarium = age==='3', empty = age==='4' || age==='5', frameId;
 // A fixed canvas lets the shared controls mount before the Three.js scene is built.
 const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -52,6 +53,7 @@ if (location.protocol === 'file:') {
 let turn = 0, seen = {w:IW,h:IH}, viewScale = 1, guardLayoutDirty = false;
 const bar = document.getElementById('top');
 function fit(){
+  if(empty) return;
   const full = document.body.classList.contains('full'), top = full ? 0 : bar.offsetHeight;
   const footer = !full && aquarium ? document.querySelector('.three-footer')?.offsetHeight || 0 : 0;
   const stageW = innerWidth, stageH = Math.max(100,innerHeight-top-footer);
@@ -312,7 +314,7 @@ function note(freq,at,long,loud){
   o.connect(g).connect(audio.destination); o.start(at); o.stop(at+long+0.05);
 }
 function music(){
-  if(!musicOn || document.hidden || !audio) return;
+  if(empty || !musicOn || document.hidden || !audio) return;
   if(nextNote<audio.currentTime) nextNote = audio.currentTime+0.05;
   while(nextNote<audio.currentTime+0.6){ const f = TUNE[noteNo%TUNE.length];
     if(f) note(f,nextNote,0.7,0.035); if(noteNo%4===0) note([131,110,87,98][(noteNo/4)%4],nextNote,1.9,0.045);
@@ -720,11 +722,17 @@ function update(dt){
 function frame(now){
   update(Math.min(0.05,(now-last)/1000)); last = now;
   renderer.render(scene,camera);
-  if (pondReady && !document.body.classList.contains('pond-ready')) {
+  if ((aquarium ? AquaTank.ready : pondReady) && !document.body.classList.contains('pond-ready')) {
     document.body.classList.add('pond-ready');
     document.getElementById('pond-opening').hidden = true;
   }
-  requestAnimationFrame(frame);
+  frameId = requestAnimationFrame(frame);
+}
+function startRoom(){
+  fit();
+  showSwimmers();
+  last = performance.now();
+  frameId = requestAnimationFrame(frame);
 }
 // New: everyone back to the starting places
 function restart(){
@@ -739,20 +747,24 @@ function restart(){
     s.to = aquarium ? inside(s.x+Math.cos(h)*64,s.y+Math.sin(h)*40) : [s.x,s.y];
   });
 }
-function setAquarium(on){
-  if(on===aquarium) return;
+function setAge(next){
+  if(next===age) return;
+  cancelAnimationFrame(frameId);
   fingers.clear(); clearFeeding();
   bubbles.splice(0).forEach(b=>scene.remove(b.mesh));
   all.splice(0).forEach(s=>{ dropRing(s); s.finger = null; scene.remove(s.obj,s.shade); });
   rings.splice(0).forEach(disposeRipple);
-  aquarium = on;
-  high.castShadow = !on;
-  floor.visible = !on;
-  fit(); showSwimmers();
+  age = next;
+  aquarium = age==='3';
+  empty = age==='4' || age==='5';
+  high.castShadow = !aquarium;
+  floor.visible = !aquarium;
+  if(empty) AquaTank.hide(backdrop);
+  else startRoom();
 }
-showSwimmers();
-requestAnimationFrame(frame);
-window.pool = {showPond:on=>{ water.visible = on && !aquarium; },setAquarium,get aquarium(){ return aquarium; },
+if(!empty) startRoom();
+window.pool = {showPond:on=>{ water.visible = on && !aquarium; },setAge,
+  get aquarium(){ return aquarium; }, get empty(){ return empty; },
   all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,addRing,dropRing,ringAll,
   feedAt, get foodCount(){return grains.length;}, get eaten(){return eaten;},
   get ringOn(){ return ringOn; }, set ringOn(v){ ringOn = v; if(!v){ fingers.clear(); all.forEach(s=>{ s.finger = null; dropRing(s); }); } },
