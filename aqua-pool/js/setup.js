@@ -124,8 +124,9 @@ document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stop
 const SCENES = {pondbg:null, meadow:'../giant-robot/assets/meadow.webp', house:'../giant-robot/assets/background.png', space:'../assets/space-sky.jpg'};
 function show(src){
   const scene = $('scene');
-  scene.hidden = !src && !pool.aquarium;
-  scene.style.backgroundImage = src ? 'url('+JSON.stringify(src)+')' : '';
+  const picture = src || (pool.aquarium ? SCENES.meadow : null);
+  scene.hidden = !picture;
+  scene.style.backgroundImage = picture ? 'url('+JSON.stringify(picture)+')' : '';
   pool.showPond(!src);
   if(pool.aquarium) pool.fit();
 }
