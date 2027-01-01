@@ -221,3 +221,5 @@ body:not(.full) #top #say{flex:1 1 150px}
 #top#top#top#top button,#top#top#top#top .livev,#top#top#top#top button b,#top#top#top#top button strong,#top#top#top#top button small,#top#top#top#top button .lbl,#top#top#top#top .livev span{font-family:"Trebuchet MS",sans-serif!important;font-size:var(--tab)!important;font-weight:bold!important;letter-spacing:0!important;line-height:1.1!important}
 #top#top#top#top #smaller,#top#top#top#top #bigger{font-size:24px!important}
 @media (max-width:600px),(max-height:500px){#top{--tab:9px}#top#top#top#top #smaller,#top#top#top#top #bigger{font-size:20px!important}}
+
+.bird-thumb{display:block;width:100%;height:100%;background-repeat:no-repeat;background-size:700% 200%;pointer-events:none}
