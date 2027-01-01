@@ -145,6 +145,16 @@ const SPEEDS = [2.1,3.36,5.38,8.6], PACES = ['Slow','Medium','Normal','Fast'], M
 const hero = {name:'robot', obj:robot, limbs, zones:{body:[body], joints:[dark], parts:[steel]}, mid:5, size:0.7, speed:MEDIUM, on:true, goal:null, stride:0, hello:0}; // speed: steps of the floor per second
 const actors = [hero];
 const friendShelf = $('friends');
+BirdFriends.roster.forEach(({id,name}, index)=>{
+  const button = document.createElement('button');
+  button.id = 'pick-'+id; button.type = 'button'; button.hidden = true;
+  button.dataset.robotAge = '5'; button.title = name;
+  button.setAttribute('aria-label',name); button.setAttribute('aria-pressed','false');
+  const thumb = document.createElement('span');
+  thumb.className = 'bird-thumb'; thumb.setAttribute('aria-hidden','true');
+  thumb.style.backgroundPosition = (index%7)*100/6+'% '+Math.floor(index/7)*100+'%';
+  button.append(thumb); friendShelf.append(button);
+});
 const friendButtons = [...friendShelf.querySelectorAll('button[id^="pick-"]')];
 const friendName = button=>button.id.slice(5);
 const originalRoster = friendButtons.filter(button=>!button.dataset.robotAge);
@@ -171,7 +181,7 @@ function newRing(colour){
 hero.blob = newBlob(); hero.ring = newRing(0xffe45c);
 function place(a=cur){
   a.obj.scale.setScalar(a.size);
-  const c = middle(a), y = a.name==='eagle'||a.name==='sky'||a.name==='bee' ? 0 : c.y-a.mid*a.size; // a flyer's shadow stays on the grass
+  const c = middle(a), y = flies(a) ? 0 : c.y-a.mid*a.size; // a flyer's shadow stays on the grass
   a.blob.position.set(c.x,y,c.z); a.blob.scale.set(6.5*a.size,1.5*a.size,1);
 }
 // turn the chosen one around its own middle
@@ -211,7 +221,8 @@ function hitAt(x,y){
   const onLand = actors.filter(a=>a.on && a.obj.visible);
   onLand.forEach(a=>a.obj.updateMatrixWorld(true));
   for(const hit of ray.intersectObjects(onLand.map(a=>a.obj),true)){
-    let limb = null, actor = null;
+    const handle = hit.object.userData.partHandle;
+    let limb = handle && hit.object.parent.getObjectByName(handle), actor = null;
     for(let o = hit.object; o; o = o.parent){
       if(!limb && o.userData.limb) limb = o;
       actor = actor || onLand.find(a=>a.obj===o);
@@ -354,8 +365,9 @@ const finger = document.createElement('div');
 finger.id = 'finger'; finger.textContent = '\u{1F446}'; finger.hidden = true; document.body.append(finger);
 const words = document.querySelector('#words span'), robotTips = words.textContent;
 const roverTips = 'Tap a spot and I roll there. Slide my body to move me. Slide my camera, antenna, sensor or collector to pose it. Slide the empty space to turn me. Tap Move for one rover, then the group. Tap a friend to show the resizing and turning corners.';
-const roomTips = ()=>robotAge==='4' ? roverTips : robotTips;
-const roverHelp = [...document.querySelectorAll('[data-rover-help]')].map(item=>[item,item.textContent]);
+const birdTips = 'Tap the sky and I fly. Tap the grass or choose Land to perch. Slide my wing, beak, head, knees or tail. Slide the empty sky to turn me, or tap a bird to resize and rotate it.';
+const roomTips = ()=>robotAge==='5' ? birdTips : robotAge==='4' ? roverTips : robotTips;
+const ageHelp = [...document.querySelectorAll('[data-rover-help],[data-bird-help]')].map(item=>[item,item.textContent]);
 // the scrolling tips bar is always in the third row. Extra tabs share that row and the bar fills the rest
 function placeSay(){
   const say = $('say'), items = [];
@@ -455,11 +467,35 @@ const ROVER_STEPS = {
   12:['Reset spaces the rovers apart',3,STEPS[12][2]],
   13:['Sound: music and rover sounds',3,STEPS[13][2]],
 };
-const demoStep = n=>demo.actor.drive && ROVER_STEPS[n] || STEPS[n];
+function birdDemoMove(k){
+  const top = $('top').getBoundingClientRect().bottom;
+  const x = innerWidth*0.69, y = top+(stageBottom()-top)*0.25;
+  if(!demo.once){ demo.once = true; walkTo(x,y); }
+  point([x,y]);
+}
+function birdDemoPose(kind,k,value){
+  const part = demoPart(kind), axis = part.userData.control.vertical;
+  part.rotation[axis] = value*wave(k);
+  pointAtPart(part,0,0.4,0.35);
+}
+const BIRD_STEPS = {
+  0:['Tap the sky to take off',4,birdDemoMove],
+  1:['Tap Land to come down to the grass',4,()=>{
+    if(!demo.once){ demo.once = true; landBirds(); }
+    point(onButton('dance'));
+  }],
+  3:['Slide a wing to lift it',3,k=>birdDemoPose('wing',k,-0.9)],
+  4:['Slide the beak to open it',3,k=>birdDemoPose('beak',k,0.56)],
+  5:['Slide a knee to fold the leg',3,k=>birdDemoPose('knee',k,0.65)],
+  11:['Fly: one bird, all birds, then stop',3,STEPS[11][2]],
+  12:['Reset perches the birds apart',3,STEPS[12][2]],
+  13:['Sound: music and Bird-Bot chirps',3,STEPS[13][2]],
+};
+const demoStep = n=>demo.actor.flight && BIRD_STEPS[n] || demo.actor.drive && ROVER_STEPS[n] || STEPS[n];
 let demo = null;
 function showStep(n){
   demo.step = n; demo.time = 0; demo.last = 0; demo.once = false;
-  words.textContent = n===3 && !demo.actor.drive && !demoPart('arm') ? '\u{1F9B5} Slide a front leg to lift it' : demoStep(n)[0];
+  words.textContent = n===3 && !demo.actor.drive && !demo.actor.flight && !demoPart('arm') ? '\u{1F9B5} Slide a front leg to lift it' : demoStep(n)[0];
 }
 function playDemo(dt){
   const [,seconds,act] = demoStep(demo.step);
@@ -484,7 +520,7 @@ $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
   closeMenus(); tipOff(); setRoam(null); setPicked(false);
   actors.forEach(a=>{ stopWalk(a); a.hello = 0; rest(a); a.obj.visible = a.blob.visible = false; });
-  const subject = (robotAge==='3' || robotAge==='4') && cur.on ? cur : starter;
+  const subject = (robotAge==='3' || robotAge==='4' || robotAge==='5') && cur.on ? cur : starter;
   subject.on = true; subject.obj.visible = subject.blob.visible = true; select(subject); marks(); resetRobot();
   demo = {actor:subject,colour:subject.pick.body}; showStep(0);
   $('say').classList.remove('quiet'); $('say').classList.add('demoing');
@@ -513,6 +549,7 @@ function resetRound() {
   if(starter.name==='dino-age3') starter.defaultStageSize = dinoStageSize();
   setSize(starter.defaultStageSize ?? 0.7); marks(); resetRobot();
   if(starter.drive) fitRoverStarter();
+  if(starter.flight) fitBirdStarter();
 }
 $('new').onclick = resetRound;
 
@@ -536,11 +573,36 @@ function fitRoverStarter(){
   }
 }
 
+const stageBottom = ()=>document.querySelector('.three-footer')?.getBoundingClientRect().top || innerHeight;
+function fitBirdStarter(){
+  const top = $('top').getBoundingClientRect().bottom, floor = stageBottom()-18;
+  const height = Math.max(40,floor-top);
+  const y = Math.min(floor,Math.max(top+height*0.84,screenOf(new THREE.Vector3(0,0,0))[1]));
+  starter.obj.position.copy(feetAt(innerWidth/2,y));
+  setSize(starter.flight.size,starter);
+  const box = screenBox(starter);
+  const fit = Math.min(1,height*0.72/(box.b-box.t),innerWidth*0.76/(box.r-box.l));
+  starter.defaultStageSize = Math.max(0.2,starter.size*fit);
+  setSize(starter.defaultStageSize,starter);
+}
+function birdGround(a,x,y){
+  const box = screenBox(a), hw = Math.min(innerWidth*0.45,(box.r-box.l)/2);
+  return feetAt(clamp(x,hw+6,innerWidth-hw-6),Math.min(y,stageBottom()-18));
+}
+function landBirds(){
+  setRoam(null);
+  actors.filter(a=>a.on && a.flight && a.obj.position.y>0).forEach(a=>{
+    upright(a);
+    const [x,y] = screenOf(new THREE.Vector3(a.obj.position.x,0,a.obj.position.z));
+    a.goal = birdGround(a,x,y);
+  });
+}
+
 // Walk: touch a point and the chosen one turns to it and walks there
 const floorPlane = new THREE.Plane(new THREE.Vector3(0,1,0),0), spot = new THREE.Vector3();
 // always on the ground: low on the screen is near, higher is farther back
 function groundAt(x,y){
-  if(robotAge==='4'){
+  if(robotAge==='4' || robotAge==='5'){
     const {top,bottom} = roverGround();
     x = clamp(x,innerWidth*0.10,innerWidth*0.90);
     y = clamp(y,Math.min(top,bottom-18),bottom);
@@ -552,13 +614,14 @@ function groundAt(x,y){
   return {x:clamp(ray.ray.origin.x+ray.ray.direction.x*t,-half,half), y:0, z};
 }
 // Flying friends go anywhere on the screen, as high as the top buttons, until they meet another friend
-const flies = a=>a.name==='eagle' || a.name==='sky' || a.name==='bee';
+const flies = a=>a.flight || a.name==='eagle' || a.name==='sky' || a.name==='bee';
 // where to fly so that the whole friend ends up at (x,y) on the screen, never off it or under the buttons
 function airAt(x,y,a){
   const box = screenBox(a), mid = middle(a), n = mid.clone().project(camera), [mx,my] = screenOf(mid);
   const hw = (box.r-box.l)/2, hh = (box.b-box.t)/2, top = $('top').getBoundingClientRect().bottom;
   const fit = (v,lo,hi)=>lo>hi ? (lo+hi)/2 : clamp(v,lo,hi);
-  const tx = fit(x,hw,innerWidth-hw)+mx-(box.l+box.r)/2, ty = fit(y,top+hh,innerHeight-hh)+my-(box.t+box.b)/2;
+  const bottom = a.flight ? stageBottom() : innerHeight;
+  const tx = fit(x,hw,innerWidth-hw)+mx-(box.l+box.r)/2, ty = fit(y,top+hh,bottom-hh)+my-(box.t+box.b)/2;
   const to = new THREE.Vector3(tx/innerWidth*2-1, 1-ty/innerHeight*2, n.z).unproject(camera);
   const spot_ = a.obj.position.clone().add(to.sub(mid)); spot_.y = Math.max(0,spot_.y); // the grass is the floor
   return spot_;
@@ -587,7 +650,7 @@ function bumps(a,from,me=heart(a)){
 // a side of the screen or the grass), then it turns and flies another way
 function glide(a){
   const b = screenBox(a), x = (b.l+b.r)/2, y = (b.t+b.b)/2, hw = (b.r-b.l)/2, hh = (b.b-b.t)/2;
-  const x0 = hw, x1 = Math.max(hw,innerWidth-hw), y0 = $('top').getBoundingClientRect().bottom+hh, y1 = Math.max(y0,innerHeight-hh);
+  const x0 = hw, x1 = Math.max(hw,innerWidth-hw), y0 = $('top').getBoundingClientRect().bottom+hh, y1 = Math.max(y0,(a.flight ? stageBottom() : innerHeight)-hh);
   let d = a.dir;
   if(!d){ const t = Math.random()*Math.PI*2; d = a.dir = {x:Math.cos(t), y:-Math.abs(Math.sin(t))}; }
   if(a.away){ // away from the friend it met
@@ -609,15 +672,25 @@ function glide(a){
     if(t>30 && !(a.obj.position.y<0.2 && dy_>0) && !bumps(a,me,{x:me.x+dx_*30,y:me.y+dy_*30,w:me.w,h:me.h})) break;
   }
   t = clamp(t,0,Math.hypot(innerWidth,innerHeight));
-  walkTo(x+d.x*t, y+d.y*t, a);
+  walkTo(x+d.x*t, y+d.y*t, a, true);
   a.pause = 0.05; // no waiting in the air
 }
-function walkTo(x,y,a=cur){
+function walkTo(x,y,a=cur,automatic=false){
   if(a.hello){ endHello(a); a.hello = 0; }
   upright(a);
   const starting = !a.goal;
   if(a.drive) a.obj.position.y = 0; else rest(a);
-  a.turning = false; a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
+  a.turning = false;
+  if(a.flight){
+    const top = $('top').getBoundingClientRect().bottom;
+    const grass = top+(stageBottom()-top)*0.68;
+    a.goal = !automatic && y>=grass ? birdGround(a,x,y) : airAt(x,y,a);
+    if(automatic && a.goal.y<0.5 && a.obj.position.y<0.5){
+      a.goal = airAt(x,top+(stageBottom()-top)*0.33,a);
+    }
+  }else{
+    a.goal = flies(a) ? airAt(x,y,a) : groundAt(x,y);
+  }
   a.ring.position.set(a.goal.x,0.1,a.goal.z); a.ring.visible = !roaming && !flies(a);
   if(starting) footfall(a);
 }
@@ -644,8 +717,43 @@ function rollToGoal(a,dt){
   if(Math.floor(a.stride/Math.PI)!==before) footfall(a);
   place(a);
 }
+function flyPose(a,dt,airborne){
+  a.stride += dt*(airborne ? 11*a.flight.beat : 7)*(a.speed/MEDIUM);
+  const beat = Math.sin(a.stride), swing = Math.sin(a.stride*0.64);
+  a.inner.rotation.x = airborne ? 0.12+swing*0.09 : 0;
+  a.limbs.forEach(l=>{
+    const {limb,side} = l.userData;
+    if(limb==='wing') l.rotation.set(0,0,airborne ? side*beat*0.85 : 0);
+    if(limb==='wing-tip') l.rotation.z = airborne ? side*Math.sin(a.stride-0.64)*0.44 : 0;
+    if(limb==='tail') l.rotation.x = airborne ? -swing*0.21 : 0;
+    if(limb==='leg') l.rotation.x = airborne ? 0.36 : side*swing*0.34;
+    if(limb==='knee') l.rotation.x = airborne ? 0.43+0.14*beat : Math.max(0,side*swing)*0.45;
+  });
+}
+function flyToGoal(a,dt){
+  const p = a.obj.position, goal = a.goal;
+  const dx = goal.x-p.x, dy = goal.y-p.y, dz = goal.z-p.z, distance = Math.hypot(dx,dy,dz);
+  if(distance<0.08){ p.copy(goal); stopWalk(a); place(a); return; }
+  const airborne = p.y>0.05 || goal.y>0.05;
+  const travel = Math.min(distance,a.speed*a.flight.pace*dt*(airborne?1.38:0.87));
+  const x = p.x, y = p.y, z = p.z;
+  const from = airborne && goal.y>0.05 && !a.calm ? heart(a) : null;
+  a.calm = Math.max(0,(a.calm||0)-dt);
+  p.set(x+dx/distance*travel,y+dy/distance*travel,z+dz/distance*travel);
+  const way = airborne ? clamp(dx*0.37,-0.97,0.97) : Math.atan2(dx,dz);
+  const difference = way-a.obj.rotation.y;
+  a.obj.rotation.y += clamp(Math.atan2(Math.sin(difference),Math.cos(difference)),-dt*2.6,dt*2.6);
+  flyPose(a,dt,airborne);
+  const other = from && bumps(a,from);
+  if(other){
+    p.set(x,y,z); stopWalk(a); a.calm = 0.85;
+    if(roaming){ a.away = other; a.pause = 0.06; }
+  }
+  place(a);
+}
 function step(a,dt){
   if(a.drive){ rollToGoal(a,dt); return; }
+  if(a.flight){ flyToGoal(a,dt); return; }
   const p = a.obj.position, dx = a.goal.x-p.x, dy = a.goal.y-p.y, dz = a.goal.z-p.z, d = Math.hypot(dx,dy,dz);
   if(d<0.1){ stopWalk(a); return; }
   const G = gait(a), m = Math.min(d,a.speed*G.pace*dt); // same speed on every screen
@@ -830,7 +938,12 @@ function hisTurn(a,now){
   }
   return a===stepper;
 }
+function birdChirp(a){
+  const pitch = 540+a.flight.beat*225;
+  sound(a.name,[[pitch,pitch*1.25,0,0.095],[pitch*1.12,pitch*0.85,0.13,0.14]],'sine');
+}
 function footfall(a){
+  if(a.flight){ if(!roaming) birdChirp(a); return; }
   const now = performance.now();
   if(!hisTurn(a,now) || now-lastStep<130) return;
   lastStep = now; const [wave,notes] = gait(a).step; sound(a.name,notes,wave);
@@ -839,7 +952,7 @@ function footfall(a){
 function moving(a){
   const now = performance.now();
   if(now-(a.moved||0)<450) return;
-  a.moved = now; footfall(a); speak(a);
+  a.moved = now; footfall(a); if(!a.flight) speak(a);
 }
 // the body's own movement, on top of legs and arms
 function style(a){
@@ -890,7 +1003,7 @@ function stars(a){
 // hello: a hop and a wave; every second time a jump all the way round
 function sayHello(a){
   stopWalk(a);
-  if(a.drive){ footfall(a); stars(a); return; }
+  if(a.drive || a.flight){ footfall(a); stars(a); return; }
   if(a.hello) endHello(a); else rest(a);
   a.hello = 1.4; a.hellos = (a.hellos||0)+1; a.from = a.hellos%2 ? null : a.obj.rotation.y;
   sound(a.name); stars(a);
@@ -922,7 +1035,7 @@ function friend(name, model=FRIENDS[name]()){
   actors.push(actor);
   return actor;
 }
-Object.keys(FRIENDS).filter(name=>!Object.hasOwn(DinoFriends,name) && !Object.hasOwn(RoverFriends,name)).forEach(name=>friend(name));
+Object.keys(FRIENDS).filter(name=>!Object.hasOwn(DinoFriends,name) && !Object.hasOwn(RoverFriends,name) && !Object.hasOwn(BirdFriends.models,name)).forEach(name=>friend(name));
 // colours: body (head, chest, hips, feet), joints, and the other parts. Colour 0 is the character's own
 const ZONES = ['body','joints','parts'];
 const palette = [null,'#c81418','#2f8cff','#39c46a','#ff9f1c','#b45cff','#ff6fb5','#ffffff'];
@@ -977,7 +1090,7 @@ function arrange(){
   // every row stands on the ground, between the far grass and the front of the screen
   const rows = Math.min(all.length>9 && innerHeight>innerWidth ? 4 : 3,Math.ceil(all.length/Math.max(1,Math.floor(innerWidth/150))));
   const per = Math.ceil(all.length/rows);
-  const footer = (robotAge==='3' || robotAge==='4') && document.querySelector('.three-footer');
+  const footer = (robotAge==='3' || robotAge==='4' || robotAge==='5') && document.querySelector('.three-footer');
   const bottom = footer?.getBoundingClientRect?.().top || innerHeight;
   const front = Math.min(innerHeight*0.92,bottom-25);
   const back = Math.min(front-35,innerHeight*(rows>3 ? 0.55 : 0.64));
@@ -1007,7 +1120,7 @@ $('all').onclick = ()=>{
     a.on = a.obj.visible = a.blob.visible = true;
   });
   marks(); arrange(); select(cur.on ? cur : starter);
-  actors.forEach(a=>{ if(a.on && !a.drive){ a.hello = 1.4; a.from = null; } }); // everyone waves, with one cheer
+  actors.forEach(a=>{ if(a.on && !a.drive && !a.flight){ a.hello = 1.4; a.from = null; } }); // everyone waves, with one cheer
   sound('vine');
 };
 // Remove: the chosen one goes home to the top row; the next one is marked, so the child sees who is chosen now
@@ -1039,7 +1152,7 @@ function copyOf(src){
   const zones = {}, own = new Map();
   ZONES.forEach(z=>zones[z] = src.zones[z].map(m=>{ const n = mats.get(m) || m; own.set(n,src.own.get(m)); return n; }));
   const a = {name:src.name, clone:true, mats, obj, inner:src.inner && twin(src.inner), limbs:src.limbs.map(twin), spinner:src.spinner && twin(src.spinner),
-    mid:src.mid, turned:src.turned, flex:src.flex, zones, own, pick:{...src.pick}, size:src.size, speed:src.speed, on:true, goal:null, stride:0, hello:0,
+    mid:src.mid, turned:src.turned, flex:src.flex, flight:src.flight, zones, own, pick:{...src.pick}, size:src.size, speed:src.speed, on:true, goal:null, stride:0, hello:0,
     blob:newBlob(), ring:newRing(0xffe45c)};
   scene.add(obj); obj.visible = a.blob.visible = true; rest(a);
   actors.push(a); return a;
@@ -1107,7 +1220,7 @@ friendButtons.forEach(btn=>{
     if(!from || e.pointerId!==from.id) return;
     if(!ghost){
       if(Math.hypot(e.clientX-from.x,e.clientY-from.y)<=10) return;
-      ghost = btn.querySelector('img').cloneNode(); ghost.id = 'ghost'; document.body.append(ghost);
+      ghost = btn.firstElementChild.cloneNode(); ghost.id = 'ghost'; document.body.append(ghost);
     }
     ghost.style.left = e.clientX+'px'; ghost.style.top = e.clientY+'px';
   };
@@ -1139,9 +1252,9 @@ const danceLabel = danceButton.getAttribute('aria-label');
 friendShelf.addEventListener('robot-age-change',async event=>{
   const request = ++ageRequest;
   const age = event.detail;
-  danceAllowed = age!=='3';
-  danceButton.hidden = danceButton.disabled = !danceAllowed;
-  danceTip.hidden = !danceAllowed;
+  danceAllowed = age!=='3' && age!=='5';
+  danceButton.hidden = danceButton.disabled = age==='3';
+  danceTip.hidden = age==='3';
   if(!danceAllowed && dance){ setDance(0); walkButton(); }
   if (age==='3' && !byName('dino-age3')){
     friendShelf.setAttribute('aria-busy','true');
@@ -1169,17 +1282,22 @@ friendShelf.addEventListener('robot-age-change',async event=>{
   for (const button of friendButtons) button.hidden = !roster.includes(button);
   starter = friendFromShelf(friendName(roster[0]));
   if (!wasInitial || starter!==hero) resetRound();
-  const roverRoom = robotAge==='4';
-  const groupName = {'2':'Robots','3':'Dino-Bots','4':'Rowers'}[robotAge] || 'Friends';
+  const roverRoom = robotAge==='4', birdRoom = robotAge==='5';
+  const groupName = {'2':'Robots','3':'Dino-Bots','4':'Rowers','5':'Bird-Bots'}[robotAge] || 'Friends';
   const groupButton = $('all');
   groupButton.querySelector('span').textContent = groupName;
   groupButton.setAttribute('aria-label','All '+groupName);
   $('how-all').textContent = '\u{1F465} Tap All '+groupName+' to bring everyone into the play area at once.';
-  danceButton.querySelector('b').textContent = roverRoom ? 'Search' : 'Dance';
-  danceButton.setAttribute('aria-label',roverRoom ? 'Search: tap for a different rover movement' : danceLabel);
+  danceButton.querySelector('b').textContent = birdRoom ? 'Land' : roverRoom ? 'Search' : 'Dance';
+  danceButton.querySelector('strong').hidden = birdRoom;
+  danceButton.setAttribute('aria-label',birdRoom ? 'Land all Bird-Bots' : roverRoom ? 'Search: tap for a different rover movement' : danceLabel);
+  if(birdRoom) danceButton.removeAttribute('aria-pressed');
+  else danceButton.setAttribute('aria-pressed',!!dance);
   $('how-fly').hidden = roverRoom;
   $('mars').hidden = !roverRoom;
-  roverHelp.forEach(([item, original])=>{ item.textContent = roverRoom ? item.dataset.roverHelp : original; });
+  ageHelp.forEach(([item, original])=>{
+    item.textContent = (birdRoom ? item.dataset.birdHelp : roverRoom ? item.dataset.roverHelp : null) || original;
+  });
   words.textContent = roomTips();
   showScene();
   walkButton();
@@ -1198,19 +1316,21 @@ function sameSpeed(){ actors.forEach(a=>{ a.speed = cur.speed; }); } // a group 
 let shownWalk = null;
 function walkButton(){
   const mode = dance ? 'dance' : roaming || 'off';
-  const roverRoom = robotAge==='4';
+  const roverRoom = robotAge==='4', birdRoom = robotAge==='5';
   const display = robotAge+':'+mode;
   if(display===shownWalk) return;
   shownWalk = display;
   const b = $('walkmode');
   b.dataset.mode = mode;
   b.setAttribute('aria-pressed',!!roaming);
-  const icon = roverRoom ? '\u25B6' : '\u{1F6B6}';
+  const icon = birdRoom ? '\u2708' : roverRoom ? '\u25B6' : '\u{1F6B6}';
   b.querySelector('i').textContent = {off:icon, alone:icon, all:'\u{1F46A}', dance:'\u{1F6D1}'}[mode];
-  const label = roverRoom ? {off:'Move',alone:'Move One',all:'Move All',dance:'Stop'}
+  const label = birdRoom ? {off:'Fly',alone:'Fly One',all:'Fly All',dance:'Stop'}
+    : roverRoom ? {off:'Move',alone:'Move One',all:'Move All',dance:'Stop'}
     : {off:'Walk',alone:'Alone walk',all:'Group walk',dance:'Stop'};
   b.querySelector('b').textContent = label[mode];
-  const access = roverRoom ? {off:'Move one rover',alone:'Move all rovers',all:'Stop all rovers',dance:'Stop search'}
+  const access = birdRoom ? {off:'Fly one Bird-Bot',alone:'Fly all Bird-Bots',all:'Stop all Bird-Bots',dance:'Stop'}
+    : roverRoom ? {off:'Move one rover',alone:'Move all rovers',all:'Stop all rovers',dance:'Stop search'}
     : {off:'Start Alone walk',alone:'Alone walk is on: tap for Group walk',all:'Group walk is on: tap to stop',dance:'Stop dancing'};
   b.setAttribute('aria-label',access[mode]);
 }
@@ -1292,13 +1412,14 @@ function setRoam(mode){
   setDance(0); // walking, Stop, Reset and New end a dance
   if(mode!==roaming){ hush(); stepper = null; lastStepper = -1; }
   roaming = mode; if(mode==='all') sameSpeed();
-  actors.forEach(a=>{ a.pause = mode && a.drive ? 0 : undefined; stopWalk(a); });
+  actors.forEach(a=>{ a.pause = mode && (a.drive || a.flight) ? 0 : undefined; stopWalk(a); });
   if(mode) setPicked(false);
   walkButton(); buttons();
 }
 danceButton.onclick = ()=>{
-  if(!danceAllowed) return;
   stopDemo(); closeMenus();
+  if(robotAge==='5'){ landBirds(); return; }
+  if(!danceAllowed) return;
   if(!actors.some(a=>a.on)) return;
   const next = dance%DANCES.length+1; // after the last dance comes the first again
   setRoam(null); setPicked(false); setDance(next); walkButton();
@@ -1477,6 +1598,7 @@ function resize(){
     setSize(starter.defaultStageSize,starter);
   }
   if(starter.drive && starter.size===starter.defaultStageSize && starter.on) fitRoverStarter();
+  if(starter.flight && starter.size===starter.defaultStageSize && starter.on) fitBirdStarter();
 }
 addEventListener('resize',resize); resize(); place(); marks(); buttons();
 
@@ -1486,7 +1608,7 @@ renderer.setAnimationLoop(t=>{
   actors.forEach(a=>{ if(a.goal) step(a,dt); else if(a.hello) greet(a,dt); else roam(a,dt); });
   actors.forEach(a=>{
     if(a.spinner) a.spinner.rotation.z += dt*(a.goal?9:2);
-    if(!a.on || a.drive) return;
+    if(!a.on || a.drive || a.flight) return;
     // breathing, and tails that sway
     a.phase = a.phase ?? Math.random()*6;
     a.flap = (a.flap||0)+dt*(a.name==='bee'?14:4)*(a.speed/MEDIUM); // resting wings beat at the chosen speed too
@@ -1503,7 +1625,7 @@ renderer.setAnimationLoop(t=>{
   $('remove').disabled = !cur.on;
   $('clone').disabled = !cur.on || actors.filter(a=>a.on).length>=MOST;
   // a flyer resting up in the air keeps beating its wings
-  actors.forEach(a=>{ if(a.on && flies(a) && !a.goal && !a.hello && !demo && a.obj.position.y>0.5){
+  actors.forEach(a=>{ if(a.on && !a.flight && flies(a) && !a.goal && !a.hello && !demo && a.obj.position.y>0.5){
     const beat = Math.sin(a.flap||0)*0.3;
     a.limbs.forEach(l=>{ if(l.userData.limb==='wing') l.rotation.set(0,l.userData.side*beat,0); }); } });
   renderer.render(scene,camera);

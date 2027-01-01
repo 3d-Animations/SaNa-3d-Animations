@@ -12,6 +12,7 @@
 <link rel="icon" href="../assets/app-192.png">
 <title>Giant Robot Spin</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/bird-thumbs.css">
 <link rel="stylesheet" href="../app.css">
 <link rel="stylesheet" href="../common-controls.css">
 <link rel="stylesheet" href="../book-shell.css">
@@ -34,26 +35,26 @@
 <span class="livev" role="status"></span><button id="update" class="upd" data-label="↻ Update"><i class="ring"></i><span class="lbl">↻ Update</span></button>
 <div class="drop"><button id="howbtn" aria-expanded="false" aria-controls="how">How to Play &#9662;</button>
 <ul id="how" hidden>
-<li data-rover-help="Tap a spot and the rover rolls there.">&#128070; Tap a spot: the robot walks there</li>
-<li data-rover-help="Tap the rover to stop it.">&#128721; Tap the robot: it stops</li>
+<li data-bird-help="Tap the sky to fly there, or tap the grass to perch." data-rover-help="Tap a spot and the rover rolls there.">&#128070; Tap a spot: the robot walks there</li>
+<li data-bird-help="Tap a bird to stop and select it." data-rover-help="Tap the rover to stop it.">&#128721; Tap the robot: it stops</li>
 <li>&#9995; Slide its body: move it anywhere</li>
-<li data-rover-help="Touch and slide a turret, antenna, camera, sensor or collector to move that part.">&#128170; Slide its head, arm or leg: move that part</li>
+<li data-bird-help="Slide wings, wing tips, head, beak, legs, knees or tail to pose them." data-rover-help="Touch and slide a turret, antenna, camera, sensor or collector to move that part.">&#128170; Slide its head, arm or leg: move that part</li>
 <li>&#11088; Tap a chosen friend again: it says hello</li>
 <li>&#8635; Drag a &#8635; corner round in a circle: turn it like a wheel</li>
 <li>&#127912; Body, Joints, Parts: change colours</li>
 <li>&#128694; Speed: each tap shows Slow, Medium, Normal, Fast, then Slow again</li>
-<li data-rover-help="Move: tap for one rover, tap for the group, then tap to stop.">&#128106; Walk tab: first tap Alone walk, next tap Group walk, next tap stops</li>
-<li id="how-dance" data-rover-help="Tap Search to try eight rover movements. Tap Stop to end the search.">&#128131; Dance: each tap gives a new dance and a new colour, round and round, with surprise full turns; the walk tab says Stop to end it</li>
-<li data-rover-help="Reset spaces the rovers apart and restores their parts.">&#8634; Reset: everyone stands apart</li>
+<li data-bird-help="Fly starts one bird, then all birds. Tap again to stop in the air." data-rover-help="Move: tap for one rover, tap for the group, then tap to stop.">&#128106; Walk tab: first tap Alone walk, next tap Group walk, next tap stops</li>
+<li id="how-dance" data-bird-help="Land brings all flying Bird-Bots down to the grass." data-rover-help="Tap Search to try eight rover movements. Tap Stop to end the search.">&#128131; Dance: each tap gives a new dance and a new colour, round and round, with surprise full turns; the walk tab says Stop to end it</li>
+<li data-bird-help="Reset perches the birds apart and restores their poses." data-rover-help="Reset spaces the rovers apart and restores their parts.">&#8634; Reset: everyone stands apart</li>
 <li>&#10133; Clone: tap a friend, then Clone adds one more of it</li>
 <li>&#10134; Remove: tap a friend, then Remove sends it home</li>
-<li data-rover-help="Sound has music and rover sounds.">&#128266; Sound: music and walking sounds</li>
+<li data-bird-help="Sound controls the room music and Bird-Bot chirps." data-rover-help="Sound has music and rover sounds.">&#128266; Sound: music and walking sounds</li>
 <li>&#128260; Slide the empty space: spin it all the way round</li>
 <li>&#128101; Drag a friend from the top row onto the land</li>
 <li>&#8596; Back and Front: go to the book before or after. &#127968; shows all the books</li>
 <li>&#127748; Theme: choose a background or upload your own picture</li>
 <li id="how-all">&#128101; Tap All Friends to bring everyone into the play area at once.</li>
-<li id="how-fly">&#129413; Eagle, Sky Sana and Bee fly anywhere: tap high up, and they turn when something is in the way</li>
+<li id="how-fly" data-bird-help="Tap high to fly. Tap the grass or choose Land to come down.">&#129413; Eagle, Sky Sana and Bee fly anywhere: tap high up, and they turn when something is in the way</li>
 <li>&#9635; Tap a friend: pull a corner to resize, tap outside or wait 3 seconds to set</li>
 <li>&#11014; Drag a friend back to the row to send it home</li>
 </ul></div>
@@ -135,6 +136,7 @@
 <script src="js/dino-bot-age3.js"></script>
 <script src="js/dino-friends.js"></script>
 <script src="js/rover-friends.js"></script>
+<script src="js/bird-friends.js"></script>
 <script src="js/friends.js"></script>
 <script src="js/robot.js"></script>
 <script src="js/install.js"></script>

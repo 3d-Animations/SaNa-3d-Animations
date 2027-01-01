@@ -674,4 +674,4 @@ function kitty(){
   return {inner, limbs, mid:3.2, zones:{body:[fur], joints:[dark], parts:[white,pink]}, turned:-0.6};
 }
 
-const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero, eagle:eagleMan, bee:beeFriend, guard:goldGuard, dino:dinoBot, kitty, ...DinoFriends, ...RoverFriends};
+const FRIENDS = {tin:tinRobot, tan:bigRobot, cat:robotCat, tiger:robotTiger, sky:skySana, bolt:boltBot, night:nightTiger, vine:vineHero, eagle:eagleMan, bee:beeFriend, guard:goldGuard, dino:dinoBot, kitty, ...DinoFriends, ...RoverFriends, ...BirdFriends.models};

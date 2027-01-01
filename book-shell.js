@@ -77,7 +77,7 @@
     try { saved = localStorage.getItem('sana3dAge'); } catch {}
     const selected = ageOptions.some(button=>button.dataset.age===saved) ? saved : '5';
     if (robot) {
-      const room = {'3':'Dino Robots','4':'Space Rovers'}[selected];
+      const room = {'3':'Dino Robots','4':'Space Rovers','5':'Bird-Bots'}[selected];
       title.textContent = room || game;
       document.title = room || originalPageTitle;
     }
