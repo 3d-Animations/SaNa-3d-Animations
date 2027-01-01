@@ -170,44 +170,101 @@ const sand = (() => {
   const mesh = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
   mesh.visible = false; scene.add(mesh); return mesh;
 })();
-let nextBubble = 0, eaten = 0, feeding = null;
+let nextBubble = 0, eaten = 0;
+const feeding = new Map();
+let feedingChanged = false, previousSchoolSize = 0;
+const followsTouch = s => aquarium && s.flee?.finger && !s.flee.finger.up;
+const canFeed = s => !s.finger && !s.guard && !followsTouch(s);
+const slotX = batch => (batch.anchor-0.5)*seen.w;
 function removeGrain(index){
-  const [grain] = grains.splice(index,1); scene.remove(grain.mesh);
+  const [grain] = grains.splice(index,1);
+  grain.batch.grains.delete(grain);
+  scene.remove(grain.mesh);
 }
 function clearFeeding(){
   for(let i=grains.length-1;i>=0;i--) removeGrain(i);
-  all.forEach(s=>{ s.food = null; s.bite = null; s.mouthOpen = 0; });
-  feeding = null;
+  all.forEach(s=>{ s.food = null; s.bite = null; s.mouthOpen = 0; s.meal = null; });
+  feeding.clear();
+  feedingChanged = false;
+  previousSchoolSize = 0;
   eaten = 0;
   AquaTank.reset();
 }
-function feedAt(clientX,colour){
-  const [x] = toPool({clientX,clientY:box().top});
-  const depth = seen.h/2-122;
-  const batch = {x,time:0,school:all.filter(s=>!s.finger && !s.guard)
-    .sort((a,b)=>Math.hypot(a.x-x,a.y-depth)-Math.hypot(b.x-x,b.y-depth))};
-  feeding = batch;
+function feedAt(clientX,colour,slot,count){
+  let batch = feeding.get(slot);
+  if(!batch){
+    const view = box();
+    batch = {anchor:(clientX-view.left)/view.width,pending:0,grains:new Set(),school:[],fed:new Set()};
+    feeding.set(slot,batch);
+    feedingChanged = true;
+  }
+  batch.pending += count;
   return (dropX,index)=>{
-    if(!aquarium) return;
-    if(grains.length>=138) removeGrain(0);
+    if(!aquarium || feeding.get(slot)!==batch) return;
+    batch.pending--;
+    if(grains.length>=138) removeGrain(grains.findIndex(grain=>!grain.eater));
     const [entryX] = toPool({clientX:dropX,clientY:box().top});
     const mesh = new T.Mesh(grainGeometry,grainColours[colour][index%2]);
     mesh.position.set(entryX,seen.h/2-2,94+index);
     const radius = 1.5+index%3*0.15;
     mesh.scale.set(radius,radius*0.83,radius*0.89);
     scene.add(mesh);
-    const currentX = Math.max(-seen.w/2+68,Math.min(seen.w/2-68,x+(index%9-4)*30));
-    grains.push({mesh,age:0,fall:50+index%6*11,phase:index*2.1,currentX,
-      bottomOffset:75+index%4*11,owner:batch.school[index],batch,eater:null});
+    const currentX = Math.max(-seen.w/2+68,Math.min(seen.w/2-68,slotX(batch)+(index%9-4)*30));
+    const grain = {mesh,age:0,fall:50+index%6*11,phase:index*2.1,currentX,
+      bottomOffset:75+index%4*11,owner:null,batch,eater:null};
+    grains.push(grain);
+    batch.grains.add(grain);
     if(index===0){ ripple(entryX,seen.h/2-4,0.24); bloop(); }
   };
 }
+
+// Partition from left to right only when a slot opens, runs out, or the
+// number of available swimmers changes. Each active slot gets its own group.
+function shareFeeding(){
+  for(const [slot,batch] of feeding){
+    if(batch.pending || batch.grains.size) continue;
+    feeding.delete(slot);
+    feedingChanged = true;
+  }
+  const eligible = all.filter(canFeed);
+  if(!feedingChanged && eligible.length===previousSchoolSize &&
+    (!feeding.size || eligible.every(s=>s.meal))) return;
+  feedingChanged = false;
+  previousSchoolSize = eligible.length;
+  all.forEach(s=>{ s.meal = null; });
+  const batches = [...feeding.values()].sort((a,b)=>a.anchor-b.anchor);
+  eligible.sort((a,b)=>a.x-b.x);
+  batches.forEach((batch,i)=>{
+    const start = Math.round(i*eligible.length/batches.length);
+    const end = Math.round((i+1)*eligible.length/batches.length);
+    batch.school = eligible.slice(start,end);
+    batch.school.forEach(s=>{ s.meal = batch; });
+  });
+}
+
+function reserveGrains(batch){
+  const owners = new Set(), spare = [];
+  for(const grain of batch.grains){
+    if(grain.owner && (grain.owner.meal!==batch || !canFeed(grain.owner))) grain.owner = null;
+    if(grain.eater) continue;
+    if(grain.owner) owners.add(grain.owner);
+    else spare.push(grain);
+  }
+  if(!spare.length) return;
+  const waiting = batch.school.filter(s=>!s.bite && !owners.has(s))
+    .sort((a,b)=>Number(batch.fed.has(a))-Number(batch.fed.has(b)));
+  for(const s of waiting){
+    if(!spare.length) break;
+    let closest = 0, best = Infinity;
+    spare.forEach(({mesh:{position}},i)=>{
+      const distance = (s.x-position.x)**2+(s.y-position.y)**2;
+      if(distance<best){ closest = i; best = distance; }
+    });
+    spare.splice(closest,1)[0].owner = s;
+  }
+}
 const tankHeading = h=>Math.atan2(Math.sin(h)*0.55,Math.cos(h));
 function updateFeeding(dt){
-  if(feeding){
-    feeding.time+=dt;
-    if(feeding.time>4 && !grains.some(g=>g.batch===feeding)) feeding=null;
-  }
   for(let i=grains.length-1;i>=0;i--){
     const g=grains[i], p=g.mesh.position;
     g.age+=dt;
@@ -218,10 +275,12 @@ function updateFeeding(dt){
     g.mesh.rotation.z+=dt*(1+g.phase*0.15);
     if(g.age>14) removeGrain(i);
   }
+  shareFeeding();
+  for(const batch of feeding.values()) reserveGrains(batch);
   all.forEach(s=>{
     s.food = null;
     s.mouthOpen = 0;
-    if(s.finger || s.guard){
+    if(!canFeed(s)){
       if(s.bite) s.bite.grain.eater = null;
       s.bite = null;
       return;
@@ -240,26 +299,28 @@ function updateFeeding(dt){
         pellet.y += (mouthY-pellet.y)*suction;
         if(bite.time>=0.16 && Math.hypot(pellet.x-mouthX,pellet.y-mouthY)<5){
           ripple(mouthX,mouthY,0.10);
+          bite.grain.batch.fed.add(s);
           removeGrain(i); eaten++;
         }
       }
       if(bite.time>=0.34){ bite.grain.eater = null; s.bite = null; }
       return;
     }
+    const batch = s.meal;
+    if(!batch) return;
     let own = null, nearest = null, distance = Infinity;
-    for(const grain of grains){
+    for(const grain of batch.grains){
       if(grain.eater) continue;
       if(grain.owner===s){ own = grain; break; }
-      if(grain.owner && !grain.owner.guard && !grain.owner.finger && grain.batch===feeding && grain.age<10) continue;
+      if(grain.owner && grain.age<10) continue;
       const p = grain.mesh.position, d = Math.hypot(p.x-mouthX,p.y-mouthY);
       if(d<distance){ nearest = grain; distance = d; }
     }
     nearest = own || nearest;
     if(!nearest){
-      if(feeding && feeding.time<3.6){
-        const order = feeding.school.indexOf(s);
-        s.food = {x:feeding.x+(order%5-2)*38,y:seen.h/2-124-Math.floor(order/5)*31};
-      }
+      const order = batch.school.indexOf(s);
+      const [x,y] = inside(slotX(batch)+(order%5-2)*45,seen.h/2-114-Math.floor(order/5)*41);
+      s.food = {x,y};
       return;
     }
     const pellet = nearest.mesh.position;
@@ -495,6 +556,10 @@ function twist(f,x,y) {
 const isTap = f=>f.far<14 && (f.end??performance.now())-f.at<600; // by the touch's own clock, so a slow device still sees a tap
 // fingers. kind 'lead': one friend follows it. kind 'pinch': resizing. kind 'water': a splash
 const fingers = new Map();
+function clearFingers(){
+  fingers.forEach(f=>{ f.up = true; });
+  fingers.clear();
+}
 function touched(x,y){ // the swimmer under this place, the topmost first
   for(let i=all.length-1;i>=0;i--){ const s = all[i];
     if (s.guard) continue;
@@ -508,10 +573,37 @@ function touched(x,y){ // the swimmer under this place, the topmost first
 }
 let gatherNext = false; // the pond alternates between scattering and gathering
 let lastWaterTap = null;
-// a ring of places round the finger, so everyone can be seen
+// Keep offsets fixed while dragging. Move the entire formation inside the
+// tank near an edge, instead of squeezing its outer fish onto that edge.
+function guideSchool(f){
+  if(!f.school){
+    const wide = seen.w>seen.h*1.6;
+    f.school = all.filter(s=>!s.finger && !s.guard).map((s,i)=>{
+      const angle = i*2.39996, radius = 45*Math.sqrt(i+1);
+      return {s,x:Math.cos(angle)*radius*(wide?1.18:1),y:Math.sin(angle)*radius*(wide?0.76:1)};
+    });
+  }
+  if(!f.school.length) return;
+  const extent = room();
+  const xs = f.school.map(p=>p.x), ys = f.school.map(p=>p.y);
+  const xMin = Math.min(...xs,0), xMax = Math.max(...xs,0);
+  const yMin = Math.min(...ys,0), yMax = Math.max(...ys,0);
+  const scale = Math.min(1,2*extent.x/(xMax-xMin || 1),2*extent.y/(yMax-yMin || 1));
+  const x = Math.max(-extent.x-xMin*scale,Math.min(extent.x-xMax*scale,f.x));
+  const y = Math.max(-extent.y-yMin*scale,Math.min(extent.y-yMax*scale,f.y));
+  for(const point of f.school){
+    const s = point.s;
+    if(s.finger || s.guard) continue;
+    if(s.flee?.finger!==f) s.flee = {finger:f,time:0,stay:2.4+Math.random()*1.5};
+    s.flee.to = [x+point.x*scale,y+point.y*scale];
+    s.flee.at = [f.x,f.y];
+    s.hop = 0;
+  }
+}
 function gather(f){
+  if(aquarium){ guideSchool(f); return; }
   all.filter(o=>!o.finger && !o.guard).forEach((o,k)=>{
-    const a = k*2.4, r = aquarium ? 43+Math.sqrt(k)*28 : 60+Math.sqrt(k)*55;
+    const a = k*2.4, r = 60+Math.sqrt(k)*55;
     o.flee = {to:inside(f.x+Math.cos(a)*r*1.15, f.y+Math.sin(a)*r*0.9), at:[f.x,f.y], finger:f, time:0, stay:3+Math.random()*1.5}; o.hop = 0;
   });
 }
@@ -563,7 +655,8 @@ function slide(id,x,y){
   }
   else if(f.kind==='lead' && Math.hypot(x-f.x,y-f.y)>12 && Math.random()<0.2) ripple(x,y,0.6);
   f.x = x; f.y = y;
-  if(f.kind==='water' && f.gather) gather(f); // while the finger stays down, they follow it
+  if(aquarium && (f.kind==='water' || (f.kind==='lead' && !f.pinched)) && f.far>14) f.gather = true;
+  if(f.gather && (f.kind==='water' || (f.kind==='lead' && !f.pinched))) gather(f);
 }
 function release(id,cancelled=false){
   const f = fingers.get(id); if(!f) return;
@@ -626,14 +719,19 @@ function move(s,dt){
 // friends nudge each other gently apart, so each one can be seen. A held friend is left alone
 const room2 = s=>(s.world?34:Math.min(78,s.len*0.34))*s.size;
 function apart(dt){
-  const free = all.filter(s=>!s.finger && !s.hop && !s.guard), k = Math.min(1,dt*2.2)*0.5;
+  const free = all.filter(s=>(aquarium || !s.finger) && !s.hop && !s.guard);
   for(let i=0;i<free.length;i++) for(let j=i+1;j<free.length;j++){ const a = free[i], b = free[j];
+    if(a.finger && b.finger) continue;
     let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy);
     const feedingTogether = (a.food || a.bite) && (b.food || b.bite);
-    const want = (room2(a)+room2(b))*(feedingTogether?0.67:1);
+    const following = followsTouch(a) || followsTouch(b);
+    const want = (room2(a)+room2(b))*(feedingTogether?0.67:following?1.18:1);
     if(d>=want) continue;
     if(d<1){ dx = Math.cos(i+j); dy = Math.sin(i+j); d = 1; }
-    const push = (want-d)*k/d; [a.x,a.y] = onShore(a.x-dx*push,a.y-dy*push); [b.x,b.y] = onShore(b.x+dx*push,b.y+dy*push);
+    const k = Math.min(1,dt*(following?8:2.2))*(a.finger || b.finger?1:0.5);
+    const push = (want-d)*k/d;
+    if(!a.finger) [a.x,a.y] = onShore(a.x-dx*push,a.y-dy*push);
+    if(!b.finger) [b.x,b.y] = onShore(b.x+dx*push,b.y+dy*push);
   }
 }
 let last = performance.now(), idle = 0;
@@ -736,7 +834,7 @@ function startRoom(){
 }
 // New: everyone back to the starting places
 function restart(){
-  fingers.clear(); gatherNext = false; lastWaterTap = null; all.forEach(dropRing);
+  clearFingers(); gatherNext = false; lastWaterTap = null; all.forEach(dropRing);
   if(aquarium) clearFeeding();
   const area = room();
   all.forEach((s,i)=>{
@@ -750,7 +848,7 @@ function restart(){
 function setAge(next){
   if(next===age) return;
   cancelAnimationFrame(frameId);
-  fingers.clear(); clearFeeding();
+  clearFingers(); clearFeeding();
   bubbles.splice(0).forEach(b=>scene.remove(b.mesh));
   all.splice(0).forEach(s=>{ dropRing(s); s.finger = null; scene.remove(s.obj,s.shade); });
   rings.splice(0).forEach(disposeRipple);
@@ -767,7 +865,7 @@ window.pool = {showPond:on=>{ water.visible = on && !aquarium; },setAge,
   get aquarium(){ return aquarium; }, get empty(){ return empty; },
   all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,addRing,dropRing,ringAll,
   feedAt, get foodCount(){return grains.length;}, get eaten(){return eaten;},
-  get ringOn(){ return ringOn; }, set ringOn(v){ ringOn = v; if(!v){ fingers.clear(); all.forEach(s=>{ s.finger = null; dropRing(s); }); } },
+  get ringOn(){ return ringOn; }, set ringOn(v){ ringOn = v; if(!v){ clearFingers(); all.forEach(s=>{ s.finger = null; dropRing(s); }); } },
   get gatherNext(){ return gatherNext; }, set gatherNext(v){ gatherNext = v; },
   get pace(){ return pace; }, set pace(v){ pace = v; },
   get soundOn(){ return soundOn; }, set soundOn(v){ soundOn = v; try{ localStorage.setItem('aquaSound',v?'on':'off'); }catch(e){} },

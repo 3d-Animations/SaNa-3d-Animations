@@ -2,7 +2,8 @@
 (()=>{
 const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span');
 const pondTips = words.textContent;
-const aquariumTips = '🐠 Tap the water to gather fish. Touch a glass jar, then slide the pellets or tap a feeding slot.';
+const oldDragHelp = $('aqua-drag-help').textContent;
+const aquariumTips = '🐠 Slide through the water and the fish follow. Feed through different slots to split the school.';
 const tips = ()=>pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
@@ -67,7 +68,7 @@ const STEPS = [
       run(d,k){ pool.slide('demo2',d.s.x+25+90*Math.sin(Math.min(1,k*1.2)*Math.PI),d.s.y); point([d.s.x,d.s.y]); if(k>=1){ pool.release('demo2'); pool.release('demo'); d.s.size = d.startSize; } }}],
 ];
 const AQUARIUM_STEPS = [
-  STEPS[0],
+  ['Drag a fish and watch the school follow with space between them',STEPS[0][1],STEPS[0][2]],
   ['Tap the water to gather the fish',4,tap(true)],
   ['Double-tap the water to send fish toward the edges',4,tap(false)],
   STEPS[3],
@@ -197,6 +198,9 @@ function paintRoom(){
   $('aqua-water-tap').textContent = aquarium ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends go to the shore';
   $('aqua-water-repeat').textContent = aquarium ? '💧 Double-tap to send the fish to the edges. Hold and slide to lead them' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
   $('aqua-food-help').hidden = !aquarium;
+  $('aqua-drag-help').textContent = aquarium
+    ? '🐠 Drag a fish or slide through the water. The free fish follow with space between them.'
+    : oldDragHelp;
   restoreScene();
 }
 document.addEventListener('aqua-age-change',e=>{
