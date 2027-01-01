@@ -88,7 +88,7 @@ function loft(len,{wide,top,bot,mid=()=>0},material){
   return shadowed(new T.Mesh(g,material));
 }
 // a fin's skin: fine rays fanning from its root (bottom of the canvas) to its edge
-function rays(inner,outer,ray,{spiky=0,dots}={}){
+function rays(inner,outer,ray,{spiky=0,dots,dotSize=1}={}){
   const [c,g] = canvas(256,256), l = g.createLinearGradient(0,256,0,0); l.addColorStop(0,inner); l.addColorStop(1,outer);
   g.fillStyle = l; g.beginPath(); g.moveTo(0,256); g.lineTo(0,14);
   for(let i=0;i<16;i++) g.quadraticCurveTo(i*16+8,spiky?34+spiky:-6,(i+1)*16,12);
@@ -96,7 +96,7 @@ function rays(inner,outer,ray,{spiky=0,dots}={}){
   g.globalCompositeOperation = 'source-atop';
   for(let i=0;i<=22;i++){ const x = i/22*256; g.strokeStyle = ray; g.lineWidth = 3; g.beginPath(); g.moveTo(x,256); g.quadraticCurveTo(x-6,128,x,0); g.stroke();
     g.strokeStyle = '#ffffff55'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x+4,256); g.quadraticCurveTo(x-2,128,x+5,0); g.stroke(); }
-  if(dots) for(let i=0;i<70;i++) oval(g,dots,rnd()*256,40+rnd()*200,3,5);
+  if(dots) for(let i=0;i<70;i++) oval(g,dots,rnd()*256,40+rnd()*200,3*dotSize,5*dotSize);
   return tex(c,true);
 }
 // a curved fin between its root and its edge (lists of [x,z] or [x,y,z]); it ripples as it swims
@@ -132,7 +132,7 @@ function tube(points,r,colour){ const m = new T.Mesh(new T.TubeGeometry(new T.Ca
 // ---- the swimming fish: body and everything on it wave together; it leans into turns ----
 function swimmer(o,build){
   const group = new T.Group(), inner = new T.Group(); group.add(inner);
-  const {body,parts,fins,flaps} = build(inner);
+  const {body,parts,fins,flaps,poseMouth} = build(inner);
   const eyes = []; inner.traverse(m=>{ if(m.userData.side) eyes.push(m); });
   const base = body.geometry.attributes.position.array.slice(), L = o.len;
   const wave = (x,phase,amp)=>{ const back = 0.5-x/L; return Math.sin(phase-back*4.2)*amp*back*back*L; };
@@ -152,6 +152,7 @@ function swimmer(o,build){
     tick++;
     for(const [m,x,y] of parts) m.position.y = y+wave(x,phase,amp);
     for(const [m,side] of flaps) m.rotation.z = side*(0.28+Math.sin(phase*0.9)*0.22);
+    if(poseMouth) poseMouth(s?.mouthOpen||0);
     facing(eyes);
   }});
 }
@@ -353,9 +354,13 @@ const speckle = (g,w,h,colour,n,r)=>{ for(let i=0;i<n;i++) oval(g,colour,rnd()*w
 // ---- the other fish, all built the same careful way ----
 function fish(o){
   const L = o.len, X = u=>(u-0.5)*L, wide = curve(o.wide), top = curve(o.top), bot = curve(o.bot);
-  return swimmer({name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed},inner=>{
+  const rig = {name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed};
+  if(o.mouth) rig.mouthReach = L*0.51;
+  return swimmer(rig,inner=>{
     if(!made[o.skin]) made[o.skin] = skins(o.paint,o.fine||1);
-    const body = loft(L,{wide,top,bot},mat(Object.assign({color:'#ffffff',metalness:o.metal??0.1,roughness:0.34},made[o.skin]))); inner.add(body);
+    const skin = made[o.skin], finish = {color:'#ffffff',metalness:o.metal??0.1,roughness:0.34};
+    if(o.pearlescent) Object.assign(finish,{roughness:0.26,clearcoat:0.64,emissive:'#ffffff',emissiveMap:skin.map,emissiveIntensity:0.14});
+    const body = loft(L,{wide,top,bot},mat(Object.assign(finish,skin))); inner.add(body);
     const fins = o.fins({X,top,bot}), parts = [], flaps = [], e = o.eye;
     for(const side of [-1,1]){
       const u = o.pec||0.68, pec = new T.Group(); pec.position.set(X(u),side*wide(u)*0.9,-bot(u)*0.5);
@@ -366,9 +371,31 @@ function fish(o){
       if(o.barbel){ const b = tube([[X(0.985),side*3,-2],[X(1)+L*0.03,side*L*0.05,-4],[X(1)+L*0.035,side*L*0.085,-9]],L*0.006,o.barbel); inner.add(b); parts.push([b,X(1),0]); }
     }
     if(o.more) o.more(inner,parts,{X,top,bot,wide});
+    const poseMouth = o.mouth ? feedingMouth(inner,L,o.mouth) : null;
     inner.add(...fins);
-    return {body,parts,fins,flaps};
+    return {body,parts,fins,flaps,poseMouth};
   });
+}
+
+// The lower lip hinges behind the nose. A recessed inner surface appears between the lips.
+function feedingMouth(parent,len,[upper,lower]){
+  const lip = len*0.011, half = len*0.033, front = len*0.51;
+  const bridge = (x,z)=>[[x-len*0.032,-half,z],[x,0,z],[x-len*0.032,half,z]];
+  parent.add(tube(bridge(front,0),lip,upper));
+  const jaw = new T.Group();
+  jaw.name = 'Feeding jaw';
+  jaw.position.set(len*0.405,0,-lip);
+  jaw.add(tube(bridge(front-jaw.position.x,-lip*0.35),lip,lower));
+  parent.add(jaw);
+  const cavity = lump(parent,'#391d19',len*0.055,half*0.81,lip,front-len*0.039,0,-lip);
+  cavity.visible = false;
+  return amount=>{
+    jaw.rotation.y = amount*0.9;
+    cavity.scale.z = lip+amount*len*0.030;
+    cavity.rotation.y = jaw.rotation.y*0.48;
+    cavity.position.z = -lip-amount*len*0.028;
+    cavity.visible = amount>0.08;
+  };
 }
 const shape = (len,w,h)=>({wide:[[0,len*0.012],[0.12,w*0.34],[0.4,w*0.85],[0.64,w],[0.82,w*0.86],[0.94,w*0.55],[1,w*0.14]],
   top:[[0,h*0.3],[0.12,h*0.36],[0.4,h*0.92],[0.62,h],[0.82,h*0.78],[0.94,h*0.46],[1,h*0.1]],
@@ -639,9 +666,100 @@ function starfish(name,colour,deep,pale){
     for(const [m,d,a0] of knobs){ const a = bend(d,a0,curl); m.position.set(Math.cos(a)*d,Math.sin(a)*d,14*Math.sqrt(1-Math.pow(d/(reach(a0)+3),2))*(1-0.55*d/RMAX)+0.6); } }};
 }
 
+// Tail outlines are in units of each model's own tail length and height.
+const tankTails = {
+  fan:[[0.66,1],[0.95,0.58],[1,0],[0.95,-0.58],[0.67,-1]],
+  fork:[[1,1],[0.73,0.50],[0.36,0],[0.73,-0.50],[1,-1]],
+  round:[[0.44,0.81],[0.85,0.61],[1,0],[0.85,-0.61],[0.44,-0.81]],
+  delta:[[0.88,1],[0.99,0.49],[1,0],[0.99,-0.49],[0.88,-1]],
+  sword:[[0.57,0.73],[0.69,0.27],[0.61,-0.22],[1.38,-1],[0.78,-0.87],[0.48,-0.73]],
+  veil:[[0.37,0.67],[0.89,0.43],[1.04,-0.12],[0.98,-0.69],[0.62,-1.08]],
+  lyre:[[1.18,1],[0.66,0.45],[0.40,0],[0.66,-0.45],[1.18,-1]],
+};
+const tankFish = [
+  {name:'scarlet-guppy', len:104, depth:0.11, dorsal:0.12, tail:'fan', span:0.57, colors:['#94181a','#ff482e','#ffbb6c','#ff391e'], pattern:'scales'},
+  {name:'leopard-guppy', len:107, depth:0.12, dorsal:0.14, tail:'delta', span:0.55, colors:['#525c30','#ead454','#fff3af','#f8e743'], pattern:'spots'},
+  {name:'blue-guppy', len:102, depth:0.11, dorsal:0.16, tail:'fan', span:0.57, colors:['#162b79','#168eef','#b1f2ff','#40cbff'], pattern:'spots'},
+  {name:'neon-tetra', len:89, depth:0.08, dorsal:0.07, tail:'fork', span:0.28, colors:['#30324f','#d94354','#f2daca','#afecff'], pattern:'neon'},
+  {name:'zebra-danio', len:110, depth:0.075, dorsal:0.07, tail:'fork', span:0.26, colors:['#4a5677','#e1ddb5','#eaf5d4','#afc1dc'], pattern:'zebra'},
+  {name:'cherry-barb', len:105, depth:0.16, dorsal:0.13, tail:'fork', span:0.32, colors:['#6d2537','#ff7047','#ffd6a6','#e14736'], pattern:'lateral'},
+  {name:'harlequin-rasbora', len:109, depth:0.18, dorsal:0.12, tail:'fork', span:0.31, colors:['#923f38','#ec8067','#ffd3aa','#ffdcbf'], pattern:'wedge'},
+  {name:'sunset-platy', len:93, depth:0.20, dorsal:0.10, tail:'round', span:0.32, colors:['#c3551b','#ffaa25','#fff491','#de261d'], pattern:'scales'},
+  {name:'green-swordtail', len:119, depth:0.11, dorsal:0.14, tail:'sword', span:0.42, colors:['#477651','#64bf72','#ecf39e','#c4e34d'], pattern:'lateral'},
+  {name:'silver-lyretail-molly', len:116, depth:0.15, dorsal:0.20, tail:'lyre', span:0.42, colors:['#4f6671','#bdced4','#fff7dc','#e8f5ff'], pattern:'spots'},
+  {name:'pearl-gourami', len:109, depth:0.20, dorsal:0.15, tail:'round', span:0.30, colors:['#626f86','#b7aace','#fcd6a5','#b998ca'], pattern:'pearls', threads:true},
+  {name:'flame-betta', len:111, depth:0.11, dorsal:0.19, tail:'veil', span:0.66, colors:['#40328d','#5375df','#c5a8ff','#ff694e'], pattern:'scales', anal:0.31},
+  {name:'marble-angelfish', len:90, depth:0.24, dorsal:0.36, tail:'delta', span:0.34, colors:['#718095','#e3e7db','#fffce7','#aacbe0'], pattern:'bars', threads:true, anal:0.33},
+  {name:'peppered-cory', len:112, depth:0.13, dorsal:0.21, tail:'fork', span:0.28, colors:['#5b5857','#ada490','#f4e3c0','#aa9878'], pattern:'spots', barbel:'#ded0a8'},
+  {name:'honey-gourami', len:94, depth:0.18, dorsal:0.12, tail:'round', span:0.30, colors:['#a66c24','#efb737','#ffe497','#ffad31'], pattern:'scales', threads:true},
+  {name:'snow-endler', len:82, depth:0.075, dorsal:0.10, tail:'round', span:0.30, colors:['#486a83','#92dcd4','#f2f9ed','#e7f8ff'], pattern:'lateral'},
+];
+function aquariumFish(spec){
+  const {name,len,depth,dorsal,tail,span,colors,pattern,threads,barbel,anal=0.10} = spec;
+  const [back,body,belly,tip] = colors;
+  const spotted = pattern==='spots' || pattern==='pearls';
+  const ink = pattern==='pearls' ? '#f8efce' : '#272825';
+  const finSkin = rays(body,tip,back+'aa',{dots:spotted?ink:undefined,dotSize:pattern==='spots'?1.45:0.85});
+  return fish({
+    name,len,skin:name,reach:len*Math.max(0.27,dorsal*0.76),tilt:1.39,speed:threads?0.92:1.16,
+    metal:0.18,pearlescent:true,barbel,mouth:[body,belly],pale:rays(body,belly,back+'77'),fine:0.75,
+    ...shape(len,len*(depth>0.16?0.095:0.074),len*depth),
+    eye:{u:0.86,z:len*0.026,r:len*0.039,iris:'#ddd2aa',rim:belly},
+    paint(g,b){
+      bands(g,[[0,back],[0.45,body],[0.73,body],[1,belly]]);
+      glow(g,460,105,390,65,belly+'88');
+      if(spotted) for(let i=0;i<42;i++) oval(g,ink,80+rnd()*680,24+rnd()*200,5+rnd()*14,4+rnd()*11);
+      if(pattern==='wedge'){
+        g.fillStyle = '#242238'; g.beginPath(); g.moveTo(105,110); g.lineTo(625,50); g.lineTo(520,216); g.closePath(); g.fill();
+      }
+      if(pattern==='bars') for(let x=160;x<790;x+=156){
+        g.fillStyle = '#373c4abb'; g.beginPath(); g.moveTo(x-25,0); g.lineTo(x+40,0);
+        g.lineTo(x+85,SH); g.lineTo(x+27,SH); g.closePath(); g.fill();
+      }
+      if(pattern==='zebra' || pattern==='lateral' || pattern==='neon'){
+        const rows = pattern==='zebra' ? [43,90,136,180] : [98];
+        for(const y of rows){
+          g.strokeStyle = pattern==='neon'?'#22e7ff':back;
+          g.lineWidth = pattern==='neon'?24:15;
+          g.beginPath(); g.moveTo(48,y+8);g.quadraticCurveTo(420,y-20,809,y+4);g.stroke();
+        }
+      }
+      scales(g,b,{rx:23,ry:16,from:48,to:765,edge:back+'75',shine:belly+'a0'});
+      fishGill(g,b,790,back); fishMouth(g,back);
+    },
+    fins({X,top,bot}){
+      const a = X(0), reach = len*span, spread = len*(tail==='fan'||tail==='delta'||tail==='veil'?0.43:0.26);
+      const tailFin = fin(
+        [[a+7,top(0.05)*0.64],[a,0],[a+7,-bot(0.05)*0.64]],
+        tankTails[tail].map(([back,height])=>[a-back*reach,height*spread]),finSkin,0.96);
+      const h = len*dorsal, bellyHeight = len*anal;
+      const dorsalFin = fin([[X(0.20),top(0.2)-1],[X(0.4),top(0.4)-1],[X(0.64),top(0.64)-1]],
+        [[X(0.07),top(0.2)+h*0.45],[X(dorsal>0.26?0.47:0.33),top(0.4)+h],[X(0.64),top(0.64)+h*0.22]],finSkin);
+      const lower = fin([[X(0.19),-bot(0.19)+1],[X(0.36),-bot(0.36)+1],[X(0.56),-bot(0.56)+1]],
+        [[X(0.08),-bot(0.19)-bellyHeight*0.55],[X(0.29),-bot(0.36)-bellyHeight],[X(0.56),-bot(0.56)-bellyHeight*0.22]],finSkin);
+      return [tailFin,dorsalFin,lower];
+    },
+    more:threads ? (inner,parts,{X,bot})=>{
+      for(const side of [-1,1]){
+        const from = X(0.60), z = -bot(0.60);
+        const feeler = tube([[from,side*4,z],[from-len*0.17,side*5,z-len*0.21],
+          [from-len*0.36,side*7,z-len*0.56]],0.95,belly);
+        inner.add(feeler); parts.push([feeler,from,side*4]);
+      }
+    } : undefined,
+  });
+}
+
 // everyone in the pool; the later ones are on top
 const R = '#e8401f', K = '#1d1a1c', O = '#f5851f';
-makeSwimmers = ()=>{
+makeSwimmers = (aquarium=false)=>{
+  if(aquarium){
+    const pondSeed = seed;
+    seed = 37;
+    const group = tankFish.map(aquariumFish);
+    seed = pondSeed;
+    return group;
+  }
   const list = [()=>starfish('starfish','#e0651a','#a83c08','#ffd08a'), ()=>starfish('redstar','#d02828','#8a0c10','#ffb8a0'), ()=>starfish('goldstar','#f0a815','#b86a04','#fff0a8'),
     ()=>snail('snail'), ()=>snail('snail2'), arowana,
     ()=>koi('koi',150,1,[[O,230,75,110,120],[K,370,60,55,70],[O,560,55,125,110],[K,700,110,55,65],[O,930,60,90,110],[K,120,120,45,50],[K,480,170,42,42]]),
@@ -649,7 +767,7 @@ makeSwimmers = ()=>{
     ()=>koi('spotkoi',158,0.95,[[O,250,90,130,135],[K,400,110,55,62],[O,620,45,120,115],[K,720,115,52,58],[O,930,55,85,100],[K,150,70,48,52]]),
     goldfish, flowerhorn, ()=>angelfish('angelfish',0.9), ()=>angelfish('angelfish2',1), ()=>tetra('tetra',1.5), ()=>tetra('tetra2',1.65),
     snake, ()=>duck('duck'), ()=>duck('duckling1'), ()=>duck('duckling2'), turtle, seahorse, ()=>frog('frog'), ()=>frog('frog2')];
-  all = list.length;
   return list.map(make=>make());
 };
+makeSwimmers.setCount = count=>{ all = count; };
 })();
