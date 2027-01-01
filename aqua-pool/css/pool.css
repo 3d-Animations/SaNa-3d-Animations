@@ -76,3 +76,30 @@ body.full #full{flex:0 0 44px;height:44px;opacity:.5;pointer-events:auto}
 /* guard ring tab */
 #ring{background:#d9e7ff}#ring[aria-pressed=true]{background:#ffd23f}
 #ring strong,#ring b{font-weight:800}
+
+/* The feeding hardware is part of one photograph. Buttons only supply hit targets. */
+#scene.aqua-tank-scene{overflow:hidden;background-color:#d9e1d9}
+#aqua-tank-art{position:absolute;display:block;max-width:none;pointer-events:none}
+body.aqua-shell[data-aqua-age="3"] #pool-canvas{border-radius:3px}
+body.aqua-shell[data-aqua-age="3"] #pond-opening::before{
+  inset:0;width:auto;height:auto;transform:none;
+  background:linear-gradient(#143c3033,#143c3033),url("../assets/acrylic-feeding-tank.webp") center/cover no-repeat
+}
+#aqua-food{position:fixed;inset:0;z-index:3;pointer-events:none}
+body:not(.pond-ready) #aqua-food{visibility:hidden}
+.food-box,.food-slot{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;touch-action:none;
+  border:0;background:transparent;box-shadow:none;padding:0;cursor:grab
+}
+.food-slot{border-radius:50%;cursor:pointer}
+.food-box:focus-visible,.food-slot:focus-visible{outline:2px solid #ffe09c;outline-offset:2px}
+.food-box[aria-pressed="true"]{box-shadow:0 0 8px #ffdc764f}
+.food-slot.ready{box-shadow:inset 0 0 6px #a3eafc8c}
+.food-slot.near{box-shadow:inset 0 0 10px 2px #bafbffb0}
+#aqua-food-ghost{position:fixed;z-index:20;pointer-events:none}
+.aqua-granule{
+  position:absolute;pointer-events:none;width:2.1px;height:1.7px;border-radius:45% 55% 43% 57%;
+  background:radial-gradient(circle at 32% 30%,#fff0bd,#d79149 76%);box-shadow:0 .4px .7px #41261396
+}
+.aqua-granule:nth-child(even){width:1.8px;height:2px;background:radial-gradient(circle at 28% 22%,#ffe7a9,#bf6a37 82%)}
+.aqua-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
