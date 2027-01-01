@@ -138,7 +138,7 @@ const AquaTank = (() => {
     const x = b.left+b.width/2, y = b.top+b.height*0.63;
     const waterTop = document.getElementById('pool-canvas').getBoundingClientRect().top;
     const fall = Math.max(0,waterTop-y);
-    const sink = feed(x,food);
+    const sink = feed(x,food,i,pinch.length);
     pinch.forEach(([dx,dy],index)=>{
       const grain = document.createElement('span');
       grain.className = 'aqua-granule aqua-falling-granule';
