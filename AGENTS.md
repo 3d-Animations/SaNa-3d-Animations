@@ -158,3 +158,4 @@ Layout rule added.
 - V-0.47: the Age 4 rover movement control is called Search. It keeps all eight rover movements and the Stop control.
 
 - V-0.48: the group button says All Robots in Age 2, All Dino-Bots in Age 3, and All Rowers in Age 4.
+- V-0.49: Age 5 Bird-Bots has 14 articulated birds. Tap the sky to fly or the grass to perch, use Fly for one bird or the flock, and Land to bring them down. Pose each bird by sliding its wings, wing tips, head, beak, legs or tail.
