@@ -18,6 +18,11 @@ Read this before changing anything. The owner writes short messages in simple En
 - Test in a browser at computer and phone size. Say what was not tested.
 - Keep existing functions unless the owner asks to remove them.
 
+## Background deployment and testing
+
+- Run browser previews, web tests, organization deployments, and live verification in headless browsers or hidden tabs. Use the command line or CI where available.
+- Keep the owner's foreground windows and input available. Report progress, blockers, and results in chat. Request the owner's input when a required step needs manual control.
+
 ## Every release
 1. Change the files. Run `python3 release.py` (next version: 0.01, 0.02, ...). It rewrites version.js.
 2. Add a line under "Versions" below, then zip with one top folder carrying the number:
@@ -173,3 +178,4 @@ Layout rule added.
 - V-0.61: Age 3 Aquarium adds 18 fish with distinct bodies and fins. Red, green, and golden pellets stay visible when picked up. Each serving draws the free-swimming school to the chosen slot. Age 2 keeps its pond and controls.
 - V-0.64: The green field fills the space around the Age 3 tank. Interrupted updates offer a retry and keep the playable saved version available. The game also opens in browsers with offline setup disabled.
 - V-0.65: Age 3 Aquarium fills the play area with its own tank and uses the full width for swimming. Aqua Pool Ages 4 and 5 are blank. Back and Front visit each age in each book, and opening a cover starts at Age 2.
+- V-0.66: Free Age 3 fish follow a moving touch in a spaced school. Quick drops through different slots split the school so each group can eat at its slot.
