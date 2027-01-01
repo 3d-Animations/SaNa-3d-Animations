@@ -164,3 +164,9 @@ Layout rule added.
 - V-0.52: the Age 5 Bird-Bots yellow destination ring has a thinner outline and the same outer diameter.
 - V-0.53: all four bot age groups use the same thin yellow ring for manually chosen ground destinations, including landings.
 - V-0.54: Age 5 Bird-Bots show the thin yellow ring for tapped sky and grass destinations. The sky ring faces the player. Tapping a destination during Fly gives the player control.
+- V-0.55 preview: 3D Aqua Pool Age 3 opens a rectangular planted Guppy Aquarium with ten small animated fish. Age 2 keeps the original pond, its 23 swimmers and its background settings.
+- V-0.56 preview: Age 3 uses the approved wide acrylic aquarium artwork at its native proportions. Sixteen fish have distinct bodies and fins, and children can gather them with a tap or feed them through three slots. Age 2 keeps its pond and 23 swimmers.
+- V-0.57 preview: All three food containers sit immediately above their feeding slots on the aquarium lid, with room for the planter.
+- V-0.58 preview: The lid and feeding slots stay aligned on small screens when the top controls take more room.
+- V-0.59 preview: Age 3 uses one realistic acrylic tank image with three molded clear feeding stations. Carry a pinch of fine grains into an opening and watch them sink as the fish open their mouths to eat.
+- V-0.60: Publish the approved Age 3 Freshwater Aquarium with 16 fish, three full glass grain jars, and a lid with the light strip removed. Age 2 keeps the original pond and 23 swimmers.

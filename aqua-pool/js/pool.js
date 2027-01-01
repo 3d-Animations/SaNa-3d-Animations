@@ -4,7 +4,8 @@
 // Pinch a friend to change its size.
 (()=>{
 const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all places are measured on it
-const canvas = document.getElementById('pool-canvas');
+const canvas = document.getElementById('pool-canvas'), backdrop = document.getElementById('scene');
+let aquarium = document.body.dataset.aquaAge==='3';
 // A fixed canvas lets the shared controls mount before the Three.js scene is built.
 const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -19,11 +20,11 @@ const high = new T.DirectionalLight('#fff6df',0.14); high.position.set(160,320,1
 Object.assign(high.shadow.camera,{left:-800,right:800,top:800,bottom:-800,near:100,far:2000});
 high.shadow.mapSize.setScalar(Math.min(screen.width,screen.height)<700?1024:2048); high.shadow.radius = 4;
 const floor = new T.Mesh(new T.PlaneGeometry(1700,1700),new T.ShadowMaterial({color:'#06323a',opacity:0.34,depthWrite:false}));
-floor.position.z = -260; floor.receiveShadow = true; scene.add(floor);
+floor.position.z = -260; floor.receiveShadow = true; floor.visible = !aquarium; scene.add(floor);
 
 let pondReady = false;
 const water = new T.Mesh(new T.PlaneGeometry(IW,IH), new T.MeshBasicMaterial({color:'#4fb3bd'}));
-water.position.z = -400; scene.add(water);
+water.position.z = -400; water.visible = !aquarium; scene.add(water);
 function loadPondTexture(source) {
   new T.TextureLoader().load(source, texture => {
     texture.encoding = T.sRGBEncoding;
@@ -51,27 +52,41 @@ if (location.protocol === 'file:') {
 let turn = 0, seen = {w:IW,h:IH}, viewScale = 1, guardLayoutDirty = false;
 const bar = document.getElementById('top');
 function fit(){
-  const top = document.body.classList.contains('full') ? 0 : bar.offsetHeight, w = innerWidth, h = Math.max(100,innerHeight-top);
+  const full = document.body.classList.contains('full'), top = full ? 0 : bar.offsetHeight;
+  const footer = !full && aquarium ? document.querySelector('.three-footer')?.offsetHeight || 0 : 0;
+  const stageW = innerWidth, stageH = Math.max(100,innerHeight-top-footer);
+  backdrop.style.top = top+'px'; backdrop.style.bottom = footer+'px';
+  if(!aquarium) AquaTank.hide(backdrop);
+  const wet = aquarium ? AquaTank.layout(stageW,stageH,top,backdrop)
+    : {x:0,y:0,width:stageW,height:stageH};
+  const w = wet.width, h = wet.height;
   renderer.setSize(w,h);
-  const c = renderer.domElement; c.style.top = top+'px';
-  document.getElementById('scene').style.top = top+'px';
-  turn = h>w ? PI/2 : 0;
-  const pw = turn?IH:IW, ph = turn?IW:IH, k = Math.max(w/pw,h/ph), vw = w/k, vh = h/k;
+  Object.assign(canvas.style,{left:wet.x+'px',top:top+wet.y+'px',width:w+'px',height:h+'px'});
+  turn = !aquarium && h>w ? PI/2 : 0;
+  const pw = turn?IH:IW, ph = turn?IW:IH;
+  const k = aquarium ? Math.min(w/1350,h/500) : Math.max(w/pw,h/ph);
+  const vw = w/k, vh = h/k;
   camera.left = -vw/2; camera.right = vw/2; camera.top = vh/2; camera.bottom = -vh/2;
   camera.up.set(-Math.sin(turn),Math.cos(turn),0); camera.lookAt(0,0,0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   seen = turn ? {w:vh,h:vw} : {w:vw,h:vh};
   viewScale = k;
   guardLayoutDirty = true;
 }
-addEventListener('resize',fit); fit(); new ResizeObserver(fit).observe(bar);
+addEventListener('resize',fit); fit();
+const stageObserver = new ResizeObserver(fit);
+stageObserver.observe(bar);
+const footer = document.querySelector('.three-footer');
+if(footer) stageObserver.observe(footer);
 // where swimmers may go: inside the rocks, and on the screen
-const room = ()=>({x:Math.min(IW/2-120,seen.w/2-45), y:Math.min(IH/2-85,seen.h/2-45)});
+const room = ()=>aquarium ? {x:seen.w/2-112,y:seen.h/2-81}
+  : {x:Math.min(IW/2-120,seen.w/2-45),y:Math.min(IH/2-85,seen.h/2-45)};
 const inside = (x,y)=>{ const r = room(); return [Math.max(-r.x,Math.min(r.x,x)), Math.max(-r.y,Math.min(r.y,y))]; };
 const somewhere = ()=>{ const r = room(); return [(Math.random()*2-1)*r.x, (Math.random()*2-1)*r.y]; };
 // a place well away from where the finger was
 const away = (x,y)=>[1,2,3,4].map(somewhere).sort((a,b)=>Math.hypot(b[0]-x,b[1]-y)-Math.hypot(a[0]-x,a[1]-y))[0];
 // the shore: right out at the rocks, but still on the screen
-const shore = ()=>({x:Math.min(IW/2-55,seen.w/2-32), y:Math.min(IH/2-50,seen.h/2-32)});
+const shore = ()=>aquarium ? {x:seen.w/2-103,y:seen.h/2-68}
+  : {x:Math.min(IW/2-55,seen.w/2-32),y:Math.min(IH/2-50,seen.h/2-32)};
 const onShore = (x,y)=>{ const r = shore(); return [Math.max(-r.x,Math.min(r.x,x)), Math.max(-r.y,Math.min(r.y,y))]; };
 // straight away from a touched place until the shore is reached
 function outFrom(x,y,s){
@@ -93,27 +108,167 @@ const START = {arowana:[490,230,-0.55],koi:[635,165,-1.1],redkoi:[760,215,-2.4],
   flowerhorn:[450,510,0.15],angelfish:[865,345,-2.7],angelfish2:[945,395,-2.7],tetra:[252,305,-0.3],tetra2:[265,352,0],
   snake:[805,278,-2.7],frog:[190,166,-0.6],frog2:[1262,678,2.4],snail:[274,456,0.2],snail2:[96,683,0.3],
   starfish:[775,82,1.6],redstar:[1235,354,1.9],goldstar:[620,689,1.3],duck:[870,480,2.9],duckling1:[975,550,2.9],duckling2:[1048,520,2.9],turtle:[778,605,1.75],seahorse:[1100,350,PI]};
-const all = makeSwimmers();
-all.forEach((s,i)=>{
-  const [x,y,h] = START[s.name];
-  Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0, roll:0, spin3:0, layer:s.kind==='star'?-330+i*8:s.kind==='snail'?-250+i*8:-150+i*12});
-  [s.x,s.y] = onShore(s.x,s.y); s.to = [s.x,s.y];
-  scene.add(s.obj);
-  s.shade = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}));
-  s.shade.position.z = -390; scene.add(s.shade);
-  if (s.world) {
-    s.ringRadius = 105;
-  } else {
-    s.obj.rotation.order = 'ZXY';
-    const bounds = new T.Box3().setFromObject(s.obj);
-    const {x,y,z} = bounds.max;
-    s.ringRadius = Math.hypot(Math.max(x,-bounds.min.x),Math.max(y,-bounds.min.y),Math.max(z,-bounds.min.z))*1.08;
+function tankStart(i,count){
+  const cols = seen.w/seen.h>2.4 ? 4 : 3, rows = Math.ceil(count/cols);
+  const row = Math.floor(i/cols), col = i%cols;
+  const x = ((col+0.50+((row%2)-0.5)*0.35)/cols)*1.85-0.925;
+  const y = 0.88-((row+0.46+Math.sin(i*2.4)*0.13)/rows)*1.76;
+  const heading = (i+row)%2 ? PI+0.09 : -0.08;
+  return [x,y,heading];
+}
+const all = [], groups = new Map();
+let duckMum;
+function showSwimmers(){
+  if(!groups.has(aquarium)){
+    const group = makeSwimmers(aquarium);
+    group.forEach((s,i)=>{
+      s.layer = s.kind==='star'?-330+i*8:s.kind==='snail'?-250+i*8:-150+i*12;
+      s.shade = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}));
+      if(s.world) s.ringRadius = 105;
+      else {
+        s.obj.rotation.order = 'ZXY';
+        const bounds = new T.Box3().setFromObject(s.obj), {x,y,z} = bounds.max;
+        s.ringRadius = Math.hypot(Math.max(x,-bounds.min.x),Math.max(y,-bounds.min.y),Math.max(z,-bounds.min.z))*1.08;
+      }
+    });
+    groups.set(aquarium,group);
   }
-});
-const duckMum = all.find(s=>s.name==='duck');
+  all.push(...groups.get(aquarium));
+  all.forEach(s=>scene.add(s.obj,s.shade));
+  duckMum = all.find(s=>s.name==='duck');
+  makeSwimmers.setCount(all.length);
+  restart();
+}
 
 // rings on the water
 const rings = [];
+const grains = [], bubbles = [];
+const grainGeometry = new T.IcosahedronGeometry(1,0);
+const grainColours = ['#ffe1a0','#e9a467','#ffce85'].map(color=>new T.MeshBasicMaterial({color}));
+const bubbleShape = new T.RingGeometry(0.77,1,16);
+const bubbleSurface = new T.MeshBasicMaterial({color:'#9ce2f1',transparent:true,opacity:0.48,depthWrite:false});
+const sand = (() => {
+  const image = document.createElement('canvas'); image.width = 320; image.height = 35;
+  const g = image.getContext('2d'), shade = g.createLinearGradient(0,0,0,image.height);
+  shade.addColorStop(0,'#e8cc9500'); shade.addColorStop(0.34,'#d7b57dd0'); shade.addColorStop(1,'#be9b68d9');
+  g.fillStyle = shade; g.fillRect(0,0,image.width,image.height);
+  let seed = 41;
+  const random = ()=> (seed=(seed*48271)%2147483647)/2147483647;
+  for(let i=0;i<1400;i++){
+    const x=random()*320, y=random()*30+5;
+    g.fillStyle = ['#f4dcb688','#a9875b78','#eed0a090','#fff2cbb0'][i%4];
+    g.fillRect(x,y,1+random()*2,1+random());
+  }
+  const fade = g.createLinearGradient(0,0,image.width,0);
+  fade.addColorStop(0,'#ffffff00'); fade.addColorStop(0.13,'#fff');
+  fade.addColorStop(0.87,'#fff'); fade.addColorStop(1,'#ffffff00');
+  g.globalCompositeOperation = 'destination-in'; g.fillStyle = fade; g.fillRect(0,0,320,35);
+  const map = new T.CanvasTexture(image); map.encoding = T.sRGBEncoding;
+  const mesh = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+  mesh.visible = false; scene.add(mesh); return mesh;
+})();
+let nextBubble = 0, eaten = 0;
+function removeGrain(index){
+  const [grain] = grains.splice(index,1); scene.remove(grain.mesh);
+}
+function clearFeeding(){
+  for(let i=grains.length-1;i>=0;i--) removeGrain(i);
+  all.forEach(s=>{ s.food = null; s.bite = null; s.mouthOpen = 0; });
+  eaten = 0;
+  AquaTank.reset();
+}
+function feedAt(clientX,index){
+  if(!aquarium) return;
+  const [x] = toPool({clientX,clientY:box().top});
+  if(grains.length>=40) removeGrain(0);
+  const mesh = new T.Mesh(grainGeometry,grainColours[index%grainColours.length]);
+  mesh.position.set(x,seen.h/2-2,94+index);
+  const radius = 1.15+index%3*0.16;
+  mesh.scale.set(radius,radius*0.78,radius*0.86);
+  scene.add(mesh);
+  grains.push({mesh,age:0,fall:46+index%5*10,phase:index*2.1,eater:null});
+  if(index===0) bloop();
+}
+const tankHeading = h=>Math.atan2(Math.sin(h)*0.55,Math.cos(h));
+function updateFeeding(dt){
+  for(let i=grains.length-1;i>=0;i--){
+    const g=grains[i], p=g.mesh.position;
+    g.age+=dt;
+    if(!g.eater){
+      p.y-=g.fall*dt;
+      p.x+=Math.sin(g.phase+g.age*3)*dt*13;
+    }
+    g.mesh.rotation.z+=dt*(1+g.phase*0.15);
+    if(p.y < -seen.h/2+14 || g.age>10) removeGrain(i);
+  }
+  all.forEach(s=>{
+    s.food = null;
+    s.mouthOpen = 0;
+    if(s.finger || s.guard){
+      if(s.bite) s.bite.grain.eater = null;
+      s.bite = null;
+      return;
+    }
+    const heading = tankHeading(s.h), nx = Math.cos(heading), ny = Math.sin(heading);
+    const mouthX = s.x+nx*s.mouthReach*s.size, mouthY = s.y+ny*s.mouthReach*s.size;
+    if(s.bite){
+      const bite = s.bite;
+      bite.time += dt;
+      const opening = Math.min(bite.time/0.12,1,(0.34-bite.time)/0.13);
+      s.mouthOpen = Math.max(0,opening);
+      const i = grains.indexOf(bite.grain);
+      if(i>=0 && bite.time>=0.08){
+        const pellet = bite.grain.mesh.position, suction = Math.min(1,dt*18);
+        pellet.x += (mouthX-pellet.x)*suction;
+        pellet.y += (mouthY-pellet.y)*suction;
+        if(bite.time>=0.16 && Math.hypot(pellet.x-mouthX,pellet.y-mouthY)<5){
+          ripple(mouthX,mouthY,0.10);
+          removeGrain(i); eaten++;
+        }
+      }
+      if(bite.time>=0.34){ bite.grain.eater = null; s.bite = null; }
+      return;
+    }
+    let nearest = null, distance = Infinity;
+    for(const grain of grains){
+      if(grain.eater) continue;
+      const p = grain.mesh.position, d = Math.hypot(p.x-mouthX,p.y-mouthY);
+      if(d<distance){ nearest = grain; distance = d; }
+    }
+    if(!nearest) return;
+    const pellet = nearest.mesh.position;
+    if(distance<16+s.size*4 && (pellet.x-s.x)*nx+(pellet.y-s.y)*ny>0){
+      nearest.eater = s;
+      s.bite = {grain:nearest,time:0};
+    }else s.food = pellet;
+  });
+}
+function updateTankWater(dt){
+  sand.visible = aquarium;
+  if(!aquarium) return;
+  sand.position.set(0,-seen.h/2+19,-325);
+  sand.scale.set(seen.w*0.56,32,1);
+  nextBubble-=dt;
+  if(nextBubble<=0){
+    const side = Math.random()<0.5 ? -1 : 1;
+    const mesh = new T.Mesh(bubbleShape,bubbleSurface);
+    mesh.position.set(side*seen.w*0.24+(Math.random()-0.5)*30,-seen.h/2+28,-285);
+    mesh.scale.setScalar(3+Math.random()*5);
+    scene.add(mesh);
+    bubbles.push({mesh,speed:63+Math.random()*62,phase:Math.random()*6});
+    nextBubble=0.16+Math.random()*0.26;
+  }
+  for(let i=bubbles.length-1;i>=0;i--){
+    const b=bubbles[i], p=b.mesh.position;
+    p.y+=b.speed*dt;
+    p.x+=Math.sin(p.y*0.03+b.phase)*dt*13;
+    if(p.y>seen.h/2-10){scene.remove(b.mesh);bubbles.splice(i,1);}
+  }
+}
+function disposeRipple(ring){
+  scene.remove(ring.m);
+  ring.m.geometry.dispose(); ring.m.material.dispose();
+}
 function ripple(x,y,big=1){
   const m = new T.Mesh(new T.RingGeometry(0.9,1,48),new T.MeshBasicMaterial({color:'#eafeff',transparent:true,depthWrite:false}));
   m.position.set(x,y,250); scene.add(m); rings.push({m,age:0,big});
@@ -167,7 +322,7 @@ guardRay.ray.direction.set(0,0,-1);
 
 function guardArea() {
   const footer = document.querySelector('.three-footer');
-  const obscured = document.body.classList.contains('full') ? 0 : (footer?.offsetHeight || 0)/viewScale;
+  const obscured = aquarium || document.body.classList.contains('full') ? 0 : (footer?.offsetHeight || 0)/viewScale;
   return {
     left:-seen.w/2+5, right:seen.w/2-5-(turn ? obscured : 0),
     bottom:-seen.h/2+5+(turn ? 0 : obscured), top:seen.h/2-5
@@ -324,11 +479,12 @@ function touched(x,y){ // the swimmer under this place, the topmost first
   }
   return null;
 }
-let gatherNext = false; // the first touch on water sends them away, the next calls them, turn by turn
+let gatherNext = false; // the pond alternates between scattering and gathering
+let lastWaterTap = null;
 // a ring of places round the finger, so everyone can be seen
 function gather(f){
   all.filter(o=>!o.finger && !o.guard).forEach((o,k)=>{
-    const a = k*2.4, r = 60+Math.sqrt(k)*55;
+    const a = k*2.4, r = aquarium ? 43+Math.sqrt(k)*28 : 60+Math.sqrt(k)*55;
     o.flee = {to:inside(f.x+Math.cos(a)*r*1.15, f.y+Math.sin(a)*r*0.9), at:[f.x,f.y], finger:f, time:0, stay:3+Math.random()*1.5}; o.hop = 0;
   });
 }
@@ -358,7 +514,14 @@ function press(id,x,y){
   fingers.set(id,f);
   if(s){ s.finger = f; s.flee = null; s.dart = 0; s.hop = 0; hello(s); ripple(s.x,s.y,0.7); return; }
   ripple(x,y,1.6); ripple(x,y,2.6);
-  f.gather = gatherNext; gatherNext = !gatherNext;
+  if(aquarium && id!=='demo'){
+    const doubleTap = lastWaterTap && f.at-lastWaterTap.at<360 &&
+      Math.hypot(x-lastWaterTap.x,y-lastWaterTap.y)<76;
+    lastWaterTap = doubleTap ? null : {x,y,at:f.at};
+    f.gather = !doubleTap;
+  }else{
+    f.gather = gatherNext; gatherNext = !gatherNext;
+  }
   if(f.gather){ bloop(); gather(f); return; }
   splash();
   all.forEach(o=>{ if(!o.finger && !o.guard){ o.flee = {to:outFrom(x,y,o), time:0, stay:1+Math.random()*1.2}; o.hop = 0; } });
@@ -409,7 +572,8 @@ function hopAbout(s,dt){
 }
 function move(s,dt){
   let goal = s.to, fast = 70*s.speed, look = null;
-  if(s.finger){ goal = [s.finger.x,s.finger.y]; fast = 620; look = goal; }
+  if(s.finger){ goal = aquarium ? onShore(s.finger.x,s.finger.y) : [s.finger.x,s.finger.y]; fast = 620; look = goal; }
+  else if(s.food){ goal = [s.food.x,s.food.y]; fast = 340; look = goal; }
   else if(s.flee){ // to the shore or to the finger, a little wait there, then back to its own ways
     goal = s.flee.to; fast = 430; s.flee.time += dt; look = s.flee.at || null;
     const held = s.flee.finger && !s.flee.finger.up; // waits as long as the child holds
@@ -421,7 +585,7 @@ function move(s,dt){
       const n = s.name.endsWith('1')?1:2; goal = s.to = inside(duckMum.x-Math.cos(duckMum.h)*95*n, duckMum.y-Math.sin(duckMum.h)*95*n); s.rest = 1.2; }
     else { s.to = somewhere(); s.rest = s.kind ? 9+Math.random()*14 : 4+Math.random()*7; goal = s.to; } }
   s.rest -= dt;
-  const busy = s.finger || s.flee || s.dart>0;
+  const busy = s.finger || s.food || s.flee || s.dart>0;
   const dx = goal[0]-s.x, dy = goal[1]-s.y, far = Math.hypot(dx,dy);
   const want = Math.min(fast, far*(s.finger?6:2.6)); s.v += (want-s.v)*Math.min(1,dt*(busy?7:2));
   let face = null;
@@ -467,6 +631,8 @@ function show3d(s){
   if(g) s.obj.quaternion.premultiply(g.q);
 }
 function update(dt){
+  updateTankWater(dt);
+  if(aquarium) updateFeeding(dt*pace);
   const guarded = all.filter(s=>s.guard);
   if (guardLayoutDirty) {
     arrangeRings(guarded.sort((a,b)=>b.ringRadius*b.size-a.ringRadius*a.size));
@@ -488,6 +654,7 @@ function update(dt){
       if(s.x!==bx || s.y!==by){ const [gx,gy] = s.to; const side = (s.x-bx)*(gy-by)-(s.y-by)*(gx-bx)>0 ? -1 : 1, n = Math.hypot(s.x-bx,s.y-by)||1, step = 70*s.speed*d;
         s.x -= (s.y-by)/n*step*side; s.y += (s.x-bx)/n*step*side; keepOut(s,room2(s),s); } }
     else if(!s.guard) keepOut(s,40,s);
+    if(aquarium && !s.guard) [s.x,s.y] = onShore(s.x,s.y);
     // a friend that is turning over is lifted above the others, so it is seen whole
     const swim = s.guard ? 0.04 : Math.min(1,s.v/260), z = s.guard ? 260+i : s.finger||s.roll||s.spin3 ? 220 : s.floats ? 120+i : s.layer;
     if (s.world) {
@@ -504,19 +671,23 @@ function update(dt){
       s.animate(s.guard?.finger ? 0 : d,swim,s);
       if(s.kind==='star'){ s.spin = (s.spin??s.h)+(s.guard?0:d*(0.08+swim*1.5)); s.obj.rotation.set(0,0,s.spin); }
       else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-size:size; }
-      else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn), 0, s.h); // lean, so the back is up on the screen
+      else {
+        // A shallow heading in the front-view tank keeps the guppies' fan tails visible.
+        const h = aquarium ? tankHeading(s.h) : s.h;
+        s.obj.rotation.set(-s.tilt*Math.cos(h-turn),0,h);
+      }
       show3d(s);
     }
-    if(s.real) s.shade.visible = false;
+    s.shade.visible = !aquarium && !s.real;
     const off = s.floats ? 34 : 55;
     s.shade.position.set(s.x-off*0.45+Math.sin(turn)*off*0.5, s.y-off, -390+i*0.1);
     s.shade.scale.set(s.len*size*(s.world?0.6:1.05), Math.max(s.len*0.34,s.wide*2)*size, 1); s.shade.rotation.z = s.upright?0:s.h;
   });
   // hint rings in the middle of the pool while no one is touching
-  idle -= dt; if(idle<=0 && !fingers.size){ ripple(0,0,1); idle = 2.2; }
+  idle -= dt; if(!aquarium && idle<=0 && !fingers.size){ ripple(0,0,1); idle = 2.2; }
   for(let i=rings.length-1;i>=0;i--){ const r = rings[i]; r.age += dt*Math.min(1,pace);
     const k = r.age/1.4; r.m.scale.setScalar(12+k*110*r.big); r.m.material.opacity = 0.7*(1-k);
-    if(k>=1){ scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); rings.splice(i,1); } }
+    if(k>=1){ disposeRipple(r); rings.splice(i,1); } }
 }
 function frame(now){
   update(Math.min(0.05,(now-last)/1000)); last = now;
@@ -527,14 +698,34 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
 // New: everyone back to the starting places
 function restart(){
-  fingers.clear(); gatherNext = false; all.forEach(dropRing);
-  all.forEach(s=>{ const [x,y,h] = START[s.name]; Object.assign(s,{x:x-IW/2, y:IH/2-y, h, v:0, size:1, rest:1+Math.random()*3, dart:0, finger:null, flee:null, hop:0, roll:0, spin3:0, turning:false});
-    [s.x,s.y] = onShore(s.x,s.y); s.to = [s.x,s.y]; });
+  fingers.clear(); gatherNext = false; lastWaterTap = null; all.forEach(dropRing);
+  if(aquarium) clearFeeding();
+  const area = room();
+  all.forEach((s,i)=>{
+    const [x,y,h] = aquarium ? tankStart(i,all.length) : START[s.name];
+    s.h = h;
+    [s.x,s.y] = onShore(aquarium ? x*area.x : x-IW/2,aquarium ? y*area.y : IH/2-y);
+    Object.assign(s,{v:0,size:1,rest:1+Math.random()*3,dart:0,finger:null,flee:null,hop:0,roll:0,spin3:0,turning:false});
+    s.to = aquarium ? inside(s.x+Math.cos(h)*64,s.y+Math.sin(h)*40) : [s.x,s.y];
+  });
 }
-window.pool = {showPond:on=>{ water.visible = on; },all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,addRing,dropRing,ringAll,
+function setAquarium(on){
+  if(on===aquarium) return;
+  fingers.clear(); clearFeeding();
+  bubbles.splice(0).forEach(b=>scene.remove(b.mesh));
+  all.splice(0).forEach(s=>{ dropRing(s); s.finger = null; scene.remove(s.obj,s.shade); });
+  rings.splice(0).forEach(disposeRipple);
+  aquarium = on;
+  floor.visible = !on;
+  fit(); showSwimmers();
+}
+showSwimmers();
+requestAnimationFrame(frame);
+window.pool = {showPond:on=>{ water.visible = on && !aquarium; },setAquarium,get aquarium(){ return aquarium; },
+  all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,addRing,dropRing,ringAll,
+  feedAt, get foodCount(){return grains.length;}, get eaten(){return eaten;},
   get ringOn(){ return ringOn; }, set ringOn(v){ ringOn = v; if(!v){ fingers.clear(); all.forEach(s=>{ s.finger = null; dropRing(s); }); } },
   get gatherNext(){ return gatherNext; }, set gatherNext(v){ gatherNext = v; },
   get pace(){ return pace; }, set pace(v){ pace = v; },

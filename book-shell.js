@@ -76,17 +76,20 @@
     let saved;
     try { saved = localStorage.getItem('sana3dAge'); } catch {}
     const selected = ageOptions.some(button=>button.dataset.age===saved) ? saved : '5';
-    if (robot) {
-      const room = {'3':'Dino Robots','4':'Space Rovers','5':'Bird-Bots'}[selected];
-      title.textContent = room || game;
-      document.title = room || originalPageTitle;
-    }
+    const room = robot ? {'3':'Dino Robots','4':'Space Rovers','5':'Bird-Bots'}[selected]
+      : selected==='3' ? 'Freshwater Aquarium' : null;
+    title.textContent = room || game;
+    document.title = room || originalPageTitle;
     for (const button of ageOptions) {
       const active = button.dataset.age === selected;
       button.setAttribute('aria-checked',String(active));
       button.tabIndex = active ? 0 : -1;
     }
     if (friends) friends.dispatchEvent(new CustomEvent('robot-age-change',{detail:selected}));
+    else {
+      document.body.dataset.aquaAge = selected;
+      document.dispatchEvent(new CustomEvent('aqua-age-change',{detail:selected}));
+    }
   }
   function pickAge(button) {
     if (button.getAttribute('aria-checked') === 'true') return;
@@ -390,17 +393,22 @@
   async function snapshot() {
     await new Promise(resolve => requestAnimationFrame(resolve));
     const image = document.createElement('canvas');
-    image.width = canvas.width;
-    image.height = canvas.height;
-    const painter = image.getContext('2d');
-    painter.fillStyle = robot ? '#a8cbd9' : '#4f9da7';
-    painter.fillRect(0, 0, image.width, image.height);
     const background = robot ? document.body : find('scene');
-    const css = getComputedStyle(background).backgroundImage;
-    const url = css.match(/^url\(["']?(.*?)["']?\)$/);
+    const tank = !robot && window.pool?.aquarium;
+    const sceneBox = tank ? background.getBoundingClientRect() : null;
+    const waterBox = tank ? canvas.getBoundingClientRect() : null;
+    const density = tank ? canvas.width / waterBox.width : 1;
+    image.width = tank ? Math.round(sceneBox.width * density) : canvas.width;
+    image.height = tank ? Math.round(sceneBox.height * density) : canvas.height;
+    const painter = image.getContext('2d');
+    const style = getComputedStyle(background);
+    painter.fillStyle = tank ? '#d9e1d9' : robot ? '#a8cbd9' : '#4f9da7';
+    painter.fillRect(0, 0, image.width, image.height);
+    const url = style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/);
     if (!background.hidden && url) {
       const backdrop = new Image();
       backdrop.src = url[1];
+      if (tank && !backdrop.complete) await backdrop.decode().catch(()=>{});
       if (backdrop.complete && backdrop.naturalWidth) {
         const scale = Math.max(image.width / backdrop.naturalWidth, image.height / backdrop.naturalHeight);
         const width = backdrop.naturalWidth * scale;
@@ -408,7 +416,15 @@
         painter.drawImage(backdrop, (image.width - width) / 2, (image.height - height) / 2, width, height);
       }
     }
-    painter.drawImage(canvas, 0, 0);
+    if (tank) {
+      const photo = find('aqua-tank-art');
+      if (!photo.complete) await photo.decode().catch(()=>{});
+      if (photo.naturalWidth) {
+        const rect = photo.getBoundingClientRect();
+        painter.drawImage(photo,(rect.left-sceneBox.left)*density,(rect.top-sceneBox.top)*density,rect.width*density,rect.height*density);
+      }
+      painter.drawImage(canvas,(waterBox.left-sceneBox.left)*density,(waterBox.top-sceneBox.top)*density);
+    } else painter.drawImage(canvas, 0, 0);
     return image.toDataURL('image/png');
   }
 

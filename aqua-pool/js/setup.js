@@ -1,6 +1,9 @@
 // The common book settings in the top bar: background, menus, full screen, tips, demo, new, speed, sound.
 (()=>{
-const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span'), allTips = words.textContent;
+const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span');
+const pondTips = words.textContent;
+const aquariumTips = '🐠 Tap the water to gather fish. Touch a clear jar and slide a pinch of grains into an opening.';
+const tips = ()=>pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
 
@@ -10,6 +13,8 @@ const drop = (btn,list,open)=>{ $(list).hidden = !open; $(btn).setAttribute('ari
 const closeMenus = ()=>MENUS.forEach(([b,l])=>drop(b,l,false));
 MENUS.forEach(([btn,list])=>$(btn).onclick = ()=>{ const open = $(list).hidden; closeMenus(); drop(btn,list,open); });
 document.querySelector('canvas').addEventListener('pointerdown',closeMenus);
+document.getElementById('aqua-food').addEventListener('pointerdown',closeMenus);
+AquaTank.bind(pool.feedAt);
 
 // sound: music and water sounds
 function soundButtons(){
@@ -45,9 +50,10 @@ $('new').onclick = ()=>{ closeMenus(); pool.restart(); };
 // Demo: a finger shows each touch. Any real touch ends it
 const finger = document.createElement('div'); finger.id = 'finger'; finger.textContent = '\u{1F446}'; finger.hidden = true; document.body.append(finger);
 let demo = null;
-const point = ([x,y])=>{ finger.hidden = false; const [a,b] = pool.toScreen({x,y}); finger.style.left = a+'px'; finger.style.top = b+'px'; };
+const showFinger = (x,y)=>{ finger.hidden = false; finger.style.left = x+'px'; finger.style.top = y+'px'; };
+const point = ([x,y])=>showFinger(...pool.toScreen({x,y}));
 const clear = ()=>{ for(let r=0;r<400;r+=20) for(let k=0;k<12;k++){ const x = Math.cos(k)*r, y = Math.sin(k)*r; if(!pool.touched(x,y)) return [x,y]; } return [0,0]; };
-const friend = name=>pool.all.find(s=>s.name===name);
+const friend = name=>pool.all.find(s=>s.name===name) || pool.all[0];
 const tap = gather=>({start(d){ pool.gatherNext = gather; d.at = clear(); pool.press('demo',...d.at); },
   run(d,k){ point(d.at); if(k>0.2){ pool.release('demo'); finger.hidden = k>0.35; } }});
 const STEPS = [
@@ -60,17 +66,45 @@ const STEPS = [
     { start(d){ const s = friend('goldfish'); d.s = s; pool.press('demo',s.x,s.y); pool.press('demo2',s.x+25,s.y); },
       run(d,k){ pool.slide('demo2',d.s.x+25+90*Math.sin(Math.min(1,k*1.2)*Math.PI),d.s.y); point([d.s.x,d.s.y]); if(k>=1){ pool.release('demo2'); pool.release('demo'); d.s.size = 1; } }}],
 ];
+const AQUARIUM_STEPS = [
+  STEPS[0],
+  ['Tap the water to gather the fish',4,tap(true)],
+  ['Double-tap the water to send fish toward the edges',4,tap(false)],
+  STEPS[3],
+  ['Pick up a pinch of grains and drop them into an opening',5,{
+    start(d){
+      const middle = e=>{ const b=e.getBoundingClientRect();return [b.left+b.width/2,b.top+b.height/2]; };
+      d.start = middle(document.querySelectorAll('.food-box')[1]);
+      d.end = middle(document.querySelectorAll('.food-slot')[1]);
+      d.fed = false;
+    },
+    run(d,k){
+      const t = Math.min(k*2,1);
+      const x = d.start[0]+(d.end[0]-d.start[0])*t;
+      const y = d.start[1]+(d.end[1]-d.start[1])*t;
+      showFinger(x,y);
+      if(t<1) AquaTank.showPinch({x,y});
+      if(t===1 && !d.fed){ AquaTank.hidePinch(); AquaTank.demoDrop(); d.fed=true; }
+      if(k>0.59) finger.hidden=true;
+    },
+  }],
+];
+const demoSteps = ()=>pool.aquarium ? AQUARIUM_STEPS : STEPS;
 function stopDemo(){
   if(!demo) return;
   cancelAnimationFrame(demo.frame); demo = null;
   pool.release('demo2'); pool.release('demo'); pool.gatherNext = false; friend('goldfish').size = 1;
-  finger.hidden = true; words.textContent = allTips; say.classList.remove('demoing');
+  finger.hidden = true; AquaTank.hidePinch(); words.textContent = tips(); say.classList.remove('demoing');
   $('demo').setAttribute('aria-pressed',false); $('demo').querySelector('b').textContent = 'Demo';
 }
-function step(n){ if(n>=STEPS.length){ stopDemo(); return; } demo.n = n; demo.time = 0; words.textContent = STEPS[n][0]; STEPS[n][2].start(demo); }
+function step(n){
+  const steps = demoSteps();
+  if(n>=steps.length){ stopDemo(); return; }
+  demo.n = n; demo.time = 0; words.textContent = steps[n][0]; steps[n][2].start(demo);
+}
 function play(now){
   if(!demo) return;
-  const [,seconds,act] = STEPS[demo.n];
+  const [,seconds,act] = demoSteps()[demo.n];
   demo.time += Math.min(0.1,Math.max(0,(now-demo.last)/1000)); demo.last = now;
   act.run(demo,Math.min(1,demo.time/seconds));
   if(demo.time>=seconds) step(demo.n+1);
@@ -86,12 +120,16 @@ document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stop
 
 // background: the pond, a scene from the books, or the child's own picture (kept in the app for every book)
 const SCENES = {pondbg:null, meadow:'../giant-robot/assets/meadow.webp', house:'../giant-robot/assets/background.png', space:'../assets/space-sky.jpg'};
-function show(src){ // null: the pool itself
-  $('scene').hidden = !src; if(src) $('scene').style.backgroundImage = `url("${src}")`;
+function show(src){
+  const scene = $('scene');
+  scene.hidden = !src && !pool.aquarium;
+  scene.style.backgroundImage = src ? 'url('+JSON.stringify(src)+')' : '';
   pool.showPond(!src);
+  if(pool.aquarium) pool.fit();
 }
 function scenePick(name){ show(SCENES[name]); Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name)); }
 let pictures = [], chosen = null;
+const sceneKey = ()=>pool.aquarium ? 'aquaAquariumScene' : 'aquaScene';
 const vault = new Promise(done=>{
   try{
     const open = indexedDB.open('sana-pictures',1);
@@ -107,7 +145,7 @@ async function store(mode,work){
   });
 }
 const mark = ()=>document.querySelectorAll('#mine .pic').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.id===chosen));
-function usePicture(p){ chosen = p.id; show(p.src); Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',false)); mark(); keep('aquaScene','pic:'+p.id); }
+function usePicture(p){ chosen = p.id; show(p.src); Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',false)); mark(); keep(sceneKey(),'pic:'+p.id); }
 function listPictures(){
   $('mine').textContent = '';
   pictures.forEach((p,n)=>{
@@ -120,7 +158,7 @@ function listPictures(){
       if(!confirm('Delete this picture?')) return;
       await store('readwrite',s=>s.delete(p.id));
       pictures = pictures.filter(o=>o!==p); listPictures();
-      if(chosen===p.id){ chosen = null; scenePick('pondbg'); keep('aquaScene','pondbg'); }
+      if(chosen===p.id){ chosen = null; scenePick('pondbg'); keep(sceneKey(),'pondbg'); }
     };
     item.append(pick,bin); $('mine').append(item);
   });
@@ -143,13 +181,32 @@ $('file').onchange = e=>{
   };
   r.readAsDataURL(f); e.target.value = '';
 };
-Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep('aquaScene',n); closeMenus(); });
-const kept = read('aquaScene');
-scenePick(kept in SCENES ? kept : 'pondbg');
+Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep(sceneKey(),n); closeMenus(); });
+function restoreScene(){
+  const kept = read(sceneKey()), p = pictures.find(o=>'pic:'+o.id===kept);
+  if(p) usePicture(p);
+  else { chosen = null; scenePick(kept in SCENES ? kept : 'pondbg'); mark(); }
+}
+function paintRoom(){
+  const aquarium = pool.aquarium;
+  words.textContent = tips();
+  $('pondbg').textContent = aquarium ? '🌿 Aquarium' : '💧 Pond';
+  $('aqua-water-tap').textContent = aquarium ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends go to the shore';
+  $('aqua-water-repeat').textContent = aquarium ? '💧 Double-tap to send the fish to the edges. Hold and slide to lead them' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
+  $('aqua-food-help').hidden = !aquarium;
+  restoreScene();
+}
+document.addEventListener('aqua-age-change',e=>{
+  const aquarium = e.detail==='3';
+  if(pool.aquarium===aquarium) return;
+  stopDemo(); closeMenus(); setRing(false);
+  pool.setAquarium(aquarium);
+  paintRoom();
+});
+paintRoom();
 (async()=>{
   pictures = await store('readonly',s=>s.getAll()) || [];
   listPictures();
-  const p = pictures.find(o=>'pic:'+o.id===kept);
-  if(p) usePicture(p);
+  restoreScene();
 })();
 })();
