@@ -719,12 +719,14 @@ function rollToGoal(a,dt){
 }
 function flyPose(a,dt,airborne){
   a.stride += dt*(airborne ? 11*a.flight.beat : 7)*(a.speed/MEDIUM);
-  const beat = Math.sin(a.stride), swing = Math.sin(a.stride*0.64);
+  const walkPhase = a.stride*0.64;
+  const beat = Math.sin(a.stride), swing = Math.sin(walkPhase);
   a.inner.rotation.x = airborne ? 0.12+swing*0.09 : 0;
   a.limbs.forEach(l=>{
     const {limb,side} = l.userData;
-    if(limb==='wing') l.rotation.set(0,0,airborne ? side*beat*0.85 : 0);
-    if(limb==='wing-tip') l.rotation.z = airborne ? side*Math.sin(a.stride-0.64)*0.44 : 0;
+    // Both wings rotate around local Z. The same roll lifts one wing and lowers the other.
+    if(limb==='wing') l.rotation.set(0,0,airborne ? side*beat*0.85 : swing*0.48-side*0.10);
+    if(limb==='wing-tip') l.rotation.z = airborne ? side*Math.sin(a.stride-0.64)*0.44 : Math.sin(walkPhase-0.55)*0.30-side*0.08;
     if(limb==='tail') l.rotation.x = airborne ? -swing*0.21 : 0;
     if(limb==='leg') l.rotation.x = airborne ? 0.36 : side*swing*0.34;
     if(limb==='knee') l.rotation.x = airborne ? 0.43+0.14*beat : Math.max(0,side*swing)*0.45;
