@@ -160,3 +160,4 @@ Layout rule added.
 - V-0.48: the group button says All Robots in Age 2, All Dino-Bots in Age 3, and All Rowers in Age 4.
 - V-0.49: Age 5 Bird-Bots has 14 articulated birds. Tap the sky to fly or the grass to perch, use Fly for one bird or the flock, and Land to bring them down. Pose each bird by sliding its wings, wing tips, head, beak, legs, articulated knees or tail. Long-legged birds crouch more deeply.
 - V-0.50: Age 5 Bird-Bots alternate their wings up and down as they walk on the ground, with a delayed swing at the wing tips.
+- V-0.51: Age 5 Bird-Bots show the same yellow destination ring as the other rooms when a child taps the grass or uses Land. The ring disappears on arrival or when the move is stopped.
