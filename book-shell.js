@@ -34,7 +34,7 @@
   const live = top.querySelector('.livev');
   const demo = find('demo');
   const nativeToolbar = find('tools');
-  const playTools = robot ? [...nativeToolbar.children].filter(item=>!item.contains(sound)) : [find('pace'),find('ring'),find('ring-all')];
+  const playTools = robot ? [...nativeToolbar.children].filter(item=>!item.contains(sound)) : [find('pace')];
   const all = find('all');
   for (const control of top.querySelectorAll('[style]')) control.style.removeProperty('order');
   home.classList.add('three-home');
@@ -75,7 +75,7 @@
   });
   function paintAge(selected) {
     const room = robot ? {'3':'Dino Robots','4':'Space Rovers','5':'Bird-Bots'}[selected]
-      : {'3':'Aquarium','4':'Big Swimmers'}[selected];
+      : {'3':'Aquarium','4':'Big Swimmers','5':'Coral Reef'}[selected];
     title.textContent = room || game;
     document.title = room || originalPageTitle;
     for (const button of ageOptions) {
@@ -86,7 +86,6 @@
     if (friends) friends.dispatchEvent(new CustomEvent('robot-age-change',{detail:selected}));
     else {
       document.body.dataset.aquaAge = selected;
-      document.body.classList.toggle('aqua-empty',selected==='5');
       document.dispatchEvent(new CustomEvent('aqua-age-change',{detail:selected}));
     }
   }
