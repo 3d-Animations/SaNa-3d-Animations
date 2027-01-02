@@ -924,8 +924,9 @@ const tankPose = new T.Matrix4(), tankDepth = Math.sqrt(1-TANK_RISE*TANK_RISE);
 function faceInTank(s){
   const rise = Math.sin(s.h);
   tankForward.set(Math.cos(s.h),rise*TANK_RISE,rise*tankDepth);
-  // Keep the dorsal side up as the nose turns toward or away from the glass.
-  tankUp.set(0,1,0).addScaledVector(tankForward,-tankForward.y).normalize();
+  // Show a little of the lower flank while keeping the dorsal side up.
+  tankUp.set(0,1,-0.26);
+  tankUp.addScaledVector(tankForward,-tankUp.dot(tankForward)).normalize();
   tankSide.crossVectors(tankUp,tankForward);
   s.obj.quaternion.setFromRotationMatrix(tankPose.makeBasis(tankForward,tankSide,tankUp));
 }
