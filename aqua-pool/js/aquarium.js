@@ -120,6 +120,7 @@ const AquaTank = (() => {
     boxes.forEach(b=>b.setAttribute('aria-pressed',String(b===box)));
     slots.forEach(slot=>slot.classList.toggle('ready',Boolean(box)));
     if(!box){ ghost.hidden = true; return; }
+    if(live) box.querySelector('.jar-swimmers').getAnimations().forEach(animation=>animation.cancel());
     ghost.dataset.food = boxes.indexOf(box);
     const b = box.getBoundingClientRect();
     showPinch({x:b.left+b.width/2,y:b.top+b.height*0.24});
@@ -138,6 +139,9 @@ const AquaTank = (() => {
   }
   function reset(){
     done(); select(null); status.textContent = '';
+    for(const jar of board.querySelectorAll('.jar-swimmers')){
+      jar.getAnimations().forEach(animation=>animation.cancel());
+    }
     for(const [grain,animation] of falling){
       animation.cancel();
       grain.remove();
@@ -185,8 +189,14 @@ const AquaTank = (() => {
         grain.remove();
       });
     });
-    status.textContent = live ? 'Dropped '+foodNames[food]+' into the tank.' : 'Grains dropped through slot '+(i+1)+'.';
     select(null);
+    if(live){
+      const jar = boxes[food].querySelector('.jar-swimmers');
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        jar.animate([{opacity:0,translate:'0 17%'},{opacity:1,translate:'0 0'}],{duration:420,easing:'ease-out'});
+      }
+      status.textContent = 'Dropped '+foodNames[food]+' into the tank. The jar refilled.';
+    }else status.textContent = 'Grains dropped through slot '+(i+1)+'.';
   }
   pinch.forEach(([x,y])=>{
     const grain = document.createElement('span');
