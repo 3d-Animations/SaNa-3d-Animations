@@ -655,7 +655,6 @@ function snake(){
         trail[0].x = x; trail[0].y = y;
         for(let i=1;i<=N;i++){ const a = trail[i-1], b = trail[i] || (trail[i] = {x:a.x,y:a.y}), dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy)||1; b.x = a.x+dx/d*gap; b.y = a.y+dy/d*gap; }
         trail.length = N+1;
-        if(this.avoid) trail.forEach(p=>this.avoid(p));
         line = trail.map((p,i)=>{ const q = trail[Math.max(0,i-1)], r = trail[Math.min(N,i+1)], d = Math.hypot(r.x-q.x,r.y-q.y)||1, w = Math.sin(t-i*0.19)*Math.min(1,i/17)*20*scale;
           return {x:p.x-(r.y-q.y)/d*w, y:p.y+(r.x-q.x)/d*w}; });
       }
@@ -1417,22 +1416,31 @@ function bigSwimmer(spec,skinPanel){
 
 // everyone in the pool; the later ones are on top
 const R = '#e8401f', K = '#1d1a1c', O = '#f5851f';
-makeSwimmers = (aquarium=false,liveFood=false)=>{
+const pondFish = [arowana,
+    ()=>koi('koi',150,1,[[O,230,75,110,120],[K,370,60,55,70],[O,560,55,125,110],[K,700,110,55,65],[O,930,60,90,110],[K,120,120,45,50],[K,480,170,42,42]]),
+    ()=>koi('redkoi',158,1.05,[[R,230,80,125,135],[R,550,75,115,120],[R,920,30,95,100],[R,740,190,55,50]]),
+    ()=>koi('spotkoi',158,0.95,[[O,250,90,130,135],[K,400,110,55,62],[O,620,45,120,115],[K,720,115,52,58],[O,930,55,85,100],[K,150,70,48,52]]),
+    goldfish, flowerhorn, ()=>angelfish('angelfish',0.9), ()=>angelfish('angelfish2',1), ()=>tetra('tetra',1.5), ()=>tetra('tetra2',1.65)];
+const bigFish = (spec,panel)=>spec.name==='flowerhorn-cichlid' ? flowerhorn(true) : bigSwimmer(spec,panel);
+makeSwimmers = (aquarium=false,liveFood=false,reef=false)=>{
   if(aquarium){
     const pondSeed = seed;
     seed = 37;
-    const group = liveFood
-      ? wideWater.map((spec,panel)=>spec.name==='flowerhorn-cichlid' ? flowerhorn(true) : bigSwimmer(spec,panel))
-      : tankFish.map(aquariumFish);
+    const group = liveFood ? wideWater.map(bigFish) : tankFish.map(aquariumFish);
+    if(reef){
+      seed = 37;
+      const big = wideWater.map(bigFish);
+      seed = pondSeed;
+      const pond = [...pondFish.map(make=>make()),seahorse()];
+      pond.find(s=>s.name==='flowerhorn').name = 'pond-flowerhorn';
+      group.unshift(...pond);
+      group.push(...big);
+    }
     seed = pondSeed;
     return group;
   }
   const list = [()=>starfish('starfish','#e0651a','#a83c08','#ffd08a'), ()=>starfish('redstar','#d02828','#8a0c10','#ffb8a0'), ()=>starfish('goldstar','#f0a815','#b86a04','#fff0a8'),
-    ()=>snail('snail'), ()=>snail('snail2'), arowana,
-    ()=>koi('koi',150,1,[[O,230,75,110,120],[K,370,60,55,70],[O,560,55,125,110],[K,700,110,55,65],[O,930,60,90,110],[K,120,120,45,50],[K,480,170,42,42]]),
-    ()=>koi('redkoi',158,1.05,[[R,230,80,125,135],[R,550,75,115,120],[R,920,30,95,100],[R,740,190,55,50]]),
-    ()=>koi('spotkoi',158,0.95,[[O,250,90,130,135],[K,400,110,55,62],[O,620,45,120,115],[K,720,115,52,58],[O,930,55,85,100],[K,150,70,48,52]]),
-    goldfish, flowerhorn, ()=>angelfish('angelfish',0.9), ()=>angelfish('angelfish2',1), ()=>tetra('tetra',1.5), ()=>tetra('tetra2',1.65),
+    ()=>snail('snail'), ()=>snail('snail2'), ...pondFish,
     snake, ()=>duck('duck'), ()=>duck('duckling1'), ()=>duck('duckling2'), turtle, seahorse, ()=>frog('frog'), ()=>frog('frog2')];
   return list.map(make=>make());
 };

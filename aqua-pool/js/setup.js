@@ -3,10 +3,10 @@
 const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span');
 const pondTips = words.textContent;
 const oldDragHelp = $('aqua-drag-help').textContent;
-const ringHelp = $('aqua-ring-help').textContent;
 const aquariumTips = '🐠 Hold and drag one fish. Tap or slide through open water to lead the school. Use different slots to feed separate groups.';
 const liveTips = 'Tap open water to gather the swimmers. Tap a swimmer to see its teeth. Drop shrimp, worms or dried fish into any slot.';
-const tips = ()=>pool.liveFood ? liveTips : pool.aquarium ? aquariumTips : pondTips;
+const reefTips = 'Tap the water to gather the school. Hold any fish for a close-up. Slide to move it, then lift to see the reef again.';
+const tips = ()=>pool.reef ? reefTips : pool.liveFood ? liveTips : pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
 
@@ -34,7 +34,7 @@ const POND_SPEEDS = [['Slow',0.25],['Medium',0.5],['Normal',1],['Fast',2]];
 const TANK_SPEEDS = [['Slow',0.7],['Normal',1],['Fast',1.3]];
 const speedButton = $('pace');
 const speedChoices = ()=>pool.aquarium ? TANK_SPEEDS : POND_SPEEDS;
-const speedKey = ()=>pool.liveFood ? 'bigSwimmersSpeed' : pool.aquarium ? 'aquariumSpeed' : 'aquaSpeed';
+const speedKey = ()=>pool.reef ? 'reefSpeed' : pool.liveFood ? 'bigSwimmersSpeed' : pool.aquarium ? 'aquariumSpeed' : 'aquaSpeed';
 let speed;
 function setSpeed(n){
   const [name,multiplier] = speedChoices()[n];
@@ -54,17 +54,6 @@ speedButton.onclick = ()=>{
   closeMenus();
   setSpeed((speed+1)%speedChoices().length);
   keep(speedKey(),speedButton.dataset.step);
-};
-
-// Guard ring: on, a tap rings a friend; off, every ring goes and all swim freely
-function setRing(on){ pool.ringOn = on; $('ring').setAttribute('aria-pressed',on); $('ring').querySelector('strong').textContent = on?'On':'Off'; }
-$('ring').onclick = ()=>{ closeMenus(); stopDemo(); setRing(!pool.ringOn); pool.bloop(); };
-
-$('ring-all').onclick = ()=>{
-  closeMenus();
-  stopDemo();
-  setRing(true);
-  pool.ringAll();
 };
 
 $('sana').onclick = ()=>say.classList.toggle('quiet');
@@ -115,14 +104,15 @@ const AQUARIUM_STEPS = [
     },
   }],
 ];
-const LIVE_STEPS = [...AQUARIUM_STEPS.slice(0,-1),
+const REEF_STEPS = AQUARIUM_STEPS.slice(0,-1);
+const LIVE_STEPS = [...REEF_STEPS,
   ['Tap a swimmer to see its teeth',3,{
     start(d){ const s=friend('baby-great-white-shark'); d.at=[s.x,s.y]; pool.press('demo',...d.at); pool.release('demo'); },
     run(d,k){ point(d.at); if(k>.3) finger.hidden=true; },
   }],
   ['Take worms to a feeding slot. Watch a swimmer catch its food.',7,AQUARIUM_STEPS.at(-1)[2]],
 ];
-const demoSteps = ()=>pool.liveFood ? LIVE_STEPS : pool.aquarium ? AQUARIUM_STEPS : STEPS;
+const demoSteps = ()=>pool.reef ? REEF_STEPS : pool.liveFood ? LIVE_STEPS : pool.aquarium ? AQUARIUM_STEPS : STEPS;
 function stopDemo(){
   if(!demo) return;
   cancelAnimationFrame(demo.frame);
@@ -147,7 +137,7 @@ function play(now){
 }
 $('demo').onclick = ()=>{
   if(demo){ stopDemo(); return; }
-  closeMenus(); setRing(false); pool.restart(); say.classList.remove('quiet'); say.classList.add('demoing');
+  closeMenus(); pool.restart(); say.classList.remove('quiet'); say.classList.add('demoing');
   $('demo').setAttribute('aria-pressed',true); $('demo').querySelector('b').textContent = 'Stop';
   demo = {last:performance.now()}; step(0); demo.frame = requestAnimationFrame(play);
 };
@@ -157,14 +147,17 @@ document.addEventListener('pointerdown',e=>{ if(!e.target.closest('#demo')) stop
 const SCENES = {pondbg:null, meadow:'../giant-robot/assets/meadow.webp', house:'../giant-robot/assets/background.png', space:'../assets/space-sky.jpg'};
 function show(src){
   const scene = $('scene');
-  scene.hidden = pool.empty || (!pool.aquarium && !src);
+  scene.hidden = !pool.aquarium && !src;
   scene.style.backgroundImage = src ? 'url('+JSON.stringify(src)+')' : '';
   pool.showPond(!src);
   if(pool.aquarium) pool.fit();
 }
-function scenePick(name){ show(SCENES[name]); Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name)); }
+function scenePick(name){
+  show(pool.reef && name==='pondbg' ? 'assets/coral-reef.webp' : SCENES[name]);
+  Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name));
+}
 let pictures = [], chosen = null;
-const sceneKey = ()=>pool.liveFood ? 'aquaBigSwimmersScene' : pool.aquarium ? 'aquaAquariumScene' : 'aquaScene';
+const sceneKey = ()=>pool.reef ? 'aquaReefScene' : pool.liveFood ? 'aquaBigSwimmersScene' : pool.aquarium ? 'aquaAquariumScene' : 'aquaScene';
 const vault = new Promise(done=>{
   try{
     const open = indexedDB.open('sana-pictures',1);
@@ -218,22 +211,19 @@ $('file').onchange = e=>{
 };
 Object.keys(SCENES).forEach(n=>$(n).onclick = ()=>{ chosen = null; scenePick(n); mark(); keep(sceneKey(),n); closeMenus(); });
 function restoreScene(){
-  if(pool.empty) { show(null); return; }
   const kept = read(sceneKey()), p = pictures.find(o=>'pic:'+o.id===kept);
   if(p) usePicture(p);
   else { chosen = null; scenePick(kept in SCENES ? kept : 'pondbg'); mark(); }
 }
 function paintRoom(){
-  const {aquarium,liveFood} = pool;
+  const {aquarium,liveFood,reef} = pool;
   words.textContent = tips();
-  $('pondbg').textContent = aquarium ? '🌿 Aquarium' : '💧 Pond';
-  $('aqua-water-tap').textContent = aquarium ? '💧 Tap open water: free fish gather at your tap' : '💧 Tap the water: free friends swim away from the splash';
+  $('pondbg').textContent = reef ? '🪸 Coral Reef' : aquarium ? '🌿 Aquarium' : '💧 Pond';
+  $('aqua-water-tap').textContent = reef ? '💧 Tap anywhere in the water to gather the school around the yellow marker.'
+    : aquarium ? '💧 Tap open water: free fish gather at your tap' : '💧 Tap the water: free friends swim away from the splash';
   $('aqua-water-repeat').textContent = aquarium ? '💧 Tap another spot to move the school there. Hold and slide to lead it.' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
-  $('aqua-food-help').hidden = !aquarium || liveFood;
+  $('aqua-food-help').hidden = !aquarium || liveFood || reef;
   $('aqua-live-food-help').hidden = !liveFood;
-  $('aqua-ring-help').textContent = aquarium
-    ? '⭕ Ring On: tap a fish to ring it. Hold its ring to see just that fish up close. Lift to return to the tank. Tap its body again to release the ring.'
-    : ringHelp;
   $('aqua-speed-help').textContent = aquarium ? '💨 Speed: Slow, Normal, Fast' : '💨 Speed: Slow, Medium, Normal, Fast';
   restoreSpeed();
   $('aqua-drag-help').textContent = aquarium
@@ -242,7 +232,7 @@ function paintRoom(){
   restoreScene();
 }
 document.addEventListener('aqua-age-change',e=>{
-  stopDemo(); closeMenus(); setRing(false);
+  stopDemo(); closeMenus();
   pool.setAge(e.detail);
   paintRoom();
 });
