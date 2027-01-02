@@ -186,3 +186,4 @@ Layout rule added.
 - V-0.71: Age 3 fish have rounded bellies and a slightly lower viewing angle. The guppy, fantail and tiger barb follow the approved color and shape reference.
 - V-0.72: Holding an Age 3 fish in its ring shows a close-up of just that fish. Lifting restores the full aquarium and the fish swims in the middle of its ring again.
 - V-0.73: The 16 Age 3 aquarium fish gather around every open-water tap. Their individual swimming spaces account for bodies and fins, and they pause together before swimming off.
+- V-0.74: Fit the welcome page in a single viewport in both orientations. Every aquarium tap with Ring Off calls the school, even during feeding. Dropping pellets sends the swimmers to separate groups at the active slots, with room for the farther fish to pass and reach the food.

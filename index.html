@@ -33,7 +33,7 @@
     <div class="family"><img src="assets/puppy.png" alt="">A little world with SaNa</div>
     <div class="welcome-update-info">
       <div class="release-tools"><span class="preview-tag livev" role="status"></span><button class="upd update-button" data-label="Update app" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7V3M20 7H16M20 7A8 8 0 1 0 21 14"/></svg><i class="ring" aria-hidden="true"></i><span class="lbl">Update app</span></button><button class="welcome-share" id="share" type="button" aria-label="Share app"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="4" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="20" r="3"/><path d="M9 10L15 6M9 14L15 18"/></svg></button><button id="print" class="print-button" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H3V9h18v9h-3"/><path d="M6 14h12v7H6zM17 11.5h1"/></svg><span>Print / Save</span></button></div>
-      <p id="guide" class="offline-tip"><strong>First Install &amp; Updates</strong> · Use strong Wi-Fi or mobile data and wait for “Ready for offline play.” Open SaNa online whenever possible for automatic updates, or tap <strong>Update app</strong>. <strong>Offline Play</strong> · When internet is weak or unavailable, switch off Wi-Fi and mobile data and turn on <strong>Airplane Mode</strong>.</p>
+      <p id="guide" class="offline-tip">Install and update online. Wait for <strong>Ready for offline play</strong>. Use <strong>Airplane Mode</strong> if the connection is weak.</p>
     </div>
   </header>
   <section class="hero" aria-labelledby="welcome-title">
@@ -68,7 +68,7 @@
       </figure>
       <aside id="health" class="parent-note" aria-label="Before you play, health first">
         <strong>🛡️ Before you play — health first</strong>
-        <ol><li>Keep <b>brightness low</b>. Use Night Mode after dark.</li><li><b>Take short breaks</b> often.</li><li id="parent-play-note"><b>Play with a parent or guardian.</b> Enable Addition Lock to require a grown-up sum at book entry.</li></ol>
+        <ol><li>Lower the <b>brightness</b>. Use Night Mode after dark.</li><li><b>Take short breaks.</b></li><li id="parent-play-note"><b>Play with a parent or guardian.</b> Addition Lock asks a grown-up to solve a sum.</li></ol>
       </aside>
       <div class="actions">
         <button class="play-button" id="play" type="button" aria-describedby="parent-play-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3L21 12L5 21Z"/></svg>Tap to play</button>
@@ -110,8 +110,10 @@
 <li><b>Drag:</b> touch a friend and slide. Only that one follows your finger. Lift and it goes its own way.</li>
 <li><b>Splash and call:</b> tap plain water and everyone dashes to the shore. Tap again and everyone gathers where you touch; hold and slide to lead them all. The taps take turns.</li>
 <li><b>Pinch:</b> hold a swimmer and use a second finger to make it bigger or smaller.</li>
-<li><b>Age 3 Aquarium</b> &mdash; Tap the water to gather the fish. Pick up red, green or golden pellets from a glass jar, and drop them through any slot to feed the school.</li></ul><p>Book 3: coming soon.</p></section>
+<li><b>Age 3 Aquarium</b> &mdash; With Ring Off, tap anywhere in the water to gather the fish. Drop pellets through two or three slots to send separate groups to the food.</li></ul><p>Book 3: coming soon.</p></section>
 <section class="card left-text" id="news">
+<h3>First install and offline play</h3>
+<p>Use strong Wi-Fi or mobile data for the first install and wait for <b>Ready for offline play</b>. Open SaNa online for automatic updates, or use <b>Update app</b>. When internet is weak or unavailable, turn off Wi-Fi and mobile data and use <b>Airplane Mode</b> to play the saved copy.</p>
 <h3>&#128260; Getting a new update</h3>
 <ol>
 <li>Open SaNa with good internet.</li>
@@ -291,7 +293,7 @@ const listen = $('listen');
 if(!window.speechSynthesis) listen.hidden = true;
 listen.onclick = ()=>{
   if(speechSynthesis.speaking){ speechSynthesis.cancel(); return; }
-  const words = ['Hello, little explorer!',...[...document.querySelectorAll('#health strong, #health li, #guide, #news h3, #news li')].map(e=>e.textContent)];
+  const words = ['Hello, little explorer!',...[...document.querySelectorAll('#health strong, #health li, #guide, #news h3, #news p, #news li')].map(e=>e.textContent)];
   const voice = new SpeechSynthesisUtterance(words.join('. ').replace(/\p{Extended_Pictographic}|\uFE0F/gu,''));
   voice.lang = 'en-US'; voice.rate = 0.9; speechSynthesis.speak(voice);
 };
