@@ -136,11 +136,9 @@ Layout rule added.
 ## Aqua Pool turning (V-0.34)
 - A dragged (held) friend turns over at an even rate set by the Speed tab: rolls (back, tummy), then spins (front, side, tail). Let go and it rights itself. Every new friend needs a painted tummy/underside.
 
-## Aqua Pool guard ring and speeds (V-0.35)
+## Aqua Pool pond speeds (V-0.35)
 - Speed tab: Slow 1/4, Medium 1/2, Normal 1, Fast 2 (each step double). It applies to everything that moves, held friends too.
-- Ring tab On: tap a friend to ring it, tap again to free it. Several at once. A ringed friend stays in one place, others cannot enter, water touches leave it alone.
-- Slide on a ringed friend to turn it in 3D; slide round the ring's edge to spin it. It keeps the angle until freed.
-- Ring tab Off, New and Demo remove every ring.
+- V-0.35 introduced guard rings. V-0.90 replaced the ring controls with direct hold and drag.
 
 - V-0.36: standalone UI review copy. Shared welcome, cover sizing, SaNa tips, Fit playroom, Play Tools and Play Lock. The 3D games use the original Three.js library and gameplay code.
 
@@ -199,3 +197,7 @@ Layout rule added.
 - V-0.84 preview: Jar labels on small screens sit above the wider feeding openings so the holes stay fully visible.
 - V-0.85 preview: Clear blue tank water is visible through all three wide Age 4 feeding openings. The dried-fish jar is full, and the larger drop areas work with mouse and touch.
 - V-0.86: Bright red rims mark the three wide Age 4 feeding openings while keeping the blue tank water visible inside.
+- V-0.87 preview: Age 5 Coral Reef brings 39 swimmers from Ages 2, 3 and 4 into a full underwater reef. Tap the water to gather them, or hold and slide to guide one swimmer.
+- V-0.88 preview: Reef taps call the free swimmers toward a yellow ring at the touch point. Holding a ringed swimmer fits that swimmer to the play area in all four Aqua Pool ages, and lifting restores the ring view.
+- V-0.89 preview: Fit the reef school around the tapped water, with room between fish and short movement steps through rendering stalls.
+- V-0.90: Age 5 adds the Coral Reef with 39 swimmers. In all Aqua Pool ages, hold any swimmer for a solo close-up, slide to move it, and lift to return to the full scene. Removed the ring controls.

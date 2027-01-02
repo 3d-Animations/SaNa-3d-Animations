@@ -7,7 +7,7 @@ const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all pla
 const TANK_RISE = 0.55, SCHOOL_RISE = 0.28;
 const canvas = document.getElementById('pool-canvas'), backdrop = document.getElementById('scene');
 let age = document.body.dataset.aquaAge;
-let liveFood = age==='4', aquarium = age==='3' || liveFood, empty = age==='5', frameId;
+let liveFood = age==='4', reef = age==='5', aquarium = age==='3' || liveFood || reef, frameId;
 // A fixed canvas lets the shared controls mount before the Three.js scene is built.
 const renderer = new T.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -21,13 +21,14 @@ scene.add(ambient,edgeLight);
 const sun = new T.DirectionalLight('#fff6df',.50);
 scene.add(sun);
 function setWaterLighting(){
-  ambient.intensity=liveFood ? .57 : .66;
-  edgeLight.intensity=liveFood ? .17 : 0;
-  sun.intensity=liveFood ? .79 : .50;
-  if(liveFood) sun.position.set(-.55,1,.65);
+  const underwater = liveFood || reef;
+  ambient.intensity=underwater ? .57 : .66;
+  edgeLight.intensity=underwater ? .17 : 0;
+  sun.intensity=underwater ? .79 : .50;
+  if(underwater) sun.position.set(-.55,1,.65);
   else sun.position.set(-.4,.7,1);
-  renderer.toneMapping=liveFood ? T.ACESFilmicToneMapping : T.NoToneMapping;
-  renderer.toneMappingExposure=liveFood ? 1.14 : 1;
+  renderer.toneMapping=underwater ? T.ACESFilmicToneMapping : T.NoToneMapping;
+  renderer.toneMappingExposure=underwater ? 1.14 : 1;
 }
 setWaterLighting();
 // real shadows on the pool floor for the finely made friends
@@ -65,16 +66,15 @@ if (location.protocol === 'file:') {
 }
 
 // the screen shows the picture edge to edge; on an upright screen the pool is turned to fill it
-let turn = 0, seen = {w:IW,h:IH}, viewScale = 1, guardLayoutDirty = false;
+let turn = 0, seen = {w:IW,h:IH}, viewScale = 1;
 const bar = document.getElementById('top');
 function fit(){
-  if(empty) return;
   const full = document.body.classList.contains('full'), top = full ? 0 : bar.offsetHeight;
   const footer = !full && aquarium ? document.querySelector('.three-footer')?.offsetHeight || 0 : 0;
   const stageW = innerWidth, stageH = Math.max(100,innerHeight-top-footer);
   backdrop.style.top = top+'px'; backdrop.style.bottom = footer+'px';
-  if(!aquarium) AquaTank.hide(backdrop);
-  const wet = aquarium ? AquaTank.layout(stageW,stageH,top,backdrop,liveFood)
+  if(!aquarium || reef) AquaTank.hide(backdrop);
+  const wet = aquarium && !reef ? AquaTank.layout(stageW,stageH,top,backdrop,liveFood)
     : {x:0,y:0,width:stageW,height:stageH};
   const w = wet.width, h = wet.height;
   renderer.setSize(w,h);
@@ -87,7 +87,6 @@ function fit(){
   camera.up.set(-Math.sin(turn),Math.cos(turn),0); camera.lookAt(0,0,0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
   seen = turn ? {w:vh,h:vw} : {w:vw,h:vh};
   viewScale = k;
-  guardLayoutDirty = true;
 }
 addEventListener('resize',fit); fit();
 const stageObserver = new ResizeObserver(fit);
@@ -114,6 +113,7 @@ function outFrom(x,y,s){
 const box = ()=>renderer.domElement.getBoundingClientRect();
 const toPool = e=>{ const r = box(), v = new T.Vector3((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2, 0).unproject(camera); return [v.x,v.y]; };
 const toScreen = s=>{ const r = box(), v = new T.Vector3(s.x,s.y,0).project(camera); return [r.left+(v.x+1)/2*r.width, r.top+(1-v.y)/2*r.height]; };
+const swimSize = s=>s.size*(s.schoolScale??1);
 
 // soft shade under each swimmer, on the pool floor
 const shade = document.createElement('canvas'); shade.width = shade.height = 64;
@@ -137,22 +137,24 @@ const all = [], groups = new Map();
 let duckMum;
 function showSwimmers(){
   if(!groups.has(age)){
-    const group = makeSwimmers(aquarium,liveFood);
+    const group = makeSwimmers(aquarium,liveFood,reef);
     group.forEach((s,i)=>{
-      s.layer = s.kind==='star'?-330+i*8:s.kind==='snail'?-250+i*8:-150+i*12;
+      s.layer = reef ? -130+(i*37)%244 : s.kind==='star'?-330+i*8:s.kind==='snail'?-250+i*8:-150+i*12;
       s.shade = new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:shadeTex,transparent:true,depthWrite:false}));
-      if(s.world) s.ringRadius = 105;
-      else {
+      if(!s.world){
         s.obj.rotation.order = 'ZXY';
-        const bounds = new T.Box3().setFromObject(s.obj), {x,y,z} = bounds.max;
         if(aquarium){
+          const bounds = new T.Box3().setFromObject(s.obj), {x,y,z} = bounds.max;
+          s.hitRadius = Math.hypot(Math.max(x,-bounds.min.x),Math.max(y,-bounds.min.y),Math.max(z,-bounds.min.z))*1.08;
           const half = bounds.getSize(new T.Vector3()).multiplyScalar(0.5);
           const center = bounds.getCenter(new T.Vector3());
-          s.swimBody = {length:half.x,thickness:half.y,height:half.z,centerX:center.x,centerZ:center.z};
-          const [body,...parts] = s.obj.children[0].children;
-          s.outlineParts = [body,...parts.filter(o=>o.userData.base || o.children.some(part=>part.userData.base))];
+          s.swimBody = {length:half.x,thickness:s.upright ? half.z : half.y,
+            height:s.upright ? half.y : half.z,centerX:center.x,centerZ:s.upright ? center.y : center.z};
+          if(!reef){
+            const [body,...parts] = s.obj.children[0].children;
+            s.outlineParts = [body,...parts.filter(o=>o.userData.base || o.children.some(part=>part.userData.base))];
+          }
         }
-        s.ringRadius = Math.hypot(Math.max(x,-bounds.min.x),Math.max(y,-bounds.min.y),Math.max(z,-bounds.min.z))*1.08;
       }
     });
     groups.set(age,group);
@@ -200,7 +202,7 @@ const biteTiming = {open:.38,pull:.62,lips:1.24,swallow:1.61,close:1.80,closed:2
 const intakePoint = new T.Vector3();
 const biteEase = t => t*t*(3-2*t);
 let feedingChanged = false, previousEligible = new Set();
-const canFeed = s => !s.finger && !s.guard && !s.departure && !s.jawPulse && !(schoolTouch && s.flee?.finger===schoolTouch);
+const canFeed = s => !s.finger && !s.departure && !s.jawPulse && !(schoolTouch && s.flee?.finger===schoolTouch);
 const slotX = batch => (batch.anchor-0.5)*seen.w;
 function removeGrain(index){
   const [grain] = grains.splice(index,1);
@@ -365,7 +367,7 @@ function moveLiveBite(s){
   if(time>=biteTiming.leave){
     s.bite = null;
     s.gulp = 0;
-    if(!s.finger && !s.guard && !(schoolTouch && s.flee?.finger===schoolTouch)){
+    if(!s.finger && !(schoolTouch && s.flee?.finger===schoolTouch)){
       s.departure = {to:away(s.x,s.y),remaining:3.8,passing:true};
       s.flee = null;
     }
@@ -474,7 +476,7 @@ function updateFeeding(dt){
   });
 }
 function updateTankWater(dt){
-  sand.visible = aquarium;
+  sand.visible = aquarium && !reef;
   if(!aquarium) return;
   sand.position.set(0,-seen.h/2+19,-325);
   sand.scale.set(seen.w*0.56,32,1);
@@ -517,7 +519,7 @@ function note(freq,at,long,loud){
   o.connect(g).connect(audio.destination); o.start(at); o.stop(at+long+0.05);
 }
 function music(){
-  if(empty || !musicOn || document.hidden || !audio) return;
+  if(!musicOn || document.hidden || !audio) return;
   if(nextNote<audio.currentTime) nextNote = audio.currentTime+0.05;
   while(nextNote<audio.currentTime+0.6){ const f = TUNE[noteNo%TUNE.length];
     if(f) note(f,nextNote,0.7,0.035); if(noteNo%4===0) note([131,110,87,98][(noteNo/4)%4],nextNote,1.9,0.045);
@@ -543,208 +545,80 @@ const hello = s=>{ if(s.kind==='frog'){ tone(190,120,0.12,0.12,'square'); tone(2
   else if(s.floats){ const p = s===duckMum?1:2.2; tone(320*p,210*p,0.16,0.09,'sawtooth'); tone(330*p,200*p,0.16,0.09,'sawtooth',0.2); }
   else if(s.name==='snake') tone(1800,900,0.3,0.05,'sawtooth'); else bloop(); };
 // Guard rings travel with their swimmers. A held ring pauses for 3D turning.
-let ringOn = false;
-const Z = new T.Vector3(0,0,1), axis = new T.Vector3(), turnBy = new T.Quaternion();
-const RIM = 1.04, RING_GAP = 5;
-const GUARD_DIRECTIONS = [0,0.45,-0.45,0.9,-0.9,1.45,-1.45,2.15,-2.15,PI];
-const guardRay = new T.Raycaster();
-guardRay.ray.direction.set(0,0,-1);
-
-function guardArea() {
-  const footer = document.querySelector('.three-footer');
-  const obscured = aquarium || document.body.classList.contains('full') ? 0 : (footer?.offsetHeight || 0)/viewScale;
-  return {
-    left:-seen.w/2+5, right:seen.w/2-5-(turn ? obscured : 0),
-    bottom:-seen.h/2+5+(turn ? 0 : obscured), top:seen.h/2-5
-  };
-}
-
-function ringFits(r,x,y,area,others,skip=null,gap=RING_GAP) {
-  const rim = r*RIM;
-  return x-rim >= area.left && x+rim <= area.right && y-rim >= area.bottom && y+rim <= area.top &&
-    !others.some(g=>g!==skip && Math.hypot(x-g.x,y-g.y)<rim+g.r*RIM+gap);
-}
-
-function arrangeRings(guards) {
-  if (!guards.length) return;
-  const area = guardArea();
-  // Use one factor for all models. Try their current positions first, then the nearest open spot.
-  for (let factor=1; ; factor*=0.86) {
-    const placed = [];
-    const gap = RING_GAP + 7*factor;
-    for (const s of guards) {
-      const g = s.guard, size = s.size*factor, r = s.ringRadius*size+7*factor;
-      const rim = r*RIM, {left,right,bottom,top} = area;
-      if (right-left<rim*2 || top-bottom<rim*2) break;
-      const x = Math.max(left+rim,Math.min(right-rim,g.x));
-      const y = Math.max(bottom+rim,Math.min(top-rim,g.y));
-      let best = ringFits(r,x,y,area,placed,null,gap) ? {x,y} : null;
-      if (!best) {
-        const step = Math.max(5,r*0.25);
-        let distance = Infinity;
-        for (let cy=bottom+rim; cy<=top-rim; cy+=step) {
-          for (let cx=left+rim; cx<=right-rim; cx+=step) {
-            const d = (cx-x)**2+(cy-y)**2;
-            if (d>=distance || !ringFits(r,cx,cy,area,placed,null,gap)) continue;
-            best = {x:cx,y:cy};
-            distance = d;
-          }
-        }
-      }
-      if (!best) break;
-      placed.push({g,x:best.x,y:best.y,r,size});
-    }
-    if (placed.length===guards.length) {
-      for (const {g,x,y,r,size} of placed) Object.assign(g,{x,y,r,size,factor});
-      return;
-    }
-    // During a transient near-zero viewport, wait for the next resize to lay out the rings.
-    if (factor<0.02) return;
-  }
-}
-
-function addRing(s, feedback=true) {
-  if (s.guard) return;
-  const m = new T.Group();
-  const paint = (geometry,color,opacity)=>m.add(new T.Mesh(geometry,new T.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false})));
-  paint(new T.CircleGeometry(1,64),'#ffe27a',0.14);
-  paint(new T.RingGeometry(0.93,1,64),'#ffc928',0.95);
-  paint(new T.RingGeometry(1,RIM,64),'#ffffff',0.9);
-  m.visible = false;
-  scene.add(m);
-  s.guard = {x:s.x,y:s.y,m,r:0,size:s.size,q:new T.Quaternion(),direction:s.h,course:s.h,nextTurn:1+Math.random()*3,finger:null};
-  Object.assign(s,{finger:null,flee:null,dart:0,hop:0,v:0,roll:0,spin3:0,turning:false});
-  guardLayoutDirty = true;
-  if (feedback) ripple(s.x,s.y,0.8);
-}
-
-function ringAll() {
-  clearFingers();
-  for (const s of all) {
-    if (s.guard) s.guard.finger = null;
-    addRing(s,false);
-  }
-  bloop();
-}
-
-function dropRing(s) {
-  if (!s.guard) return;
-  scene.remove(s.guard.m);
-  s.guard.m.children.forEach(c=>{ c.geometry.dispose(); c.material.dispose(); });
-  if (s.world) {
-    s.obj.quaternion.identity();
-    s.obj.position.set(0,0,0);
-  }
-  s.guard = null;
-  s.to = somewhere();
-  s.rest = 3+Math.random()*4;
-  guardLayoutDirty = true;
-}
-
-function ringUnder(x,y) {
-  return all.find(s=>s.guard?.r && Math.hypot(x-s.guard.x,y-s.guard.y)<=s.guard.r);
-}
-
-function moveGuard(s,dt,area,others) {
-  const g = s.guard;
-  if (!g.r) return;
-  if (!g.finger) {
-    g.nextTurn -= dt;
-    if (g.nextTurn<=0) {
-      g.course = g.direction + (Math.random()-0.5)*PI*1.7;
-      g.nextTurn = 1.5+Math.random()*3;
-    }
-    const angle = Math.atan2(Math.sin(g.course-g.direction),Math.cos(g.course-g.direction));
-    const direction = g.direction+Math.max(-dt*2,Math.min(dt*2,angle));
-    const distance = (24+s.speed*27)*dt;
-    for (const offset of GUARD_DIRECTIONS) {
-      const a = direction+offset;
-      const x = g.x+Math.cos(a)*distance, y = g.y+Math.sin(a)*distance;
-      if (!ringFits(g.r,x,y,area,others,g)) continue;
-      Object.assign(g,{x,y,direction:a});
-      if (Math.abs(offset)>1) g.course = a;
-      break;
-    }
-  }
-  s.x = g.x;
-  s.y = g.y;
-  g.m.visible = true;
-  g.m.position.set(g.x,g.y,0);
-  g.m.scale.set(g.r,g.r,1);
-}
-// keeps a point outside every ring, stepping a little round it so that nobody gets stuck
-function keepOut(p,pad,skip){
-  for(let pass=0;pass<4;pass++) for(const o of all){ const g = o.guard; if(!g || o===skip) continue;
-    let dx = p.x-g.x, dy = p.y-g.y, d = Math.hypot(dx,dy); const want = g.r+pad;
-    if(d>=want) continue;
-    if(d<1){ dx = 1; dy = 0; d = 1; }
-    p.x = g.x+dx/d*want; p.y = g.y+dy/d*want;
-  }
-}
-// Body slides tumble freely in 3D; sliding the rim turns it like a wheel.
-function twist(f,x,y) {
-  const g = f.s.guard;
-  if (f.wheel) {
-    const a = Math.atan2(y-g.y,x-g.x)-Math.atan2(f.y-g.y,f.x-g.x);
-    turnBy.setFromAxisAngle(Z,a);
-  } else {
-    const dx = x-f.x, dy = y-f.y, d = Math.hypot(dx,dy);
-    if (d===0) return;
-    turnBy.setFromAxisAngle(axis.set(-dy/d,dx/d,0),d/55);
-  }
-  g.q.premultiply(turnBy).normalize();
-}
 // a tap is a short touch that hardly moves
 const isTap = f=>f.far<14 && (f.end??performance.now())-f.at<600; // by the touch's own clock, so a slow device still sees a tap
 // fingers. kind 'lead': one friend follows it. kind 'pinch': resizing. kind 'water': a splash
 const fingers = new Map();
-const CLOSEUP_LAYER = 1, CLOSEUP_HOLD = 600;
+const CLOSEUP_LAYER = 1, CLOSEUP_HOLD = 600, CLOSEUP_DRIFT = 12;
 const closeupCamera = new T.OrthographicCamera(-1,1,1,-1,camera.near,camera.far);
 closeupCamera.layers.set(CLOSEUP_LAYER);
 scene.children.filter(o=>o.isLight).forEach(o=>o.layers.enable(CLOSEUP_LAYER));
+water.layers.enable(CLOSEUP_LAYER);
+const closeupBounds = new T.Box3(), closeupSize = new T.Vector3(), closeupCenter = new T.Vector3();
 let closeup = null;
 
 function clearCloseup(){
   if(!closeup) return;
-  for(const object of [closeup.finger.s.obj,closeup.guard.m]){
-    object.traverse(mesh=>mesh.layers.disable(CLOSEUP_LAYER));
-  }
+  closeup.finger.s.obj.traverse(mesh=>mesh.layers.disable(CLOSEUP_LAYER));
   closeup = null;
 }
 
-function viewDuringHold(now,dt){
-  if(!aquarium) return camera;
-  if(closeup && closeup.finger.s.guard!==closeup.guard) clearCloseup();
-  if(!closeup){
-    const finger = fingers.size===1 ? fingers.values().next().value : null;
-    const guard = finger?.s?.guard;
-    if(finger?.kind!=='ring' || !guard?.r || finger.pinched || finger.far>=14 || now-finger.at<CLOSEUP_HOLD) return camera;
-    closeup = {finger,guard,progress:0};
-    finger.inspected = true;
-    finger.wheel = false;
-    for(const object of [finger.s.obj,guard.m]){
-      object.traverse(mesh=>mesh.layers.enable(CLOSEUP_LAYER));
-    }
-  }
+function beginCloseup(now){
+  if(closeup || fingers.size!==1) return;
+  const finger = fingers.values().next().value;
+  if(finger.kind!=='lead' || finger.s.finger!==finger || finger.pinched || finger.far*viewScale>=CLOSEUP_DRIFT || now-finger.at<CLOSEUP_HOLD) return;
+  closeup = {finger,progress:0,follow:0};
+  finger.inspected = true;
+  finger.s.obj.traverse(mesh=>mesh.layers.enable(CLOSEUP_LAYER));
+}
 
-  const {finger,guard} = closeup;
-  const held = !finger.up && guard.finger===finger;
+function viewDuringHold(now,dt){
+  beginCloseup(now);
+  if(!closeup) return camera;
+
+  const {finger} = closeup;
+  const held = !finger.up && finger.s.finger===finger;
   closeup.progress = Math.max(0,Math.min(1,closeup.progress+(held?1:-1)*dt/0.24));
   if(!held && closeup.progress===0){
     clearCloseup();
     return camera;
   }
 
-  // The ring is centered in the water. Use a separate camera so the touch
-  // coordinates and the fish's normal position stay in the original tank.
+  // Fit the fish itself, including its tail and fins, to the visible canvas.
+  // Keep the original camera for touch coordinates and the normal room view.
+  closeupBounds.setFromObject(finger.s.obj,true);
+  closeupBounds.getSize(closeupSize);
+  closeupBounds.getCenter(closeupCenter);
+  const axes = camera.matrixWorld.elements;
+  const width = Math.abs(axes[0])*closeupSize.x+Math.abs(axes[1])*closeupSize.y;
+  const height = Math.abs(axes[4])*closeupSize.x+Math.abs(axes[5])*closeupSize.y;
+  const covered = aquarium || document.body.classList.contains('full') ? 0 : (footer?.offsetHeight || 0)/viewScale;
+  const viewWidth = camera.right-camera.left, viewHeight = camera.top-camera.bottom-covered;
+  if(closeup.dragging) closeup.follow = Math.min(1,closeup.follow+dt/.18);
+  // Leave more room to move when dragging the close-up, and keep the fins in frame.
+  const fit = .86-.20*closeup.follow;
+  const target = Math.min(viewWidth*fit/Math.max(1,width),viewHeight*fit/Math.max(1,height));
+  const previous = closeup.zoom ?? target;
+  closeup.zoom = Math.min(target,previous+(target-previous)*(1-Math.exp(-dt*12)));
   const k = closeup.progress**2*(3-2*closeup.progress);
-  const target = Math.max(1,Math.min(seen.w,seen.h)*0.82/(2*guard.r*RIM));
-  const zoom = 1+(target-1)*k, centre = 1-(1-k)/zoom;
+  const zoom = 1+(closeup.zoom-1)*k, centre = 1-(1-k)/zoom;
+  const footerOffset = covered*k/(2*zoom);
+  let panX = 0, panY = 0;
+  if(closeup.follow){
+    const inset = 6/viewScale;
+    const reachX = Math.max(0,(viewWidth-width*zoom)/2-inset);
+    const reachY = Math.max(0,(viewHeight-height*zoom)/2-inset);
+    const blend = closeup.follow*k/zoom;
+    panX = T.MathUtils.clamp(axes[0]*finger.x+axes[1]*finger.y,-reachX,reachX)*blend;
+    panY = T.MathUtils.clamp(axes[4]*finger.x+axes[5]*finger.y,-reachY,reachY)*blend;
+  }
   closeupCamera.left = camera.left/zoom;
   closeupCamera.right = camera.right/zoom;
   closeupCamera.bottom = camera.bottom/zoom;
   closeupCamera.top = camera.top/zoom;
-  closeupCamera.position.set(guard.x*centre,guard.y*centre,camera.position.z);
+  closeupCamera.position.set(closeupCenter.x*centre-axes[0]*panX-axes[4]*(footerOffset+panY),
+    closeupCenter.y*centre-axes[1]*panX-axes[5]*(footerOffset+panY),camera.position.z);
+  closeupCamera.quaternion.copy(camera.quaternion);
   closeupCamera.updateProjectionMatrix();
   return closeupCamera;
 }
@@ -758,7 +632,7 @@ const tankPointerRay = new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));
 const touchOffsets = [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-0.7,-0.7],[0.7,-0.7],[-0.7,0.7],[0.7,0.7]];
 function touchedTankFish(x,y){
   const tolerance = liveFood ? 0 : Math.min(18,5/viewScale);
-  const nearby = all.filter(s=>!s.guard && Math.hypot(x-s.x,y-s.y)<s.ringRadius*s.size+tolerance+8);
+  const nearby = all.filter(s=>Math.hypot(x-s.x,y-s.y)<s.hitRadius*swimSize(s)+tolerance+8);
   if(!nearby.length) return null;
   nearby.forEach(s=>s.obj.updateWorldMatrix(true,true));
   // Use only the visible silhouette in Big Swimmers, where a near miss
@@ -777,7 +651,6 @@ function touchedTankFish(x,y){
 function touched(x,y){ // the swimmer under this place, the topmost first
   if(aquarium) return touchedTankFish(x,y);
   for(let i=all.length-1;i>=0;i--){ const s = all[i];
-    if (s.guard) continue;
     if(s.hit){ if(s.hit(x,y)<s.wide*s.size) return s; continue; }
     const c = s.upright?1:Math.cos(s.h), n = s.upright?0:Math.sin(s.h), dx = x-s.x, dy = y-s.y;
     const along = dx*c+dy*n, side = -dx*n+dy*c;
@@ -788,19 +661,24 @@ function touched(x,y){ // the swimmer under this place, the topmost first
 }
 let gatherNext = false; // the pond alternates between scattering and gathering
 let schoolTouch = null;
+const reefTarget = new T.Mesh(new T.RingGeometry(11,13,48),
+  new T.MeshBasicMaterial({color:'#ffdf79',transparent:true,opacity:.9,depthWrite:false,toneMapped:false}));
+reefTarget.visible = false;
+scene.add(reefTarget);
 
 // Assign each row by vertical position, then order swimmers left to right.
 // Give long tails and tall fins enough space in the final school.
-function schoolRows(fish,columns){
-  const rows = [], rowGap = seen.w>seen.h*1.6 ? 48 : 22;
+function schoolRows(fish,columns,scale){
+  const rows = [], rowGap = reef ? 13 : seen.w>seen.h*1.6 ? 48 : 22;
   for(let i=0;i<fish.length;i+=columns){
     const group = fish.slice(i,i+columns);
     const y = group.reduce((sum,s)=>sum+s.y,0)/group.length;
     const row = group.sort((a,b)=>a.x-b.x).map(s=>{
       const {length,height,thickness,centerX,centerZ} = s.swimBody;
       const side = Math.cos(s.h)>=0 ? 1 : -1;
-      return {s,heading:side>0?0:PI,offsetX:centerX*s.size*side,offsetY:centerZ*s.size,
-        width:length*2*s.size+18,height:(height*2+thickness*0.52)*s.size+rowGap};
+      const size = s.size*scale;
+      return {s,heading:side>0?0:PI,offsetX:centerX*size*side,offsetY:centerZ*size,
+        width:length*2*size+18,height:(height*2+thickness*0.52)*size+rowGap};
     });
     rows.push({fish:row,y,width:row.reduce((sum,p)=>sum+p.width,0),height:Math.max(...row.map(p=>p.height))});
   }
@@ -816,18 +694,24 @@ function schoolRows(fish,columns){
     }
     y += row.height;
   }
-  return {points,width,height};
+  return {points,width,height,scale};
 }
 function planSchool(fish,touch){
   if(!fish.length) return null;
   fish.sort((a,b)=>a.swimBody.height*a.size-b.swimBody.height*b.size);
-  const preferred = touch ? 4 : seen.w>seen.h*1.6 ? 6 : 4;
+  const wide = seen.w>seen.h*1.6;
+  const reefTap = reef && touch;
+  const preferred = reef ? (wide ? 9 : 6) : touch ? 4 : wide ? 6 : 4;
   const orders = touch ? [fish,fish.slice().sort((a,b)=>a.y-b.y)] : [fish];
   const area=shore();
   let best, lowest = Infinity;
-  for(const order of orders){
-    for(let columns=Math.max(1,preferred-2);columns<=preferred+3;columns++){
-      const plan = schoolRows(order,columns);
+  const minimum = reef ? 4 : Math.max(1,preferred-2), maximum = reef ? 14 : preferred+3;
+  // Give the full reef school room to bunch near the tap by letting it
+  // swim a little deeper as a group. Keep each swimmer's own size for free play.
+  const scales = reefTap ? (wide ? [1,.88,.76,.64,.54,.46] : [1,.88,.76,.64]) : [1];
+  for(const scale of scales) for(const order of orders){
+    for(let columns=minimum;columns<=maximum;columns++){
+      const plan = schoolRows(order,columns,scale);
       const xs=plan.points.map(p=>p.x), ys=plan.points.map(p=>p.y);
       Object.assign(plan,{minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)});
       const overflow = Math.max(0,plan.width+24-seen.w)+Math.max(0,plan.height+24-seen.h)
@@ -838,7 +722,13 @@ function planSchool(fish,touch){
         const travel = plan.points.reduce((sum,p)=>sum+Math.hypot(x+p.x-p.s.x,y+p.y-p.s.y),0)/fish.length;
         // Keep the formation close to the tap and favour assignments that
         // let the fish approach in the order they are already swimming.
-        cost += Math.hypot(plan.width,plan.height)*.32+Math.hypot(x-touch.x,y-touch.y)*1.6+travel*.52;
+        const distanceFromTap = Math.hypot(x-touch.x,y-touch.y);
+        cost += Math.hypot(plan.width,plan.height)*.32+distanceFromTap*(reefTap ? 5.2 : 1.6)+travel*.52;
+        if(reefTap){
+          const extraWidth = Math.max(0,plan.width-seen.w*(wide ? .57 : .83));
+          const extraHeight = Math.max(0,plan.height-seen.h*(wide ? .82 : .50));
+          cost += (extraWidth+extraHeight)*2.8+(1-scale)*600;
+        }
       }
       if(cost<lowest){
         best=plan;
@@ -859,7 +749,7 @@ function schoolOrigin(plan,x,y){
     fit(y,plan.minY,plan.maxY,area.y-Math.min(24,spareY),(seen.h-plan.height)/2-12)];
 }
 function guideSchool(f){
-  if(!f.school) f.school = planSchool(all.filter(s=>!s.finger && !s.guard),liveFood ? f : null);
+  if(!f.school) f.school = planSchool(all.filter(s=>!s.finger),liveFood || reef ? f : null);
   if(!f.school) return;
   if(schoolTouch!==f){
     stopSchool();
@@ -874,10 +764,15 @@ function guideSchool(f){
     }
   }
   schoolTouch = f;
+  if(reef){
+    reefTarget.position.set(f.x,f.y,245);
+    reefTarget.scale.setScalar(1/viewScale);
+    reefTarget.visible = true;
+  }
   const [x,y] = schoolOrigin(f.school,f.x,f.y);
   for(const point of f.school.points){
     const s = point.s;
-    if(s.finger || s.guard) continue;
+    if(s.finger) continue;
     const target = onShore(x+point.x,y+point.y);
     if(s.flee?.finger!==f || Math.hypot(target[0]-s.flee.anchor[0],target[1]-s.flee.anchor[1])>32){
       s.flee = {finger:f,heading:point.heading,anchor:target};
@@ -892,6 +787,7 @@ function stopSchool(){
   const f = schoolTouch;
   if(!f) return;
   schoolTouch = null;
+  reefTarget.visible = false;
   f.gather = false;
   for(const {s} of f.school.points){
     if(s.flee?.finger!==f) continue;
@@ -912,7 +808,7 @@ function finishSchool(dt){
     const atSlot = gaps.filter(gap=>gap<33).length;
     // At a wall, a fish can settle in the clear water beside its slot.
     // Wait for the rest of the school before asking any of them to leave.
-    const allNearby = !liveFood && swimming.every(({s,width})=>swimming.some(other=>{
+    const allNearby = !liveFood && !reef && swimming.every(({s,width})=>swimming.some(other=>{
       const [x,y]=other.s.flee.to;
       return Math.hypot(x-s.x,y-s.y)<Math.max(52,width);
     }));
@@ -931,32 +827,25 @@ function finishSchool(dt){
 }
 function gather(f){
   if(aquarium){ guideSchool(f); return; }
-  all.filter(o=>!o.finger && !o.guard).forEach((o,k)=>{
+  all.filter(o=>!o.finger).forEach((o,k)=>{
     const a = k*2.4, r = 60+Math.sqrt(k)*55;
     o.flee = {to:inside(f.x+Math.cos(a)*r*1.15, f.y+Math.sin(a)*r*0.9), at:[f.x,f.y], finger:f, time:0, stay:3+Math.random()*1.5}; o.hop = 0;
   });
 }
+function beginPinch(id,x,y,other){
+  const {s} = other;
+  other.pinched = true;
+  fingers.set(id,{kind:'pinch',x,y,s,other,start:Math.max(30,Math.hypot(x-other.x,y-other.y)),size:s.size});
+}
 function press(id,x,y){
-  if(closeup && !closeup.finger.up) return;
-  const held = ringUnder(x,y);
-  if(held){
-    const a = [...fingers.values()].find(p=>p.kind==='ring' && p.s===held);
-    if(a){ a.pinched = true; fingers.set(id,{kind:'pinch',x,y,s:held,other:a,start:Math.max(30,Math.hypot(x-a.x,y-a.y)),size:held.size}); return; }
-    guardRay.ray.origin.set(x,y,1400);
-    held.obj.updateMatrixWorld(true);
-    const wake = held.obj.userData.wake;
-    const body = guardRay.intersectObject(held.obj,true).some(hit=>hit.object.visible && !wake?.includes(hit.object));
-    const f = {kind:'ring',x,y,x0:x,y0:y,far:0,at:performance.now(),s:held,body,
-      wheel:!body && Math.hypot(x-held.guard.x,y-held.guard.y)>held.guard.r*0.66};
-    held.guard.finger = f;
-    fingers.set(id,f);
-    ripple(x,y,0.5); return;
+  if(closeup){
+    const other = closeup.finger;
+    clearCloseup();
+    if(!other.up){ beginPinch(id,x,y,other); return; }
   }
   const s = touched(x,y);
   if(s && s.finger){ // a second finger on a held friend: pinch
-    const a = s.finger;
-    a.pinched = true;
-    fingers.set(id,{kind:'pinch',x,y,s,other:a,start:Math.max(30,Math.hypot(x-a.x,y-a.y)),size:s.size});
+    beginPinch(id,x,y,s.finger);
     return;
   }
   const f = {kind:s?'lead':'water',x,y,x0:x,y0:y,far:0,at:performance.now(),s};
@@ -970,19 +859,19 @@ function press(id,x,y){
   }
   if(f.gather){ bloop(); gather(f); return; }
   splash();
-  all.forEach(o=>{ if(!o.finger && !o.guard){
+  all.forEach(o=>{ if(!o.finger){
     o.flee = {to:outFrom(x,y,o),time:0,stay:1+Math.random()*1.2};
     o.departure = null;
     o.hop = 0;
   } });
 }
-function slide(id,x,y){
+function slide(id,x,y,now=performance.now()){
   const f = fingers.get(id); if(!f) return;
+  beginCloseup(now);
   if(f.kind!=='pinch') f.far = Math.max(f.far,Math.hypot(x-f.x0,y-f.y0));
-  if(f.kind==='ring' && !f.pinched && f.s.guard) twist(f,x,y);
+  if(closeup?.finger===f && f.far*viewScale>=CLOSEUP_DRIFT) closeup.dragging = true;
   if (f.kind==='pinch') {
-    f.s.size = Math.max(0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start));
-    if (f.s.guard) guardLayoutDirty = true;
+    f.s.size = Math.max(reef ? 0.32 : 0.6,Math.min(1.9,f.size*Math.hypot(x-f.other.x,y-f.other.y)/f.start));
   }
   else if(f.kind==='lead' && Math.hypot(x-f.x,y-f.y)>12 && Math.random()<0.2) ripple(x,y,0.6);
   f.x = x; f.y = y;
@@ -991,31 +880,27 @@ function slide(id,x,y){
 function release(id,cancelled=false){
   const f = fingers.get(id); if(!f) return;
   fingers.delete(id); f.up = true;
-  const tapped = !cancelled && !f.pinched && isTap(f);
-  if(f.kind==='ring'){
-    for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
-    if (f.s.guard) f.s.guard.finger = null;
-    if(tapped && f.body && !f.inspected){
-      if(liveFood && !f.s.bite) f.s.jawPulse = jawPreviewDuration;
-      if(ringOn){ dropRing(f.s); bloop(); }
-    }
-    return;
-  }
+  const tapped = !cancelled && !f.inspected && !f.pinched && isTap(f);
   if(f.kind!=='lead') return;
   const s = f.s;
   if(liveFood && tapped && !s.bite) s.jawPulse = jawPreviewDuration;
-  if(ringOn && tapped){ addRing(s); bloop(); return; }
   s.finger = null; s.to = away(f.x,f.y); s.dart = aquarium ? 0.75 : 1.4; s.rest = 2+Math.random()*3;
   if(aquarium) s.v = Math.min(s.v,120);
   for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
-  if(aquarium && !liveFood && tapped) gather(f);
+  if(aquarium && !liveFood && tapped){
+    if(reef){
+      f.kind = 'water';
+      f.gather = true;
+    }
+    gather(f);
+  }
   ripple(f.x,f.y,1.3); bloop();
 }
 canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); canvas.setPointerCapture?.(e.pointerId); press(e.pointerId,...toPool(e)); const f = fingers.get(e.pointerId); if(f) f.at = e.timeStamp; });
-canvas.addEventListener('pointermove',e=>{ if(fingers.has(e.pointerId)) slide(e.pointerId,...toPool(e)); });
+canvas.addEventListener('pointermove',e=>{ if(fingers.has(e.pointerId)) slide(e.pointerId,...toPool(e),e.timeStamp); });
 const lift = e=>{ const f = fingers.get(e.pointerId); if(f) f.end = e.timeStamp; release(e.pointerId,e.type==='pointercancel'); };
 addEventListener('pointerup',lift); addEventListener('pointercancel',lift);
-canvas.addEventListener('lostpointercapture',e=>{ if(aquarium) release(e.pointerId,true); });
+canvas.addEventListener('lostpointercapture',e=>release(e.pointerId,true));
 addEventListener('blur',()=>{ for (const id of fingers.keys()) release(id,true); });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
@@ -1030,7 +915,7 @@ function hopAbout(s,dt){
   if(s.hop>=1){ s.hop = 0; s.rest = 1+Math.random()*3; ripple(s.x,s.y,0.5); }
 }
 const turnAngle = (target,current)=>Math.atan2(Math.sin(target-current),Math.cos(target-current));
-const room2 = s=>(s.world?34:Math.min(78,s.len*0.34))*s.size;
+const room2 = s=>(s.world?34:Math.min(78,s.len*0.34))*swimSize(s);
 
 const schoolBounds = new T.Box3();
 function clearanceBox(obj,x,y,pad){
@@ -1053,7 +938,7 @@ function overlapSize(a,x,y,b,cx,cy){
 function spacingOverlap(x,y,box,traffic,self){
   let overlap = 0;
   for(const other of traffic){
-    if(other===self || !other.box || other.fish.guard || !overlapSize(box,x,y,other.box,other.x,other.y)) continue;
+    if(other===self || !other.box || !overlapSize(box,x,y,other.box,other.x,other.y)) continue;
     for(const piece of box.parts) for(const neighbour of other.box.parts){
       const dx=(other.x+neighbour.cx-x-piece.cx)/(piece.rx+neighbour.rx);
       const dy=(other.y+neighbour.cy-y-piece.cy)/(piece.ry+neighbour.ry);
@@ -1111,7 +996,7 @@ function silhouetteIntersection(subject,clip){
 function visibleOverlap(x,y,box,traffic,self){
   let overlap=0;
   for(const other of traffic){
-    if(other===self || !other.box || other.fish.guard || !overlapSize(box,x,y,other.box,other.x,other.y)) continue;
+    if(other===self || !other.box || !overlapSize(box,x,y,other.box,other.x,other.y)) continue;
     for(const a of box.parts) for(const b of other.box.parts){
       if(!overlapSize(a,x,y,b,other.x,other.y)) continue;
       for(const p of partHulls(a)) for(const q of partHulls(b)){
@@ -1122,20 +1007,23 @@ function visibleOverlap(x,y,box,traffic,self){
   return overlap;
 }
 function tankTraffic(){
-  const checkShapes = schoolTouch || all.some(fish=>fish.food || fish.departure);
+  // With the full reef school, use the projected body sizes instead of
+  // repeatedly measuring every deformed fin.
+  const checkShapes = !reef && (schoolTouch || all.some(fish=>fish.food || fish.departure));
   return all.map(fish=>{
-    const speed = fish.finger || fish.guard || fish.bite ? 0 : fish.v;
+    const speed = fish.finger || fish.bite ? 0 : fish.v;
     const forward = Math.cos(fish.h), rise = Math.sin(fish.h);
     const {length,thickness,height} = fish.swimBody;
-    const radius = fish.guard?.r, sideView = Math.hypot(forward,rise*TANK_RISE);
+    const sideView = Math.hypot(forward,rise*TANK_RISE);
+    const size = swimSize(fish);
     return {fish,x:fish.x,y:fish.y,speed,vx:forward*speed,vy:rise*speed,
-      radius:radius || room2(fish),halfX:radius || fish.size*Math.hypot(length*forward,thickness*rise,height*0.20),
-      halfY:radius || fish.size*Math.hypot(length*rise*TANK_RISE,height*sideView,thickness*0.24),
+      radius:room2(fish),halfX:size*(fish.upright ? length : Math.hypot(length*forward,thickness*rise,height*0.20)),
+      halfY:size*(fish.upright ? height : Math.hypot(length*rise*TANK_RISE,height*sideView,thickness*0.24)),
       box:checkShapes ? fishClearance(fish) : null,
       feeding:Boolean(fish.food || fish.bite)};
   });
 }
-const sharingFood = (s,other)=>(s.food || s.bite) && other.feeding && !other.fish.guard;
+const sharingFood = (s,other)=>(s.food || s.bite) && other.feeding;
 function tankGap(s,other){
   return (room2(s)+other.radius)*(sharingFood(s,other) ? 0.68 : 1) + 5;
 }
@@ -1239,8 +1127,7 @@ function routeAroundSwimmers(s,goal,traffic,self,area){
   const step = 42, [gx,gy] = goal, start = {x:s.x,y:s.y,col:0,row:0,previous:null};
   const queue = [start], visited = new Set(['0,0']);
   const free = (x,y)=>Math.abs(x)<=area.x && Math.abs(y)<=area.y &&
-    spacingOverlap(x,y,self.box,traffic,self)<=36 &&
-    traffic.every(o=>!o.fish.guard || Math.hypot(x-o.x,y-o.y)>o.radius+room2(s));
+    spacingOverlap(x,y,self.box,traffic,self)<=36;
   let best = null, remaining = Infinity;
   for(let i=0;i<queue.length;i++){
     const current = queue[i];
@@ -1267,14 +1154,14 @@ function routeAroundSwimmers(s,goal,traffic,self,area){
 }
 function guidedGoal(s,goal,follow,dt,traffic,self){
   const area=shore();
-  if(s.departure===follow || follow.finger?.wait!==undefined || !self.box) return goal;
+  if(s.departure===follow || follow.finger?.wait!==undefined) return goal;
   const distance=Math.hypot(goal[0]-s.x,goal[1]-s.y);
-  const gatheringBigSwimmer = liveFood && follow.finger === schoolTouch;
+  const trackSchool = (liveFood || reef) && follow.finger === schoolTouch;
   if(distance<(follow.best??Infinity)-12){
     follow.best=distance;
     follow.stuck=0;
     follow.delayed=0;
-  }else if(distance>(gatheringBigSwimmer ? 33 : 46)){
+  }else if(distance>(trackSchool ? 33 : 46)){
     follow.stuck=(follow.stuck||0)+dt;
     follow.delayed=(follow.delayed||0)+dt;
   }
@@ -1284,7 +1171,7 @@ function guidedGoal(s,goal,follow,dt,traffic,self){
     follow.passing = true;
     return onShore(...goal);
   }
-  if(gatheringBigSwimmer){
+  if(trackSchool){
     follow.travel = (follow.travel||0)+dt;
     follow.startGap ??= distance;
     const progress = follow.startGap-distance;
@@ -1295,6 +1182,7 @@ function guidedGoal(s,goal,follow,dt,traffic,self){
       return goal;
     }
   }
+  if(!self.box) return goal;
   if((follow.stuck||0)>1.25 && (!follow.route || follow.travelRoute>3.5)){
     follow.route = routeAroundSwimmers(s,goal,traffic,self,area);
     follow.travelRoute = 0;
@@ -1348,9 +1236,9 @@ function advanceInTank(s,step,traffic,self,area,guided){
   const padding = guided ? 11 : 6;
   for(const other of traffic){
     if(other===self) continue;
-    if(guided?.passing && !other.fish.guard) continue;
+    if(guided?.passing) break;
     // The projected shapes are checked before a gathering fish is drawn.
-    if(guided && other.box && !other.fish.guard) continue;
+    if(guided && other.box) continue;
     const factor = sharingFood(s,other) ? 0.65 : 1.06;
     const gapX = (self.halfX+other.halfX)*factor+padding;
     const gapY = (self.halfY+other.halfY)*factor+padding;
@@ -1381,7 +1269,7 @@ function swimInTank(s,dt,dx,dy,distance,fast,busy,traffic,self,guide){
     return;
   }
   const angle = Math.atan2(dy,dx), area = shore();
-  const lane = guide?.passing ? steerInTank(s,angle,distance,traffic.filter(o=>o.fish.guard),self,area) : guide
+  const lane = guide?.passing ? steerInTank(s,angle,distance,[],self,area) : guide && self.box
     ? guidedCourse(s,guide,angle,distance,traffic,self,area)
     : steerInTank(s,angle,distance,traffic,self,area);
   s.lane += (lane-s.lane)*(1-Math.exp(-dt*7));
@@ -1426,7 +1314,7 @@ function move(s,dt,traffic,self,guide){
   }
   else if(s.flee){ // to the shore or to the finger, a little wait there, then back to its own ways
     goal = s.flee.to; fast = aquarium ? 230 : 430; look = s.flee.at || null;
-    if(liveFood) fast = Math.max(fast,Math.min(295,Math.max(seen.w,seen.h)/8));
+    if(liveFood || reef) fast = Math.max(fast,Math.min(295,Math.max(seen.w,seen.h)/8));
     if(!aquarium || !s.flee.finger){
       s.flee.time += dt;
       const held = s.flee.finger && !s.flee.finger.up;
@@ -1453,7 +1341,7 @@ function move(s,dt,traffic,self,guide){
 
 // The Age 2 pond keeps its gentle separation nudge.
 function apart(dt){
-  const free = all.filter(s=>!s.finger && !s.hop && !s.guard), k = Math.min(1,dt*2.2)*0.5;
+  const free = all.filter(s=>!s.finger && !s.hop), k = Math.min(1,dt*2.2)*0.5;
   for(let i=0;i<free.length;i++) for(let j=i+1;j<free.length;j++){ const a = free[i], b = free[j];
     let dx = b.x-a.x, dy = b.y-a.y, d = Math.hypot(dx,dy);
     const want = room2(a)+room2(b);
@@ -1480,13 +1368,11 @@ function turning(s,dt){
 }
 const along = new T.Vector3(), upward = new T.Vector3(), q = new T.Quaternion();
 function show3d(s){
-  const g = s.guard, turned = g && Math.abs(g.q.w)<0.999;
-  if(s.obj.userData.wake) s.obj.userData.wake.forEach(m=>m.visible = !s.roll && !s.spin3 && !turned);
+  if(s.obj.userData.wake) s.obj.userData.wake.forEach(m=>m.visible = !s.roll && !s.spin3);
   upward.set(-Math.sin(turn),Math.cos(turn),0); // up the screen
   if(s.upright) along.set(Math.cos(turn),Math.sin(turn),0); else along.set(Math.cos(s.h),Math.sin(s.h),0);
   if(s.roll) s.obj.quaternion.premultiply(q.setFromAxisAngle(along,s.roll));
   if(s.spin3) s.obj.quaternion.premultiply(q.setFromAxisAngle(upward,s.spin3));
-  if(g) s.obj.quaternion.premultiply(g.q);
 }
 const tankForward = new T.Vector3(), tankUp = new T.Vector3(), tankSide = new T.Vector3();
 const tankPose = new T.Matrix4();
@@ -1529,22 +1415,17 @@ function keepSwimmerSpace(s,goal,box,x,y,heading,z,dt,traffic,self,limit){
 }
 function update(dt){
   updateTankWater(dt);
-  if(aquarium) updateFeeding(dt);
-  const guarded = all.filter(s=>s.guard);
-  if (guardLayoutDirty) {
-    arrangeRings(guarded.sort((a,b)=>b.ringRadius*b.size-a.ringRadius*a.size));
-    guardLayoutDirty = false;
+  if(aquarium && !reef) updateFeeding(dt);
+  if(reef) for(const s of all){
+    const scale = (s.flee?.finger && s.flee.finger===schoolTouch) ? schoolTouch.school.scale : 1;
+    const current = s.schoolScale??1;
+    s.schoolScale = current+(scale-current)*(1-Math.exp(-dt*(scale<current ? 5 : 1.2)));
   }
-  if (guarded.length) {
-    const area = guardArea();
-    const movingRings = guarded.filter(s=>s.guard.r).map(s=>s.guard);
-    for (const s of guarded) moveGuard(s,dt*pace,area,movingRings);
-  }
-  if(!aquarium) apart(dt*pace); // before the pond's ring boundaries are enforced
+  if(!aquarium) apart(dt*pace);
   const traffic = aquarium ? tankTraffic() : null;
   all.forEach((s,i)=>{
     const d = dt*pace, self = traffic?.[i];
-    const free = self?.box && !s.bite && !s.finger && !s.guard;
+    const free = (self?.box || reef) && !s.bite && !s.finger;
     const foodGoal = free && s.food ? [s.food.x,s.food.y] : null;
     const chasing = foodGoal && Math.hypot(foodGoal[0]-s.x,foodGoal[1]-s.y)>112;
     if(chasing){
@@ -1556,50 +1437,34 @@ function update(dt){
     const guide = free ? (s.departure || (s.food ? s.foodRoute : s.flee?.finger && s.flee)) : null;
     const goal = guide ? (foodGoal || guide.to) : null;
     const x0=s.x, y0=s.y, heading=s.h;
-    const overlapLimit = guide ? Math.max(4,visibleOverlap(x0,y0,self.box,traffic,self)) : 0;
+    const overlapLimit = guide && self.box ? Math.max(4,visibleOverlap(x0,y0,self.box,traffic,self)) : 0;
     if(aquarium){
       const target = guide ? SCHOOL_RISE : TANK_RISE;
       s.swimRise += (target-s.swimRise)*(1-Math.exp(-d*7));
     }
-    if(!s.guard){
-      move(s,aquarium && s.finger && pace>0 ? dt : d,traffic,self,guide);
-      if(!aquarium) turning(s,dt);
-    }
-    const size = s.guard?.size ?? s.size;
-    // nobody else may cross into a ring
-    s.avoid = s.guard ? null : p=>keepOut(p,26,s);
+    move(s,aquarium && s.finger && pace>0 ? dt : d,traffic,self,guide);
+    if(!aquarium) turning(s,dt);
+    const size = swimSize(s);
     if(aquarium){
-      if(s.finger) keepOut(s,room2(s),s);
-    }else if(!s.guard && !s.world){ const bx = s.x, by = s.y; keepOut(s,room2(s),s);
-      if(s.x!==bx || s.y!==by){ const [gx,gy] = s.to; const side = (s.x-bx)*(gy-by)-(s.y-by)*(gx-bx)>0 ? -1 : 1, n = Math.hypot(s.x-bx,s.y-by)||1, step = 70*s.speed*d;
-        s.x -= (s.y-by)/n*step*side; s.y += (s.x-bx)/n*step*side; keepOut(s,room2(s),s); } }
-    else if(!s.guard) keepOut(s,40,s);
-    if(aquarium && !s.guard){
       [s.x,s.y] = onShore(s.x,s.y);
       self.x = s.x;
       self.y = s.y;
     }
-    const swim = s.guard ? 0.04 : Math.min(1,s.v/260);
+    const swim = Math.min(1,s.v/260);
     if(aquarium){
       const depth = guide?.passing ? (guide.finger ? -65-i*6 : -90-i*15) : 0;
       const previousDepth = s.feedDepth ?? 0;
       s.feedDepth = previousDepth+(depth-previousDepth)*(1-Math.exp(-d*4));
     }
-    const z = s.guard ? 260+i : aquarium ? s.layer+s.feedDepth : s.finger||s.roll||s.spin3 ? 220 : s.floats ? 120+i : s.layer;
+    const z = aquarium ? s.layer+s.feedDepth : s.finger||s.roll||s.spin3 ? 220 : s.floats ? 120+i : s.layer;
     if (s.world) {
-      if (s.guard) {
-        s.place(0,0,0,size,0,0,0,0,true);
-        s.obj.position.set(s.x,s.y,z);
-        s.obj.quaternion.copy(s.guard.q).multiply(q.setFromAxisAngle(Z,s.h));
-      } else {
-        s.place(s.x,s.y,s.h,size,d,swim,z,s.roll||s.spin3);
-      }
+      s.place(s.x,s.y,s.h,size,d,swim,z,s.roll||s.spin3);
     } else {
       s.obj.position.set(s.x,s.y,s.hop?200:z);
       s.obj.scale.setScalar(size*(s.hop?1+0.45*Math.sin(Math.min(1,s.hop)*PI):1));
-      s.animate(!aquarium && s.guard?.finger ? 0 : d,swim,s,Boolean(self?.box));
-      if(aquarium) faceInTank(s);
-      else if(s.kind==='star'){ s.spin = (s.spin??s.h)+(s.guard?0:d*(0.08+swim*1.5)); s.obj.rotation.set(0,0,s.spin); }
+      s.animate(d,swim,s,Boolean(self?.box));
+      if(aquarium && !s.upright) faceInTank(s);
+      else if(s.kind==='star'){ s.spin = (s.spin??s.h)+d*(0.08+swim*1.5); s.obj.rotation.set(0,0,s.spin); }
       else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-size:size; }
       else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn),0,s.h);
       show3d(s);
@@ -1625,9 +1490,14 @@ function update(dt){
 }
 function frame(now){
   const elapsed = (now-last)/1000;
-  update(Math.min(0.05,elapsed)); last = now;
+  // Catch up a short rendering stall using small movement steps, so a busy
+  // reef still reacts promptly without moving through nearby swimmers.
+  const dt = Math.min(reef ? .20 : .05,elapsed);
+  const steps = Math.max(1,Math.ceil(dt/.05));
+  for(let i=0;i<steps;i++) update(dt/steps);
+  last = now;
   renderer.render(scene,viewDuringHold(now,elapsed));
-  if ((aquarium ? AquaTank.ready : pondReady) && !document.body.classList.contains('pond-ready')) {
+  if ((reef || (aquarium ? AquaTank.ready : pondReady)) && !document.body.classList.contains('pond-ready')) {
     document.body.classList.add('pond-ready');
     document.getElementById('pond-opening').hidden = true;
   }
@@ -1641,14 +1511,16 @@ function startRoom(){
 }
 // New: everyone back to the starting places
 function restart(){
-  clearFingers(); gatherNext = false; schoolTouch = null; all.forEach(dropRing);
-  if(aquarium) clearFeeding();
+  clearFingers(); gatherNext = false; schoolTouch = null;
+  reefTarget.visible = false;
+  if(aquarium && !reef) clearFeeding();
   const area = room();
   all.forEach((s,i)=>{
     const [x,y,h] = aquarium ? tankStart(i,all.length) : START[s.name];
     s.h = h;
     [s.x,s.y] = onShore(aquarium ? x*area.x : x-IW/2,aquarium ? y*area.y : IH/2-y);
-    Object.assign(s,{v:0,size:aquarium?0.84:1,rest:1+Math.random()*3,dart:0,finger:null,flee:null,hop:0,roll:0,spin3:0,turning:false,lane:0,pass:null,swimRise:TANK_RISE});
+    const size = reef ? Math.min(.86,.2+80/s.len) : aquarium ? .84 : 1;
+    Object.assign(s,{v:0,size,schoolScale:1,rest:1+Math.random()*3,dart:0,finger:null,flee:null,hop:0,roll:0,spin3:0,turning:false,lane:0,pass:null,swimRise:TANK_RISE});
     s.to = aquarium ? inside(s.x+Math.cos(h)*64,s.y+Math.sin(h)*40) : [s.x,s.y];
   });
   const plan = aquarium ? planSchool(all.slice()) : null;
@@ -1659,7 +1531,7 @@ function restart(){
     const stretchY = Math.max(1,area.y*0.85/Math.max(1,Math.abs(plan.maxY),Math.abs(plan.minY)));
     for(const point of plan.points){
       const s=point.s;
-      const offset = liveFood ? Math.sin(all.indexOf(s)*2.39996)*22 : 0;
+      const offset = liveFood || reef ? Math.sin(all.indexOf(s)*2.39996)*(reef ? 12 : 22) : 0;
       [s.x,s.y] = onShore(x+point.x*stretchX,y+point.y*stretchY+offset);
       s.h = point.heading+offset*.006;
       s.to = inside(s.x+Math.cos(s.h)*36,s.y);
@@ -1670,26 +1542,25 @@ function setAge(next){
   if(next===age) return;
   cancelAnimationFrame(frameId);
   clearFingers(); clearFeeding(); schoolTouch = null;
+  reefTarget.visible = false;
   bubbles.splice(0).forEach(b=>scene.remove(b.mesh));
-  all.splice(0).forEach(s=>{ dropRing(s); s.finger = null; scene.remove(s.obj,s.shade); });
+  all.splice(0).forEach(s=>{ s.finger = null; scene.remove(s.obj,s.shade); });
   rings.splice(0).forEach(disposeRipple);
   age = next;
   liveFood = age==='4';
+  reef = age==='5';
+  aquarium = age==='3' || liveFood || reef;
   setWaterLighting();
-  aquarium = age==='3' || liveFood;
-  empty = age==='5';
   document.body.classList.remove('pond-ready');
   high.castShadow = !aquarium;
   floor.visible = !aquarium;
-  if(empty) AquaTank.hide(backdrop);
-  else startRoom();
+  startRoom();
 }
-if(!empty) startRoom();
+startRoom();
 window.pool = {showPond:on=>{ water.visible = on && !aquarium; },setAge,
-  get aquarium(){ return aquarium; }, get liveFood(){ return liveFood; }, get empty(){ return empty; },
-  all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,addRing,dropRing,ringAll,
+  get aquarium(){ return aquarium; }, get liveFood(){ return liveFood; }, get reef(){ return reef; },
+  all,fingers,update,touched,toPool,toScreen,press,slide,release,restart,fit,bloop,
   feedAt, get foodCount(){return grains.length;}, get eaten(){return eaten;},
-  get ringOn(){ return ringOn; }, set ringOn(v){ ringOn = v; if(!v){ clearFingers(); all.forEach(s=>{ s.finger = null; dropRing(s); }); } },
   get gatherNext(){ return gatherNext; }, set gatherNext(v){ gatherNext = v; },
   get pace(){ return pace; }, set pace(v){ pace = v; },
   get soundOn(){ return soundOn; }, set soundOn(v){ soundOn = v; try{ localStorage.setItem('aquaSound',v?'on':'off'); }catch(e){} },

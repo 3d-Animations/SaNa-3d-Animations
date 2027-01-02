@@ -80,18 +80,13 @@ body.full #full{flex:0 0 44px;height:44px;opacity:.5;pointer-events:auto}
 @media (max-height:500px){#top{--w:40px;--h:34px;--tab:9px;gap:3px}#say{font-size:13px;padding:1px 8px}#top button i{display:none}#sana img{width:20px;height:20px}#sana small{display:none}}
 @media (max-width:380px){#top{--w:36px;gap:3px}}
 
-/* guard ring tab */
-#ring{background:#d9e7ff}#ring[aria-pressed=true]{background:#ffd23f}
-#ring strong,#ring b{font-weight:800}
-
 /* The feeding hardware is part of one photograph. Buttons only supply hit targets. */
 #scene.aqua-tank-scene{overflow:hidden;background-color:#06485f}
 #aqua-tank-art{display:block;width:100%;height:100%;pointer-events:none}
-body.aqua-shell:is([data-aqua-age="3"],[data-aqua-age="4"]) #pond-opening{background:#06485f}
-body.aqua-shell:is([data-aqua-age="3"],[data-aqua-age="4"]) #pond-opening::before{display:none}
-body.aqua-empty{background:#f5fbfb}
-body.aqua-empty :is(#pool-canvas,#pond-opening,#aqua-food,.three-companion,.three-tools,.three-print){display:none!important}
-body.aqua-empty #how li:not(:has(.three-common-help)){display:none}
+#aqua-tank-art[hidden]{display:none}
+body.aqua-shell:is([data-aqua-age="3"],[data-aqua-age="4"],[data-aqua-age="5"]) #pond-opening{background:#06485f}
+body.aqua-shell:is([data-aqua-age="3"],[data-aqua-age="4"],[data-aqua-age="5"]) #pond-opening::before{display:none}
+body.aqua-shell[data-aqua-age="5"] #scene{background-color:#087184}
 #aqua-food{position:fixed;inset:0;z-index:3;pointer-events:none}
 body:not(.pond-ready) #aqua-food{visibility:hidden}
 .food-box,.food-slot{
