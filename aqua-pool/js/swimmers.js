@@ -144,19 +144,27 @@ function tube(points,r,colour){ const m = new T.Mesh(new T.TubeGeometry(new T.Ca
 // ---- the swimming fish: body and everything on it wave together; it leans into turns ----
 function swimmer(o,build){
   const group = new T.Group(), inner = new T.Group(); group.add(inner);
-  const {body,parts,fins,flaps,poseMouth} = build(inner);
+  const {body,parts,fins,flaps,poseMouth,intake} = build(inner);
   const eyes = []; inner.traverse(m=>{ if(m.userData.side) eyes.push(m); });
   const base = body.geometry.attributes.position.array.slice(), L = o.len;
   const wave = (x,phase,amp)=>{ const back = 0.5-x/L; return Math.sin(phase-back*4.2)*amp*back*back*L; };
   const bankLimit = o.aquarium ? 0.24 : 0.5;
   let phase = rnd()*6, last = null, bank = 0, tick = 0;
-  return Object.assign(o,{obj:group, real:true, animate(dt,swim,s,measureBounds){
+  return Object.assign(o,{obj:group, real:true, intake, animate(dt,swim,s,measureBounds){
     phase += dt*(o.aquarium ? 4.4+swim*8 : 3+swim*9); water.value += dt/all;
     const amp = ((o.aquarium ? 0.078 : 0.06)+swim*0.07)*(o.bodyWave??1);
     if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-bankLimit,Math.min(bankLimit,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
     inner.rotation.x = bank+Math.sin(phase*0.5)*0.05;
     const p = body.geometry.attributes.position, a = p.array;
-    for(let i=0;i<a.length;i+=3) a[i+1] = base[i+1]+wave(base[i],phase,amp);
+    const gulp = s?.gulp || 0, swell = Math.sin(PI*gulp)*.24;
+    for(let i=0;i<a.length;i+=3){
+      a[i+1] = base[i+1]+wave(base[i],phase,amp);
+      if(intake && base[i+2]<0){
+        // A brief bulge travels back along the underside after the food is inside.
+        const neck = Math.max(0,1-Math.abs(base[i]/L-(.30-.26*gulp))/.18);
+        a[i+2] = base[i+2]*(1+swell*neck);
+      }
+    }
     p.needsUpdate = true;
     if(measureBounds) body.geometry.computeBoundingBox();
     for(const m of fins){ const q = m.geometry.attributes.position, v = q.array, b = m.userData.base, uv = m.geometry.attributes.uv.array;
@@ -401,9 +409,10 @@ function fish(o){
       if(o.barbel){ const b = tube([[X(0.985),side*3,-2],[X(1)+L*0.03,side*L*0.05,-4],[X(1)+L*0.035,side*L*0.085,-9]],L*0.006,o.barbel); inner.add(b); parts.push([b,X(1),0]); }
     }
     if(o.more) o.more(inner,parts,{X,top,bot,wide});
-    const poseMouth = o.jaw ? o.jaw(inner) : o.mouth ? feedingMouth(inner,L,o.mouth) : null;
+    const jaw = o.jaw?.(inner);
+    const poseMouth = jaw?.pose || (o.mouth ? feedingMouth(inner,L,o.mouth) : null);
     inner.add(...fins);
-    return {body,parts,fins,flaps,poseMouth};
+    return {body,parts,fins,flaps,poseMouth,intake:jaw?.intake};
   });
 }
 
@@ -915,7 +924,14 @@ function wideJaw(parent,spec){
     }
   }
   const opening = head==='whale' ? .68 : head==='flowerhorn' ? .64 : .93;
-  return amount=>{
+  const gap = Math.sin(opening)*span;
+  const intake = {
+    frame:parent,
+    // These are in the same model frame as the upper lip and jaw hinge.
+    entrance:new T.Vector3(front+L*.024,0,jawLine-thickness*.60-gap*.34),
+    throat:new T.Vector3(hinge+span*.43,0,jawLine-thickness*.62-gap*.19),
+  };
+  function pose(amount){
     jaw.rotation.y = amount*opening;
     const recess = Math.sin(jaw.rotation.y)*span;
     cavity.rotation.y = jaw.rotation.y*.47;
@@ -923,7 +939,8 @@ function wideJaw(parent,spec){
     cavity.scale.z = thickness*.18+recess*.38;
     cavity.visible = amount>.06;
     toothRow.visible = lowerRow.visible = amount>.19;
-  };
+  }
+  return {pose,intake};
 }
 
 function bigSwimmer(spec){
