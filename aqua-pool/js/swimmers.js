@@ -136,23 +136,23 @@ function swimmer(o,build){
   const eyes = []; inner.traverse(m=>{ if(m.userData.side) eyes.push(m); });
   const base = body.geometry.attributes.position.array.slice(), L = o.len;
   const wave = (x,phase,amp)=>{ const back = 0.5-x/L; return Math.sin(phase-back*4.2)*amp*back*back*L; };
+  const bankLimit = o.aquarium ? 0.24 : 0.5;
   let phase = rnd()*6, last = null, bank = 0, tick = 0;
-  return Object.assign(o,{obj:group, real:true, animate(dt,swim,s,measureBounds){
+  return Object.assign(o,{obj:group, real:true, animate(dt,swim,s){
     phase += dt*(o.aquarium ? 4.4+swim*8 : 3+swim*9); water.value += dt/all;
     const amp = (o.aquarium ? 0.078 : 0.06)+swim*0.07;
-    if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-0.5,Math.min(0.5,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
+    if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-bankLimit,Math.min(bankLimit,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
     inner.rotation.x = bank+Math.sin(phase*0.5)*0.05;
     const p = body.geometry.attributes.position, a = p.array;
     for(let i=0;i<a.length;i+=3) a[i+1] = base[i+1]+wave(base[i],phase,amp);
     p.needsUpdate = true;
-    if(measureBounds) body.geometry.computeBoundingBox();
     for(const m of fins){ const q = m.geometry.attributes.position, v = q.array, b = m.userData.base, uv = m.geometry.attributes.uv.array;
       for(let i=0,k=0;i<v.length;i+=3,k+=2){ const r = uv[k+1];
         v[i+1] = b[i+1]+wave(Math.max(-L*0.75,b[i]),phase,amp)+Math.sin(phase*1.6-uv[k]*5-r*2)*r*r*L*0.018;
         if(o.aquarium && m===fins[0]) v[i+2] = b[i+2]+Math.sin(phase-1.6*r)*r*r*L*0.035;
       }
       q.needsUpdate = true; if(tick%3===0) m.geometry.computeVertexNormals();
-      if(measureBounds) m.geometry.computeBoundingBox(); }
+    }
     tick++;
     for(const [m,x,y] of parts) m.position.y = y+wave(x,phase,amp);
     for(const [m,side] of flaps){
@@ -164,7 +164,7 @@ function swimmer(o,build){
       }
     }
     if(poseMouth) poseMouth(s?.mouthOpen||0);
-    facing(eyes);
+    if(!o.aquarium) facing(eyes);
   }});
 }
 let all = 1; // how many friends share the water clock
