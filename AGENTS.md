@@ -184,3 +184,4 @@ Layout rule added.
 - V-0.69: Age 3 fish look for clear water to pass and give way. They turn before swimming back, and their tails and side fins keep moving even when they slow down.
 - V-0.70: Age 3 fish steer around each other without jumping to new places. Their turns keep the dorsal side up, and the Speed control shows three distinct levels.
 - V-0.71: Age 3 fish have rounded bellies and a slightly lower viewing angle. The guppy, fantail and tiger barb follow the approved color and shape reference.
+- V-0.72: Holding an Age 3 fish in its ring shows a close-up of just that fish. Lifting restores the full aquarium and the fish swims in the middle of its ring again.
