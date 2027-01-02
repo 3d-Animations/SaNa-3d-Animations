@@ -181,3 +181,4 @@ Layout rule added.
 - V-0.66: Free Age 3 fish follow a moving touch in a spaced school. Quick drops through different slots split the school so each group can eat at its slot.
 - V-0.67: Gathering fish leave a visible gap, including between their fins and tails, while following a touch or waiting around a tap.
 - V-0.68: Hold and drag an individual Age 3 fish, like in the Age 2 pond. Touch open water to gather the fish with space between them.
+- V-0.69: Age 3 fish look for clear water to pass and give way. They turn before swimming back, and their tails and side fins keep moving even when they slow down.

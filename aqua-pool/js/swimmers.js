@@ -138,8 +138,8 @@ function swimmer(o,build){
   const wave = (x,phase,amp)=>{ const back = 0.5-x/L; return Math.sin(phase-back*4.2)*amp*back*back*L; };
   let phase = rnd()*6, last = null, bank = 0, tick = 0;
   return Object.assign(o,{obj:group, real:true, animate(dt,swim,s,measureBounds){
-    phase += dt*(3+swim*9); water.value += dt/all;
-    const amp = 0.06+swim*0.07;
+    phase += dt*(o.aquarium ? 4.4+swim*8 : 3+swim*9); water.value += dt/all;
+    const amp = (o.aquarium ? 0.078 : 0.06)+swim*0.07;
     if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-0.5,Math.min(0.5,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
     inner.rotation.x = bank+Math.sin(phase*0.5)*0.05;
     const p = body.geometry.attributes.position, a = p.array;
@@ -148,12 +148,21 @@ function swimmer(o,build){
     if(measureBounds) body.geometry.computeBoundingBox();
     for(const m of fins){ const q = m.geometry.attributes.position, v = q.array, b = m.userData.base, uv = m.geometry.attributes.uv.array;
       for(let i=0,k=0;i<v.length;i+=3,k+=2){ const r = uv[k+1];
-        v[i+1] = b[i+1]+wave(Math.max(-L*0.75,b[i]),phase,amp)+Math.sin(phase*1.6-uv[k]*5-r*2)*r*r*L*0.018; }
+        v[i+1] = b[i+1]+wave(Math.max(-L*0.75,b[i]),phase,amp)+Math.sin(phase*1.6-uv[k]*5-r*2)*r*r*L*0.018;
+        if(o.aquarium && m===fins[0]) v[i+2] = b[i+2]+Math.sin(phase-1.6*r)*r*r*L*0.035;
+      }
       q.needsUpdate = true; if(tick%3===0) m.geometry.computeVertexNormals();
       if(measureBounds) m.geometry.computeBoundingBox(); }
     tick++;
     for(const [m,x,y] of parts) m.position.y = y+wave(x,phase,amp);
-    for(const [m,side] of flaps) m.rotation.z = side*(0.28+Math.sin(phase*0.9)*0.22);
+    for(const [m,side] of flaps){
+      const beat = phase*0.9+(o.aquarium ? side*0.38 : 0);
+      m.rotation.z = side*(0.28+Math.sin(beat)*(o.aquarium ? 0.34 : 0.22));
+      if(o.aquarium){
+        m.rotation.x = side*(0.12+Math.sin(beat)*0.29);
+        m.rotation.y = Math.cos(beat)*0.24;
+      }
+    }
     if(poseMouth) poseMouth(s?.mouthOpen||0);
     facing(eyes);
   }});
@@ -357,7 +366,7 @@ const speckle = (g,w,h,colour,n,r)=>{ for(let i=0;i<n;i++) oval(g,colour,rnd()*w
 function fish(o){
   const L = o.len, X = u=>(u-0.5)*L, wide = curve(o.wide), top = curve(o.top), bot = curve(o.bot);
   const compact = Boolean(o.mouth);
-  const rig = {name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed};
+  const rig = {name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed,aquarium:o.aquarium};
   if(o.mouth) rig.mouthReach = L*0.51;
   return swimmer(rig,inner=>{
     if(!made[o.skin]) made[o.skin] = skins(o.paint,o.fine||1);
@@ -789,7 +798,7 @@ function aquariumFish(spec){
     form.bot = tankProfiles[profile==='hump'?'egg':profile].map(([u,h])=>[u,h*len*depth*(profile==='bottom'?0.43:0.89)]);
   }
   return fish({
-    name,len,skin:name,reach:len*Math.max(0.27,dorsal*0.76),tilt:1.39,speed:threads?0.92:1.16,
+    name,len,skin:name,reach:len*Math.max(0.27,dorsal*0.76),tilt:1.39,speed:threads?0.92:1.16,aquarium:true,
     metal:0.18,pearlescent:true,barbel,pectoral,mouth:[body,belly],pale:rays(body,belly,back+'77'),fine:0.75,
     ...form,
     eye:{u:eyeAt,z:len*Math.min(depth*0.30,0.030),r:len*sizeEye,iris:'#ddd2aa',rim:belly},
