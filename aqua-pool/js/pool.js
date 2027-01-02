@@ -4,6 +4,7 @@
 // Pinch a friend to change its size.
 (()=>{
 const T = THREE, PI = Math.PI, IW = 1344, IH = 756; // the pool picture: all places are measured on it
+const TANK_RISE = 0.55;
 const canvas = document.getElementById('pool-canvas'), backdrop = document.getElementById('scene');
 let age = document.body.dataset.aquaAge;
 let aquarium = age==='3', empty = age==='4' || age==='5', frameId;
@@ -130,6 +131,10 @@ function showSwimmers(){
       else {
         s.obj.rotation.order = 'ZXY';
         const bounds = new T.Box3().setFromObject(s.obj), {x,y,z} = bounds.max;
+        if(aquarium){
+          const half = bounds.getSize(new T.Vector3()).multiplyScalar(0.5);
+          s.swimBody = {length:half.x,thickness:half.y,height:half.z};
+        }
         s.ringRadius = Math.hypot(Math.max(x,-bounds.min.x),Math.max(y,-bounds.min.y),Math.max(z,-bounds.min.z))*1.08;
       }
     });
@@ -285,7 +290,7 @@ function updateFeeding(dt){
       return;
     }
     const nx = Math.cos(s.h), ny = Math.sin(s.h);
-    const mouthX = s.x+nx*s.mouthReach*s.size, mouthY = s.y+ny*s.mouthReach*s.size;
+    const mouthX = s.x+nx*s.mouthReach*s.size, mouthY = s.y+ny*TANK_RISE*s.mouthReach*s.size;
     if(s.bite){
       const bite = s.bite;
       bite.time += dt;
@@ -597,11 +602,19 @@ let lastWaterTap = null;
 // tank near an edge, instead of squeezing its outer fish onto that edge.
 function guideSchool(f){
   if(!f.school){
+    const free = all.filter(s=>!s.finger && !s.guard);
     const wide = seen.w>seen.h*1.6;
-    f.school = all.filter(s=>!s.finger && !s.guard).map((s,i)=>{
-      const angle = i*2.39996, radius = 63*Math.sqrt(i+1);
-      return {s,x:Math.cos(angle)*radius*(wide?1.33:1),y:Math.sin(angle)*radius*(wide?0.71:1)};
-    });
+    const columns = wide ? 7 : 6, rows = Math.ceil(free.length/columns);
+    // Start with the swimmers already in each row. This avoids sending
+    // friends past one another just to swap places in the school.
+    free.sort((a,b)=>a.y-b.y);
+    f.school = [];
+    for(let row=0;row<rows;row++){
+      const group = free.slice(row*columns,(row+1)*columns).sort((a,b)=>a.x-b.x);
+      group.forEach((s,col)=>f.school.push({
+        s,x:(col-(group.length-1)/2+(row%2-0.5)*0.20)*126,y:(row-(rows-1)/2)*70
+      }));
+    }
   }
   if(!f.school.length) return;
   const extent = room();
@@ -692,7 +705,8 @@ function release(id,cancelled=false){
   }
   if(f.kind!=='lead') return;
   if (ringOn && !cancelled && !f.pinched && isTap(f)) { addRing(f.s); bloop(); return; }
-  const s = f.s; s.finger = null; s.to = away(f.x,f.y); s.dart = 1.4; s.rest = 2+Math.random()*3;
+  const s = f.s; s.finger = null; s.to = away(f.x,f.y); s.dart = aquarium ? 0.75 : 1.4; s.rest = 2+Math.random()*3;
+  if(aquarium) s.v = Math.min(s.v,120);
   for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
   ripple(f.x,f.y,1.3); bloop();
 }
@@ -719,13 +733,18 @@ const room2 = s=>(s.world?34:Math.min(78,s.len*0.34))*s.size;
 function tankTraffic(){
   return all.map(fish=>{
     const speed = fish.finger || fish.guard || fish.bite ? 0 : fish.v;
-    return {fish,x:fish.x,y:fish.y,speed,vx:Math.cos(fish.h)*speed,vy:Math.sin(fish.h)*speed,
-      radius:fish.guard?.r || room2(fish),feeding:Boolean(fish.food || fish.bite)};
+    const forward = Math.cos(fish.h), rise = Math.sin(fish.h);
+    const {length,thickness,height} = fish.swimBody;
+    const radius = fish.guard?.r, sideView = Math.hypot(forward,rise*TANK_RISE);
+    return {fish,x:fish.x,y:fish.y,speed,vx:forward*speed,vy:rise*speed,
+      radius:radius || room2(fish),halfX:radius || fish.size*Math.hypot(length*forward,thickness*rise,height*0.20),
+      halfY:radius || fish.size*Math.hypot(length*rise*TANK_RISE,height*sideView,thickness*0.24),
+      feeding:Boolean(fish.food || fish.bite)};
   });
 }
+const sharingFood = (s,other)=>(s.food || s.bite) && other.feeding && !other.fish.guard;
 function tankGap(s,other){
-  const together = (s.food || s.bite) && other.feeding;
-  return (room2(s)+other.radius)*(together && !other.fish.guard ? 0.68 : 1) + 5;
+  return (room2(s)+other.radius)*(sharingFood(s,other) ? 0.68 : 1) + 5;
 }
 
 // Compare the openings on either side. A wall or another swimmer can make the
@@ -743,32 +762,36 @@ function laneCost(s,traffic,area,angle,side,advance,gap){
   return cost;
 }
 
-function steerInTank(s,angle,distance,traffic,area){
+function steerInTank(s,angle,distance,traffic,self,area){
   const ux = Math.cos(angle), uy = Math.sin(angle);
-  const reach = Math.min(distance+22,155+Math.min(95,s.v));
+  const reach = Math.min(distance+35,210+Math.min(95,s.v));
   let obstacle = null, overtaker = null, nearest = Infinity, closestBehind = Infinity;
   for(const other of traffic){
     if(other.fish===s) continue;
     const x = other.x-s.x, y = other.y-s.y;
-    const ahead = x*ux+y*uy, across = y*ux-x*uy, gap = tankGap(s,other);
+    const ahead = x*ux+y*uy, across = y*ux-x*uy;
+    const halfX = self.halfX+other.halfX, halfY = self.halfY+other.halfY;
+    const apart = sharingFood(s,other) ? 0.65 : 1.06;
+    const alongGap = Math.hypot(halfX*ux,halfY*uy)*apart+9;
+    const gap = Math.max(tankGap(s,other),Math.hypot(halfX*uy,halfY*ux)*apart+9);
     if(ahead>0 && ahead<reach){
       const projected = across+(other.vy*ux-other.vx*uy)*0.32;
       const clearance = across*projected<0 ? 0 : Math.min(Math.abs(across),Math.abs(projected));
       const score = ahead+clearance*0.55;
-      if(clearance<gap*1.12 && score<nearest){
+      if(clearance<gap*1.25 && score<nearest){
         nearest = score;
-        obstacle = {other,ahead,clearance,gap};
+        obstacle = {other,ahead,clearance,gap,alongGap};
       }
-    }else if(ahead<0 && ahead>-148 && Math.abs(across)<gap*0.8 &&
-      other.speed>s.v+16 && other.vx*ux+other.vy*uy>other.speed*0.77 && -ahead<closestBehind){
+    }else if(ahead<0 && ahead>-Math.max(165,alongGap+52) && Math.abs(across)<gap*0.95 &&
+      other.speed>s.v+14 && other.vx*ux+other.vy*uy>other.speed*0.77 && -ahead<closestBehind){
       closestBehind = -ahead;
-      overtaker = {other,ahead:-ahead,clearance:Math.abs(across),gap};
+      overtaker = {other,ahead:-ahead,clearance:Math.abs(across),gap,alongGap};
     }
   }
   const trafficAhead = obstacle || overtaker;
   if(!trafficAhead){ s.pass = null; return 0; }
 
-  const {other,ahead,clearance,gap} = trafficAhead;
+  const {other,ahead,clearance,gap,alongGap} = trafficAhead;
   const yielding = !obstacle;
   if(s.pass?.fish!==other.fish || s.pass.yielding!==yielding){
     const preferred = yielding ? 1 : -1;
@@ -777,19 +800,26 @@ function steerInTank(s,angle,distance,traffic,area){
     const alternative = laneCost(s,traffic,area,angle,-preferred,advance,gap);
     s.pass = {fish:other.fish,yielding,side:alternative+9<cost ? -preferred : preferred};
   }
-  const urgency = Math.max(0.18,Math.min(1,1-ahead/(yielding?165:reach)));
-  const crowded = Math.max(0,1-clearance/(gap*1.15));
-  return s.pass.side*urgency*crowded*(yielding?0.82:1.76);
+  const urgency = Math.max(0,Math.min(1,1-(ahead-alongGap)/(yielding?95:140)));
+  const crowded = Math.max(0,1-clearance/(gap*1.32));
+  return s.pass.side*urgency*crowded*(yielding?1.26:2.08);
 }
 
-function advanceInTank(s,step,traffic,area){
+function advanceInTank(s,step,traffic,self,area){
   const ux = Math.cos(s.h), uy = Math.sin(s.h);
+  const padding = s.flee?.finger ? 11 : 6;
   for(const other of traffic){
-    if(other.fish===s) continue;
-    const x = other.x-s.x, y = other.y-s.y;
-    const ahead = x*ux+y*uy, across = y*ux-x*uy, gap = tankGap(s,other);
-    if(ahead<=0 || Math.abs(across)>=gap || ahead-gap>=step) continue;
-    step = Math.min(step,Math.max(0,ahead-Math.sqrt(gap*gap-across*across)));
+    if(other===self) continue;
+    const factor = sharingFood(s,other) ? 0.65 : 1.06;
+    const gapX = (self.halfX+other.halfX)*factor+padding;
+    const gapY = (self.halfY+other.halfY)*factor+padding;
+    const x = (other.x-s.x)/gapX, y = (other.y-s.y)/gapY;
+    const dx = ux/gapX, dy = uy/gapY, rate = Math.hypot(dx,dy);
+    const ahead = (x*dx+y*dy)/rate, across = (y*dx-x*dy)/rate;
+    if(ahead<=0 || Math.abs(across)>=1 || ahead-1>=step*rate) continue;
+    // Stop before the other swimmer's space. The next frame can turn and
+    // move into an opening, with no second pass that shifts its position.
+    step = Math.min(step,Math.max(0,(ahead-Math.sqrt(1-across*across))/rate));
   }
   if(ux>0) step = Math.min(step,(area.x-s.x)/ux);
   if(ux<0) step = Math.min(step,(-area.x-s.x)/ux);
@@ -801,7 +831,7 @@ function advanceInTank(s,step,traffic,area){
   return step;
 }
 
-function swimInTank(s,dt,dx,dy,distance,fast,busy,traffic){
+function swimInTank(s,dt,dx,dy,distance,fast,busy,traffic,self){
   if(dt<=0) return;
   if(distance<7){
     s.v *= Math.exp(-dt*7);
@@ -810,10 +840,10 @@ function swimInTank(s,dt,dx,dy,distance,fast,busy,traffic){
     return;
   }
   const angle = Math.atan2(dy,dx), area = shore();
-  const lane = steerInTank(s,angle,distance,traffic,area);
+  const lane = steerInTank(s,angle,distance,traffic,self,area);
   s.lane += (lane-s.lane)*(1-Math.exp(-dt*7));
   const target = angle+s.lane;
-  const change = turnAngle(target,s.h), limit = dt*(busy?5.8:3.3);
+  const change = turnAngle(target,s.h), limit = dt*(busy?3.9:2.8);
   s.h += Math.max(-limit,Math.min(limit,change));
   // Brake during a U-turn. All automatic translation is along the current
   // heading, so the fish cannot travel tail-first while it turns.
@@ -821,21 +851,21 @@ function swimInTank(s,dt,dx,dy,distance,fast,busy,traffic){
   const want = Math.min(fast,distance*2.6)*forward**2;
   s.v += (want-s.v)*(1-Math.exp(-dt*(busy?6:3)));
   const step = Math.min(distance,s.v*dt*forward);
-  const moved = advanceInTank(s,step,traffic,area);
+  const moved = advanceInTank(s,step,traffic,self,area);
   if(moved<step) s.v *= Math.exp(-dt*5);
 }
 
-function move(s,dt,traffic){
+function move(s,dt,traffic,self){
   if(s.bite){ s.v *= Math.max(0,1-dt*8); return; }
   let goal = s.to, fast = 70*s.speed, look = null;
   if(s.finger){ goal = aquarium ? onShore(s.finger.x,s.finger.y) : [s.finger.x,s.finger.y]; fast = 620; look = goal; }
-  else if(s.food){ goal = [s.food.x,s.food.y]; fast = 455; look = goal; }
+  else if(s.food){ goal = [s.food.x,s.food.y]; fast = 275; look = goal; }
   else if(s.flee){ // to the shore or to the finger, a little wait there, then back to its own ways
-    goal = s.flee.to; fast = 430; s.flee.time += dt; look = s.flee.at || null;
+    goal = s.flee.to; fast = aquarium ? 195 : 430; s.flee.time += dt; look = s.flee.at || null;
     const held = s.flee.finger && !s.flee.finger.up; // waits as long as the child holds
     if(!held && (Math.hypot(goal[0]-s.x,goal[1]-s.y)<14 || s.flee.time>3)){ s.flee.stay -= dt;
       if(s.flee.stay<=0){ s.flee = null; s.to = somewhere(); s.rest = 4+Math.random()*5; } }
-  } else if(s.dart>0){ s.dart -= dt; fast = Math.max(110,420*s.speed); }
+  } else if(s.dart>0){ s.dart -= dt; fast = aquarium ? 155 : Math.max(110,420*s.speed); }
   else if(s.kind==='frog'){ hopAbout(s,dt); return; }
   else if(s.rest<=0){ if(s.name.startsWith('duckling') && !duckMum.finger && Math.random()<0.8){
       const n = s.name.endsWith('1')?1:2; goal = s.to = inside(duckMum.x-Math.cos(duckMum.h)*95*n, duckMum.y-Math.sin(duckMum.h)*95*n); s.rest = 1.2; }
@@ -843,7 +873,7 @@ function move(s,dt,traffic){
   s.rest -= dt;
   const busy = s.finger || s.food || s.flee || s.dart>0;
   const dx = goal[0]-s.x, dy = goal[1]-s.y, far = Math.hypot(dx,dy);
-  if(aquarium && !s.finger){ swimInTank(s,dt,dx,dy,far,fast,busy,traffic); return; }
+  if(aquarium && !s.finger){ swimInTank(s,dt,dx,dy,far,fast,busy,traffic,self); return; }
   const want = Math.min(fast, far*(s.finger?6:2.6)); s.v += (want-s.v)*Math.min(1,dt*(busy?7:2));
   let face = null;
   if(far>12) face = Math.atan2(dy,dx); else if(look && far>4) face = Math.atan2(look[1]-s.y,look[0]-s.x);
@@ -889,55 +919,19 @@ function show3d(s){
   if(s.spin3) s.obj.quaternion.premultiply(q.setFromAxisAngle(upward,s.spin3));
   if(g) s.obj.quaternion.premultiply(g.q);
 }
-const schoolBounds = new T.Box3();
-function reserveSwimSpace(){
-  const padding = Math.max(4,2/viewScale);
-  const area = shore(), placed = [];
-  // The fish are viewed straight on. Use their animated silhouettes' bounding
-  // rectangles, including fins and tails, to leave a visible gap at draw time.
-  const order = [...all.filter(s=>s.guard),...all.filter(s=>!s.guard && s.finger),
-    ...all.filter(s=>!s.guard && !s.finger)];
-  for(const s of order){
-    const bounds = schoolBounds.setFromObject(s.obj);
-    const left = bounds.min.x-s.x-padding, right = bounds.max.x-s.x+padding;
-    const bottom = bounds.min.y-s.y-padding, top = bounds.max.y-s.y+padding;
-    if(!s.guard){
-      const minX = Math.max(-area.x,-seen.w/2-left), maxX = Math.min(area.x,seen.w/2-right);
-      const minY = Math.max(-area.y,-seen.h/2-bottom), maxY = Math.min(area.y,seen.h/2-top);
-      const x = Math.max(minX,Math.min(maxX,s.x)), y = Math.max(minY,Math.min(maxY,s.y));
-      const blocked = (cx,cy)=>placed.some(other=>cx+left<other.right && cx+right>other.left &&
-        cy+bottom<other.top && cy+top>other.bottom);
-      let nextX = x, nextY = y;
-      if(blocked(x,y)){
-        // A nearest free position can be beside a fish, or on a tank edge.
-        // Check those boundaries rather than shrinking the gap at the walls.
-        const xs = [x,minX,maxX], ys = [y,minY,maxY];
-        for(const other of placed){
-          xs.push(other.left-right-0.01,other.right-left+0.01);
-          ys.push(other.bottom-top-0.01,other.top-bottom+0.01);
-        }
-        let best = Infinity;
-        for(const cx of xs){
-          if(cx<minX || cx>maxX) continue;
-          const dx = (cx-x)**2;
-          if(dx>=best) continue;
-          for(const cy of ys){
-            const distance = dx+(cy-y)**2;
-            if(cy<minY || cy>maxY || distance>=best || blocked(cx,cy)) continue;
-            best = distance;
-            nextX = cx; nextY = cy;
-          }
-        }
-      }
-      s.x = s.obj.position.x = nextX;
-      s.y = s.obj.position.y = nextY;
-    }
-    placed.push({left:s.x+left,right:s.x+right,bottom:s.y+bottom,top:s.y+top});
-  }
+const tankForward = new T.Vector3(), tankUp = new T.Vector3(), tankSide = new T.Vector3();
+const tankPose = new T.Matrix4(), tankDepth = Math.sqrt(1-TANK_RISE*TANK_RISE);
+function faceInTank(s){
+  const rise = Math.sin(s.h);
+  tankForward.set(Math.cos(s.h),rise*TANK_RISE,rise*tankDepth);
+  // Keep the dorsal side up as the nose turns toward or away from the glass.
+  tankUp.set(0,1,0).addScaledVector(tankForward,-tankForward.y).normalize();
+  tankSide.crossVectors(tankUp,tankForward);
+  s.obj.quaternion.setFromRotationMatrix(tankPose.makeBasis(tankForward,tankSide,tankUp));
 }
 function update(dt){
   updateTankWater(dt);
-  if(aquarium) updateFeeding(dt*pace);
+  if(aquarium) updateFeeding(dt);
   const guarded = all.filter(s=>s.guard);
   if (guardLayoutDirty) {
     arrangeRings(guarded.sort((a,b)=>b.ringRadius*b.size-a.ringRadius*a.size));
@@ -950,10 +944,12 @@ function update(dt){
   }
   if(!aquarium) apart(dt*pace); // before the pond's ring boundaries are enforced
   const traffic = aquarium ? tankTraffic() : null;
-  const gathering = aquarium && all.some(s=>s.flee?.finger && !s.food && !s.bite);
   all.forEach((s,i)=>{
-    const d = dt*pace; // the Speed tab slows or quickens everything, held friends too
-    if (!s.guard) { move(s,d,traffic); turning(s,dt); }
+    const d = dt*pace, self = traffic?.[i];
+    if(!s.guard){
+      move(s,aquarium && s.finger && pace>0 ? dt : d,traffic,self);
+      if(!aquarium) turning(s,dt);
+    }
     const size = s.guard?.size ?? s.size;
     // nobody else may cross into a ring
     s.avoid = s.guard ? null : p=>keepOut(p,26,s);
@@ -963,9 +959,13 @@ function update(dt){
       if(s.x!==bx || s.y!==by){ const [gx,gy] = s.to; const side = (s.x-bx)*(gy-by)-(s.y-by)*(gx-bx)>0 ? -1 : 1, n = Math.hypot(s.x-bx,s.y-by)||1, step = 70*s.speed*d;
         s.x -= (s.y-by)/n*step*side; s.y += (s.x-bx)/n*step*side; keepOut(s,room2(s),s); } }
     else if(!s.guard) keepOut(s,40,s);
-    if(aquarium && !s.guard) [s.x,s.y] = onShore(s.x,s.y);
-    // a friend that is turning over is lifted above the others, so it is seen whole
-    const swim = s.guard ? 0.04 : Math.min(1,s.v/260), z = s.guard ? 260+i : s.finger||s.roll||s.spin3 ? 220 : s.floats ? 120+i : s.layer;
+    if(aquarium && !s.guard){
+      [s.x,s.y] = onShore(s.x,s.y);
+      self.x = s.x;
+      self.y = s.y;
+    }
+    const swim = s.guard ? 0.04 : Math.min(1,s.v/260);
+    const z = s.guard ? 260+i : aquarium ? s.layer : s.finger||s.roll||s.spin3 ? 220 : s.floats ? 120+i : s.layer;
     if (s.world) {
       if (s.guard) {
         s.place(0,0,0,size,0,0,0,0,true);
@@ -977,8 +977,9 @@ function update(dt){
     } else {
       s.obj.position.set(s.x,s.y,s.hop?200:z);
       s.obj.scale.setScalar(size*(s.hop?1+0.45*Math.sin(Math.min(1,s.hop)*PI):1));
-      s.animate(!aquarium && s.guard?.finger ? 0 : d,swim,s,gathering);
-      if(s.kind==='star'){ s.spin = (s.spin??s.h)+(s.guard?0:d*(0.08+swim*1.5)); s.obj.rotation.set(0,0,s.spin); }
+      s.animate(!aquarium && s.guard?.finger ? 0 : d,swim,s);
+      if(aquarium) faceInTank(s);
+      else if(s.kind==='star'){ s.spin = (s.spin??s.h)+(s.guard?0:d*(0.08+swim*1.5)); s.obj.rotation.set(0,0,s.spin); }
       else if(s.upright){ const left = Math.cos(s.h-turn)<0; s.obj.rotation.set(0,0,turn); s.obj.scale.x = left?-size:size; }
       else s.obj.rotation.set(-s.tilt*Math.cos(s.h-turn),0,s.h);
       show3d(s);
@@ -988,7 +989,6 @@ function update(dt){
     s.shade.position.set(s.x-off*0.45+Math.sin(turn)*off*0.5, s.y-off, -390+i*0.1);
     s.shade.scale.set(s.len*size*(s.world?0.6:1.05), Math.max(s.len*0.34,s.wide*2)*size, 1); s.shade.rotation.z = s.upright?0:s.h;
   });
-  if(gathering) reserveSwimSpace();
   // hint rings in the middle of the pool while no one is touching
   idle -= dt; if(!aquarium && idle<=0 && !fingers.size){ ripple(0,0,1); idle = 2.2; }
   for(let i=rings.length-1;i>=0;i--){ const r = rings[i]; r.age += dt*Math.min(1,pace);

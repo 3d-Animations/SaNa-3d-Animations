@@ -27,12 +27,32 @@ $('music').onclick = ()=>{ pool.musicOn = !pool.musicOn; soundButtons(); };
 $('steps').onclick = ()=>{ pool.soundOn = !pool.soundOn; soundButtons(); pool.bloop(); };
 soundButtons();
 
-// speed: equal steps, round and round
-const SPEEDS = [['Slow',0.25],['Medium',0.5],['Normal',1],['Fast',2]]; // each step is double the one before
-function setSpeed(n){ const [name,k] = SPEEDS[n]; pool.pace = k; $('pace').dataset.step = name; $('pace').querySelector('strong').textContent = name; }
-let speed = SPEEDS.findIndex(s=>s[0]===read('aquaSpeed')); if(speed<0) speed = 2;
-setSpeed(speed);
-$('pace').onclick = ()=>{ closeMenus(); speed = (speed+1)%SPEEDS.length; setSpeed(speed); keep('aquaSpeed',SPEEDS[speed][0]); };
+// Each room remembers its own speed. The aquarium uses three closely spaced steps.
+const POND_SPEEDS = [['Slow',0.25],['Medium',0.5],['Normal',1],['Fast',2]];
+const TANK_SPEEDS = [['Slow',0.7],['Normal',1],['Fast',1.3]];
+const speedButton = $('pace');
+const speedChoices = ()=>pool.aquarium ? TANK_SPEEDS : POND_SPEEDS;
+const speedKey = ()=>pool.aquarium ? 'aquariumSpeed' : 'aquaSpeed';
+let speed;
+function setSpeed(n){
+  const [name,multiplier] = speedChoices()[n];
+  speed = n;
+  pool.pace = multiplier;
+  speedButton.dataset.step = name;
+  speedButton.querySelector('strong').textContent = name;
+  if(pool.aquarium) speedButton.dataset.swimLevel = n+1;
+  else delete speedButton.dataset.swimLevel;
+}
+function restoreSpeed(){
+  const choices = speedChoices(), saved = read(speedKey());
+  const selected = choices.findIndex(([name])=>name===saved);
+  setSpeed(selected===-1 ? choices.findIndex(([name])=>name==='Normal') : selected);
+}
+speedButton.onclick = ()=>{
+  closeMenus();
+  setSpeed((speed+1)%speedChoices().length);
+  keep(speedKey(),speedButton.dataset.step);
+};
 
 // Guard ring: on, a tap rings a friend; off, every ring goes and all swim freely
 function setRing(on){ pool.ringOn = on; $('ring').setAttribute('aria-pressed',on); $('ring').querySelector('strong').textContent = on?'On':'Off'; }
@@ -198,6 +218,8 @@ function paintRoom(){
   $('aqua-water-tap').textContent = aquarium ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends go to the shore';
   $('aqua-water-repeat').textContent = aquarium ? '💧 Double-tap to send the fish to the edges. Hold and slide to lead them' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
   $('aqua-food-help').hidden = !aquarium;
+  $('aqua-speed-help').textContent = aquarium ? '💨 Speed: Slow, Normal, Fast' : '💨 Speed: Slow, Medium, Normal, Fast';
+  restoreSpeed();
   $('aqua-drag-help').textContent = aquarium
     ? '🐠 Touch and hold a fish, then slide to move that fish. Slide through open water to lead the whole school.'
     : oldDragHelp;
