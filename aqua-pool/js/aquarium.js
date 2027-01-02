@@ -12,8 +12,9 @@ const AquaTank = (() => {
     const angle = i*2.39996, radius = Math.sqrt(i)*2.15;
     return [Math.cos(angle)*radius,Math.sin(angle)*radius*0.72];
   });
-  const livePortion = [[-9,1],[9,-4],[2,8]];
-  const foodNames = ['shrimp','feeding worms'];
+  const livePortion = [[-10,1],[9,-4],[2,8],[-1,-8]];
+  const foodNames = ['shrimp','feeding worms','dried fish food'];
+  const directions = ['left','middle','right'];
   const falling = new Map();
   let chosen = null, drag = null, feed = null, live = false;
 
@@ -23,8 +24,8 @@ const AquaTank = (() => {
   const tanks = [
     {file:'acrylic-feeding-tank.webp',lid:{x:66,y:88,width:1548,height:243},feederHeight:166,
       tankFloor:{x:80,y:331,width:1512,height:458},jars:jarPixels,slots:slotPixels},
-    {file:'acrylic-live-food-tank.webp',lid:{x:66,y:88,width:1548,height:243},feederHeight:166,
-      tankFloor:{x:80,y:331,width:1512,height:458},jars:[[663,171],[1281,171]],slots:[null,[971,233]]},
+    {file:'acrylic-three-feeder-tank.webp',lid:{x:66,y:72,width:1548,height:259},feederHeight:204,
+      tankFloor:{x:80,y:331,width:1512,height:458},jars:[[522,151],[928,151],[1345,151]],slots:[[522,250],[932,250],[1350,250]]},
   ];
   for(const tank of tanks){
     tank.photo = new Image();
@@ -107,11 +108,14 @@ const AquaTank = (() => {
       });
     };
     boxes.forEach((el,i)=>{
-      bounds(el,tank.jars[i],live ? 218 : 149,live ? 151 : 91);
+      el.dataset.food = i;
+      bounds(el,tank.jars[i],live ? 224 : 149,live ? 122 : 91);
       if(!el.hidden) el.setAttribute('aria-label','Pick up '+(live ? foodNames[i] : ['red pellets','green pellets','golden pellets'][i]));
     });
-    slots.forEach((el,i)=>bounds(el,tank.slots[i],live ? 194 : 165,51));
-    slots[1].setAttribute('aria-label',live ? 'Drop food through the feeding slot' : 'Drop grains through slot two');
+    slots.forEach((el,i)=>{
+      bounds(el,tank.slots[i],live ? 202 : 165,51);
+      el.setAttribute('aria-label',live ? 'Drop food through the '+directions[i]+' slot' : 'Drop grains through slot '+['one','two','three'][i]);
+    });
     return {x:0,y:waterline,width:w,height:h-waterline};
   }
 
@@ -124,7 +128,7 @@ const AquaTank = (() => {
     ghost.dataset.food = boxes.indexOf(box);
     const b = box.getBoundingClientRect();
     showPinch({x:b.left+b.width/2,y:b.top+b.height*0.24});
-    status.textContent = live ? 'Picked up '+foodNames[boxes.indexOf(box)]+'. Drop the food through the center slot.'
+    status.textContent = live ? 'Picked up '+foodNames[boxes.indexOf(box)]+'. Drop it through any feeding slot.'
       : 'Pellets picked up. Drop them through any slot.';
   }
   function done(){
@@ -195,7 +199,7 @@ const AquaTank = (() => {
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
         jar.animate([{opacity:0,translate:'0 17%'},{opacity:1,translate:'0 0'}],{duration:420,easing:'ease-out'});
       }
-      status.textContent = 'Dropped '+foodNames[food]+' into the tank. The jar refilled.';
+      status.textContent = 'Dropped '+foodNames[food]+' through the '+directions[i]+' slot. The jar refilled.';
     }else status.textContent = 'Grains dropped through slot '+(i+1)+'.';
   }
   pinch.forEach(([x,y])=>{
@@ -273,7 +277,7 @@ const AquaTank = (() => {
     },true);
     slots.forEach(slot=>slot.addEventListener('click',()=>{
       if(chosen) releaseGrains(slot,boxes.indexOf(chosen));
-      else status.textContent = live ? 'Choose the shrimp or worm jar first.' : 'Touch a jar to pick up grains first.';
+      else status.textContent = live ? 'Choose a food jar first.' : 'Touch a jar to pick up grains first.';
     }));
     document.getElementById('pool-canvas').addEventListener('pointerdown',()=>{ if(chosen && !drag) select(null); });
   }
