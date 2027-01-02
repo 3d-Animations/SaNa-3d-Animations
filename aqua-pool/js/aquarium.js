@@ -12,23 +12,29 @@ const AquaTank = (() => {
     const angle = i*2.39996, radius = Math.sqrt(i)*2.15;
     return [Math.cos(angle)*radius,Math.sin(angle)*radius*0.72];
   });
+  const livePortion = [[-9,1],[9,-4],[2,8]];
+  const foodNames = ['shrimp','feeding worms'];
   const falling = new Map();
-  let chosen = null, drag = null, feed = null;
+  let chosen = null, drag = null, feed = null, live = false;
 
-  const photo = new Image();
   const floor = document.createElement('canvas');
-  let view, ready = false;
-  photo.onload = () => { ready = true; if(view) paint(); };
-  photo.onerror = () => { ready = true; };
-
-  // Use the tank and its feeding lid as the playroom itself. The countertop and
-  // room along the outside of the original photo are outside these crops.
-  const lid = {x:66,y:88,width:1548,height:243};
-  const feederHeight = 166;
-  const tankFloor = {x:80,y:331,width:1512,height:458};
+  let view;
+  // The crops fill the playroom while retaining the same tank and lid on phones.
+  const tanks = [
+    {file:'acrylic-feeding-tank.webp',lid:{x:66,y:88,width:1548,height:243},feederHeight:166,
+      tankFloor:{x:80,y:331,width:1512,height:458},jars:jarPixels,slots:slotPixels},
+    {file:'acrylic-live-food-tank.webp',lid:{x:66,y:88,width:1548,height:243},feederHeight:166,
+      tankFloor:{x:80,y:331,width:1512,height:458},jars:[[663,171],[1281,171]],slots:[null,[971,233]]},
+  ];
+  for(const tank of tanks){
+    tank.photo = new Image();
+    tank.photo.onload = () => { tank.ready = true; if(view?.tank===tank) paint(); };
+    tank.photo.onerror = () => { tank.ready = true; };
+  }
 
   function paint() {
-    const {w,h,waterline,deck,custom} = view;
+    const {w,h,waterline,deck,custom,tank} = view;
+    const {photo,lid,feederHeight,tankFloor} = tank;
     const density = Math.min(devicePixelRatio,2);
     art.width = Math.ceil(w*density);
     art.height = Math.ceil(h*density);
@@ -71,29 +77,41 @@ const AquaTank = (() => {
     brush.drawImage(floor,0,floorTop,w,floorHeight);
   }
 
-  function layout(w,h,stageTop,backdrop){
+  function layout(w,h,stageTop,backdrop,liveFood=false){
+    live = liveFood;
+    const tank = tanks[Number(live)];
+    const {lid,feederHeight,photo} = tank;
     const scale = w/lid.width;
-    const waterline = Math.round(Math.min(lid.height*scale,h*.33));
+    const waterline = Math.round(Math.min(lid.height*scale,h*(live ? .35 : .33)));
     const deck = Math.min(feederHeight*scale,waterline*.83);
     const custom = Boolean(backdrop.style.backgroundImage);
-    if(!view || view.w!==w || view.h!==h || view.custom!==custom) {
-      view = {w,h,waterline,deck,custom};
+    if(!view || view.w!==w || view.h!==h || view.custom!==custom || view.tank!==tank){
+      view = {w,h,waterline,deck,custom,tank};
       paint();
     }
-    if(!photo.hasAttribute('src')) photo.src = 'assets/acrylic-feeding-tank.webp';
+    if(!photo.hasAttribute('src')) photo.src = 'assets/'+tank.file;
     art.hidden = false;
     backdrop.classList.add('aqua-tank-scene');
     board.hidden = false;
-    const bounds = (el,[x,y],pw,ph)=>{
+    board.classList.toggle('live-food',live);
+    ghost.classList.toggle('live-food',live);
+    const bounds = (el,position,pw,ph)=>{
+      el.hidden = !position;
+      if(!position) return;
+      const [x,y] = position;
       Object.assign(el.style,{
         left:((x-lid.x)*scale)+'px',
         top:(stageTop+(y-lid.y)*deck/feederHeight)+'px',
         width:Math.max(36,pw*scale)+'px',
-        height:Math.min(79,Math.max(26,ph))*deck/feederHeight+'px',
+        height:(live ? Math.max(26,ph*deck/feederHeight) : Math.min(79,Math.max(26,ph))*deck/feederHeight)+'px',
       });
     };
-    boxes.forEach((el,i)=>bounds(el,jarPixels[i],149,91));
-    slots.forEach((el,i)=>bounds(el,slotPixels[i],165,51));
+    boxes.forEach((el,i)=>{
+      bounds(el,tank.jars[i],live ? 218 : 149,live ? 151 : 91);
+      if(!el.hidden) el.setAttribute('aria-label','Pick up '+(live ? foodNames[i] : ['red pellets','green pellets','golden pellets'][i]));
+    });
+    slots.forEach((el,i)=>bounds(el,tank.slots[i],live ? 194 : 165,51));
+    slots[1].setAttribute('aria-label',live ? 'Drop food through the feeding slot' : 'Drop grains through slot two');
     return {x:0,y:waterline,width:w,height:h-waterline};
   }
 
@@ -105,7 +123,8 @@ const AquaTank = (() => {
     ghost.dataset.food = boxes.indexOf(box);
     const b = box.getBoundingClientRect();
     showPinch({x:b.left+b.width/2,y:b.top+b.height*0.24});
-    status.textContent = 'Pellets picked up. Drop them through any slot.';
+    status.textContent = live ? 'Picked up '+foodNames[boxes.indexOf(box)]+'. Drop the food through the center slot.'
+      : 'Pellets picked up. Drop them through any slot.';
   }
   function done(){
     if(drag){
@@ -133,13 +152,14 @@ const AquaTank = (() => {
   }
 
   function releaseGrains(slot,food){
-    if(board.hidden || !slot) return;
+    if(board.hidden || !slot || slot.hidden) return;
     const b = slot.getBoundingClientRect(), i = slots.indexOf(slot);
     const x = b.left+b.width/2, y = b.top+b.height*0.63;
     const waterTop = document.getElementById('pool-canvas').getBoundingClientRect().top;
     const fall = Math.max(0,waterTop-y);
-    const sink = feed(x,food,i,pinch.length);
-    pinch.forEach(([dx,dy],index)=>{
+    const serving = live ? livePortion : pinch;
+    const sink = feed(x,food,i,serving.length);
+    serving.forEach(([dx,dy],index)=>{
       const grain = document.createElement('span');
       grain.className = 'aqua-granule aqua-falling-granule';
       grain.dataset.food = food;
@@ -153,7 +173,7 @@ const AquaTank = (() => {
         {transform:'translate('+(endX-startX)*0.65+'px,'+fall*0.65+'px)',opacity:0,offset:0.75},
         {transform:'translate('+(endX-startX)*0.76+'px,'+fall*0.77+'px)',opacity:1,offset:0.85},
         {transform:'translate('+(endX-startX)+'px,'+fall+'px)',opacity:1},
-      ],{duration:235+fall*1.45,delay:index*21,fill:'both'});
+      ],{duration:235+fall*1.45,delay:index*(live ? 125 : 21),fill:'both'});
       falling.set(grain,animation);
       animation.finished.then(()=>{
         if(!board.hidden && falling.has(grain)){
@@ -165,7 +185,7 @@ const AquaTank = (() => {
         grain.remove();
       });
     });
-    status.textContent = 'Grains dropped through slot '+(i+1)+'.';
+    status.textContent = live ? 'Dropped '+foodNames[food]+' into the tank.' : 'Grains dropped through slot '+(i+1)+'.';
     select(null);
   }
   pinch.forEach(([x,y])=>{
@@ -183,6 +203,7 @@ const AquaTank = (() => {
   };
   function nearbySlot({x,y}){
     return slots.find(slot=>{
+      if(slot.hidden) return false;
       const b = slot.getBoundingClientRect();
       return x>=b.left-10 && x<=b.right+10 && y>=b.top-6 && y<=b.bottom+14;
     });
@@ -242,10 +263,10 @@ const AquaTank = (() => {
     },true);
     slots.forEach(slot=>slot.addEventListener('click',()=>{
       if(chosen) releaseGrains(slot,boxes.indexOf(chosen));
-      else status.textContent = 'Touch a jar to pick up grains first.';
+      else status.textContent = live ? 'Choose the shrimp or worm jar first.' : 'Touch a jar to pick up grains first.';
     }));
     document.getElementById('pool-canvas').addEventListener('pointerdown',()=>{ if(chosen && !drag) select(null); });
   }
   function resetDrag(){ done(); select(null); }
-  return {get ready(){ return ready; },layout,hide,bind,reset,showPinch,hidePinch:()=>{ghost.hidden=true;},demoDrop:()=>releaseGrains(slots[1],1)};
+  return {get ready(){ return Boolean(view?.tank.ready); },layout,hide,bind,reset,showPinch,hidePinch:()=>{ghost.hidden=true;},demoDrop:()=>releaseGrains(slots[1],1)};
 })();

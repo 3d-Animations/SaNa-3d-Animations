@@ -5,7 +5,8 @@ const pondTips = words.textContent;
 const oldDragHelp = $('aqua-drag-help').textContent;
 const ringHelp = $('aqua-ring-help').textContent;
 const aquariumTips = '🐠 Hold and drag one fish. Tap or slide through open water to lead the school. Use different slots to feed separate groups.';
-const tips = ()=>pool.aquarium ? aquariumTips : pondTips;
+const liveTips = 'Drag shrimp or worms to Feed here. Tap water to splash, then tap again to gather. Drag or pinch a swimmer.';
+const tips = ()=>pool.liveFood ? liveTips : pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
 
@@ -33,7 +34,7 @@ const POND_SPEEDS = [['Slow',0.25],['Medium',0.5],['Normal',1],['Fast',2]];
 const TANK_SPEEDS = [['Slow',0.7],['Normal',1],['Fast',1.3]];
 const speedButton = $('pace');
 const speedChoices = ()=>pool.aquarium ? TANK_SPEEDS : POND_SPEEDS;
-const speedKey = ()=>pool.aquarium ? 'aquariumSpeed' : 'aquaSpeed';
+const speedKey = ()=>pool.liveFood ? 'bigSwimmersSpeed' : pool.aquarium ? 'aquariumSpeed' : 'aquaSpeed';
 let speed;
 function setSpeed(n){
   const [name,multiplier] = speedChoices()[n];
@@ -114,7 +115,8 @@ const AQUARIUM_STEPS = [
     },
   }],
 ];
-const demoSteps = ()=>pool.aquarium ? AQUARIUM_STEPS : STEPS;
+const LIVE_STEPS = [...STEPS,['Take worms to the center slot. Watch the jaws open and close.',7,AQUARIUM_STEPS.at(-1)[2]]];
+const demoSteps = ()=>pool.liveFood ? LIVE_STEPS : pool.aquarium ? AQUARIUM_STEPS : STEPS;
 function stopDemo(){
   if(!demo) return;
   cancelAnimationFrame(demo.frame);
@@ -156,7 +158,7 @@ function show(src){
 }
 function scenePick(name){ show(SCENES[name]); Object.keys(SCENES).forEach(n=>$(n).setAttribute('aria-pressed',n===name)); }
 let pictures = [], chosen = null;
-const sceneKey = ()=>pool.aquarium ? 'aquaAquariumScene' : 'aquaScene';
+const sceneKey = ()=>pool.liveFood ? 'aquaBigSwimmersScene' : pool.aquarium ? 'aquaAquariumScene' : 'aquaScene';
 const vault = new Promise(done=>{
   try{
     const open = indexedDB.open('sana-pictures',1);
@@ -216,12 +218,13 @@ function restoreScene(){
   else { chosen = null; scenePick(kept in SCENES ? kept : 'pondbg'); mark(); }
 }
 function paintRoom(){
-  const aquarium = pool.aquarium;
+  const {aquarium,liveFood} = pool;
   words.textContent = tips();
   $('pondbg').textContent = aquarium ? '🌿 Aquarium' : '💧 Pond';
-  $('aqua-water-tap').textContent = aquarium ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends go to the shore';
-  $('aqua-water-repeat').textContent = aquarium ? '💧 Tap another spot to move the school there. Hold and slide to lead it.' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
-  $('aqua-food-help').hidden = !aquarium;
+  $('aqua-water-tap').textContent = aquarium && !liveFood ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends swim away from the splash';
+  $('aqua-water-repeat').textContent = aquarium && !liveFood ? '💧 Tap another spot to move the school there. Hold and slide to lead it.' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
+  $('aqua-food-help').hidden = !aquarium || liveFood;
+  $('aqua-live-food-help').hidden = !liveFood;
   $('aqua-ring-help').textContent = aquarium
     ? '⭕ Ring On: tap a fish to ring it. Hold its ring to see just that fish up close. Lift to return to the tank. Tap its body again to release the ring.'
     : ringHelp;

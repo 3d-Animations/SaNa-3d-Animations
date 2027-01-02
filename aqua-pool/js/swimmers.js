@@ -152,7 +152,7 @@ function swimmer(o,build){
   let phase = rnd()*6, last = null, bank = 0, tick = 0;
   return Object.assign(o,{obj:group, real:true, animate(dt,swim,s,measureBounds){
     phase += dt*(o.aquarium ? 4.4+swim*8 : 3+swim*9); water.value += dt/all;
-    const amp = (o.aquarium ? 0.078 : 0.06)+swim*0.07;
+    const amp = ((o.aquarium ? 0.078 : 0.06)+swim*0.07)*(o.bodyWave??1);
     if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-bankLimit,Math.min(bankLimit,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
     inner.rotation.x = bank+Math.sin(phase*0.5)*0.05;
     const p = body.geometry.attributes.position, a = p.array;
@@ -379,14 +379,14 @@ const speckle = (g,w,h,colour,n,r)=>{ for(let i=0;i<n;i++) oval(g,colour,rnd()*w
 // ---- the other fish, all built the same careful way ----
 function fish(o){
   const L = o.len, X = u=>(u-0.5)*L, wide = curve(o.wide), top = curve(o.top), bot = curve(o.bot);
-  const compact = Boolean(o.mouth);
-  const rig = {name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed,aquarium:o.aquarium};
-  if(o.mouth) rig.mouthReach = L*0.51;
+  const compact = Boolean(o.mouth || o.jaw);
+  const rig = {name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed,aquarium:o.aquarium,bodyWave:o.bodyWave};
+  if(compact) rig.mouthReach = o.mouthReach ?? L*0.51;
   return swimmer(rig,inner=>{
     if(!made[o.skin]) made[o.skin] = skins(o.paint,o.fine||1);
     const skin = made[o.skin], finish = {color:'#ffffff',metalness:o.metal??0.1,roughness:0.34};
     if(o.pearlescent) Object.assign(finish,{roughness:0.34,clearcoat:0.52,emissive:'#ffffff',emissiveMap:skin.map,emissiveIntensity:0.10});
-    const body = loft(L,{wide,top,bot,bellyWidth:o.bellyWidth},mat(Object.assign(finish,skin)),compact); inner.add(body);
+    const body = loft(L,{wide,top,bot,mid:o.mid,bellyWidth:o.bellyWidth},mat(Object.assign(finish,skin)),compact); inner.add(body);
     const fins = o.fins({X,top,bot}), parts = [], flaps = [], e = o.eye;
     for(const side of [-1,1]){
       const u = o.pec||0.68, pec = new T.Group();
@@ -394,12 +394,14 @@ function fish(o){
       pec.position.set(X(u),side*pectoralWidth,-bot(u)*0.5);
       const s = L*(o.pectoral||0.11); pec.add(fin([[s*0.25,0,s*0.2],[0,0,0],[-s*0.25,0,-s*0.3]],[[-s*0.8,side*s*0.45,s*0.3],[-s*1.5,side*s*0.6,-s*0.4],[-s,side*s*0.3,-s*0.9]],o.pale,0.8,compact));
       inner.add(pec); parts.push([pec,X(u),pec.position.y]); flaps.push([pec,side]);
-      const y = side*wide(e.u)*Math.sqrt(Math.max(0.1,1-Math.pow(e.z/top(e.u),2)))*(o.aquarium?1:0.93);
-      parts.push([eye(inner,X(e.u),y,e.z,e.r,side,e.iris,e.rim,o.aquarium),X(e.u),y]);
+      if(e){
+        const y = side*wide(e.u)*Math.sqrt(Math.max(0.1,1-Math.pow(e.z/top(e.u),2)))*(o.aquarium?1:0.93);
+        parts.push([eye(inner,X(e.u),y,e.z,e.r,side,e.iris,e.rim,o.aquarium),X(e.u),y]);
+      }
       if(o.barbel){ const b = tube([[X(0.985),side*3,-2],[X(1)+L*0.03,side*L*0.05,-4],[X(1)+L*0.035,side*L*0.085,-9]],L*0.006,o.barbel); inner.add(b); parts.push([b,X(1),0]); }
     }
     if(o.more) o.more(inner,parts,{X,top,bot,wide});
-    const poseMouth = o.mouth ? feedingMouth(inner,L,o.mouth) : null;
+    const poseMouth = o.jaw ? o.jaw(inner) : o.mouth ? feedingMouth(inner,L,o.mouth) : null;
     inner.add(...fins);
     return {body,parts,fins,flaps,poseMouth};
   });
@@ -860,13 +862,158 @@ function aquariumFish(spec){
   });
 }
 
+// Age 4 silhouettes follow the reference's wide proportions and distinct profiles.
+const wideWater = [
+  {name:'baby-great-white-shark',len:233,width:.150,height:.155,crest:.255,tail:'fork',jaw:.27,head:'shark',colours:['#344e64','#7390a0','#eee8da'],teeth:8},
+  {name:'baby-hammerhead-shark',len:220,width:.120,height:.135,crest:.230,tail:'fork',jaw:.22,head:'hammer',colours:['#58696c','#a0a9a0','#f0e9d8'],teeth:6},
+  {name:'baby-orca',len:250,width:.162,height:.178,crest:.258,tail:'fluke',jaw:.25,head:'orca',colours:['#151c25','#29333b','#faf3e6'],teeth:6},
+  {name:'baby-sperm-whale',len:254,width:.158,height:.169,crest:.062,tail:'fluke',jaw:.34,head:'whale',colours:['#3d5267','#7692a7','#b8ced4'],teeth:6},
+  {name:'red-bellied-piranha',len:173,width:.139,height:.218,crest:.128,tail:'round',jaw:.29,head:'short',colours:['#344b58','#637f8e','#ee6844'],mark:'speckled',teeth:7},
+  {name:'alligator-gar',len:251,width:.079,height:.076,crest:.064,tail:'round',jaw:.34,head:'gar',colours:['#475444','#899568','#d8cc99'],mark:'spots',teeth:9},
+  {name:'barracuda',len:227,width:.077,height:.094,crest:.136,tail:'fork',jaw:.24,head:'slender',colours:['#355569','#82abbc','#dce9e7'],mark:'chevrons',teeth:8},
+  {name:'moray-eel',len:270,width:.074,height:.090,crest:.044,tail:'ribbon',jaw:.26,head:'eel',colours:['#68441f','#ae854a','#e8c077'],mark:'spots',teeth:7},
+  {name:'snakehead',len:218,width:.119,height:.108,crest:.055,tail:'round',jaw:.26,head:'snake',colours:['#403a29','#867452','#c9b178'],mark:'spots',teeth:5},
+  {name:'goliath-tigerfish',len:204,width:.115,height:.152,crest:.151,tail:'fork',jaw:.31,head:'short',colours:['#526b77','#96b2bd','#dce3d8'],mark:'lines',teeth:7},
+  {name:'flowerhorn-cichlid',len:182,width:.132,height:.162,crest:.092,tail:'round',jaw:.20,head:'flowerhorn',colours:['#853e55','#dc6272','#f79894'],mark:'flowerhorn',teeth:0},
+  {name:'silver-arowana',len:229,width:.093,height:.125,crest:.064,tail:'round',jaw:.24,head:'slender',colours:['#667275','#a5b3b0','#ece1c7'],mark:'scales',teeth:0},
+];
+
+function wideJaw(parent,spec){
+  const {len:L,head,jaw:reach,teeth,colours:[back,middle,belly]} = spec;
+  const front = L*0.49, hinge = front-L*reach, thickness = L*(head==='gar' ? .027 : .040);
+  const breadth = L*spec.width*(head==='whale' ? .62 : .74);
+  const jawLine = -L*0.04, span = front-hinge;
+  lump(parent,middle,span*.54,breadth,thickness,hinge+span*.49,0,jawLine+thickness*.65);
+  const jaw = new T.Group();
+  jaw.name = 'Hinged lower jaw';
+  jaw.position.set(hinge,0,jawLine-thickness*.60);
+  parent.add(jaw);
+  lump(jaw,belly,span*.52,breadth*.89,thickness*.61,span*.48,0,0);
+  const lips = head==='flowerhorn' || head==='slender';
+  if(lips){
+    lump(jaw,belly,thickness*.68,breadth*.69,thickness*.76,span*.97,0,thickness*.27);
+  }
+  const cavity = lump(parent,'#482a36',span*.42,breadth*.78,thickness*.28,hinge+span*.49,0,jawLine-thickness*.55);
+  const toothRow = new T.Group(), lowerRow = new T.Group();
+  const tooth = new T.ConeGeometry(L*.008,L*.024,6);
+  const enamel = mat({color:'#fff1d2',roughness:0.51});
+  if(teeth){
+    parent.add(toothRow);
+    jaw.add(lowerRow);
+    for(const side of [-1,1]) for(let i=0;i<teeth;i++){
+      const progress = (i+1)/(teeth+1), x = span*(.26+progress*.73);
+      const y = side*breadth*(.50+.33*Math.sin(progress*PI));
+      const top = new T.Mesh(tooth,enamel), bottom = new T.Mesh(tooth,enamel);
+      top.position.set(hinge+x,y,jawLine-thickness*.42);
+      top.rotation.x = -PI/2;
+      bottom.position.set(x,y*.89,thickness*.72);
+      bottom.rotation.x = PI/2;
+      bottom.scale.setScalar(.78);
+      toothRow.add(top); lowerRow.add(bottom);
+    }
+  }
+  const opening = head==='whale' ? .60 : head==='flowerhorn' ? .46 : .84;
+  return amount=>{
+    jaw.rotation.y = amount*opening;
+    const recess = Math.sin(jaw.rotation.y)*span;
+    cavity.rotation.y = jaw.rotation.y*.47;
+    cavity.position.z = jawLine-thickness*.60-recess*.26;
+    cavity.scale.z = thickness*.18+recess*.38;
+    cavity.visible = amount>.06;
+    toothRow.visible = lowerRow.visible = amount>.19;
+  };
+}
+
+function bigSwimmer(spec){
+  const {name,len:L,head,tail,mark,crest,colours:[back,middle,belly]} = spec;
+  const marine = ['shark','hammer','orca','whale'].includes(head);
+  const isRibbon = tail==='ribbon';
+  const width = L*spec.width, height = L*spec.height*(['short','flowerhorn','orca','whale'].includes(head)?1.21:1.04);
+  const mid = isRibbon ? curve([[0,-32],[.15,-46],[.36,-22],[.55,-4],[.74,2],[1,0]]) : ()=>0;
+  const shapeBase = shape(L,width,height);
+  if(head==='whale'){
+    shapeBase.top = [[0,height*.12],[.34,height*.54],[.58,height*.76],[.78,height],[.94,height*.93],[1,height*.36]];
+    shapeBase.wide = [[0,width*.08],[.36,width*.59],[.64,width*.86],[.87,width],[.98,width*.83],[1,width*.40]];
+  }else if(head==='flowerhorn'){
+    shapeBase.top = tankProfiles.hump.map(([u,factor])=>[u,height*factor]);
+  }else if(head==='gar'){
+    shapeBase.top = [[0,height*.19],[.32,height*.77],[.60,height],[.73,height*.72],[.80,height*.31],[.98,height*.23],[1,height*.14]];
+  }else if(isRibbon || head==='snake'){
+    shapeBase.top = [[0,height*.12],[.23,height*.56],[.46,height*.93],[.73,height],[.92,height*.71],[1,height*.2]];
+  }
+  shapeBase.bot = [[0,height*.19],[.34,height*.76],[.59,height*.83],[.72,height*.62],[.86,height*.24],[.96,height*.12],[1,height*.075]];
+  const finSkin = rays(middle,back,back+'80');
+  return fish({name,len:L,reach:L*.35,skin:'age4-'+name,speed:marine?1.13:1.04,tilt:tail==='fluke'?1.04:1.34,aquarium:true,
+    ...shapeBase,mid,bodyWave:isRibbon?1.72:1,bellyWidth:bellyFullness,metal:marine ? .05 : .16,pearlescent:!marine,pale:finSkin,fine:.78,
+    pectoral:marine?.135:isRibbon?.065:.095,pec:head==='whale'?.64:.70,
+    eye:head==='hammer' ? null : {u:head==='gar'?.77:head==='whale'?.80:.86,z:height*(head==='whale'?.22:.37),r:L*(marine?.024:.035),iris:marine?'#53535c':'#bc8d53',rim:back},
+    mouthReach:L*.48,jaw:parent=>wideJaw(parent,spec),barbel:name==='silver-arowana' ? belly : undefined,
+    paint(g,b){
+      bands(g,[[0,back],[.32,middle],[.53,middle],[.84,belly],[1,belly]]);
+      if(head==='orca'){
+        bands(g,[[0,back],[.70,middle],[.78,belly],[1,belly]]);
+        oval(g,belly,786,106,65,21);
+        oval(g,belly,155,192,87,28);
+      }
+      if(mark==='spots' || mark==='speckled'){
+        for(let i=0;i<52;i++) oval(g,mark==='spots'?back+'c0':belly+'bf',50+rnd()*900,26+rnd()*184,4+rnd()*(mark==='spots'?28:9),3+rnd()*9);
+      }
+      if(mark==='chevrons' || mark==='lines'){
+        g.strokeStyle = back+'b0'; g.lineWidth = mark==='lines'?8:28;
+        g.beginPath();
+        if(mark==='lines') for(let y=36;y<158;y+=24){ g.moveTo(20,y); g.quadraticCurveTo(344,y+15,779,y-9); }
+        else for(let x=127;x<766;x+=94){ g.moveTo(x,28); g.lineTo(x+37,87); g.lineTo(x+60,103); }
+        g.stroke();
+      }
+      if(mark==='flowerhorn') aquariumMarkings(g,mark,belly);
+      if(!marine && !isRibbon) scales(g,b,{rx:mark==='scales'?48:28,ry:mark==='scales'?34:16,from:30,to:825,edge:back+'88',shine:belly+'a8'});
+      if(head==='shark' || head==='hammer') for(let i=0;i<4;i++) fishGill(g,b,750-i*23,back);
+      else if(!marine) fishGill(g,b,775,back);
+    },
+    fins({X,top,bot}){
+      const end = X(0), spread = L*(tail==='fork'?.27:isRibbon?.075:.17), extension = L*(isRibbon?.13:.26);
+      let tailFin;
+      if(tail==='fluke'){
+        tailFin = fin([[end,-L*.034,0],[end+L*.09,0,0],[end,L*.034,0]],
+          [[end-extension*.66,-L*.32,L*.015],[end-extension*.98,-L*.15,L*.025],[end-extension*.37,0,0],[end-extension*.98,L*.15,-L*.01],[end-extension*.66,L*.32,0]],finSkin,.99,true);
+      }else{
+        const edge = tail==='fork' ? [[end-extension,spread],[end-extension*.45,0],[end-extension,-spread*.83]]
+          : [[end-extension*.36,mid(0)+spread*.68],[end-extension,mid(0)],[end-extension*.54,mid(0)-spread*.72]];
+        tailFin = fin([[end,mid(0)+top(.05)*.64],[end+2,mid(.01)],[end,mid(0)-bot(.05)*.67]],edge,finSkin,.98,true);
+      }
+      const longFin = ['eel','snake','flowerhorn'].includes(head), start = longFin?.08:.27, finish = longFin?.80:.61;
+      const dorsal = fin([[X(start),mid(start)+top(start)-1],[X(.42),mid(.42)+top(.42)-1],[X(finish),mid(finish)+top(finish)-1]],
+        [[X(start-.06),mid(start)+top(start)+L*crest*.32],[X(marine?.43:.37),mid(.44)+top(.44)+L*crest],[X(finish-.04),mid(finish)+top(finish)+L*crest*.08]],finSkin,.97,true);
+      if(marine || isRibbon) return [tailFin,dorsal];
+      const anal = fin([[X(.19),-bot(.19)],[X(.34),-bot(.34)],[X(.54),-bot(.54)]],
+        [[X(.10),-bot(.19)-L*.04],[X(.29),-bot(.34)-L*(head==='short'?.11:.065)],[X(.53),-bot(.54)-L*.02]],finSkin,.94,true);
+      return [tailFin,dorsal,anal];
+    },
+    more(parent,parts,{X}){
+      if(head==='hammer'){
+        const x=X(.92), z=height*.24;
+        const blade=lump(parent,middle,L*.077,L*.237,height*.38,x,0,z);
+        parts.push([blade,x,0]);
+        for(const side of [-1,1]){
+          const y=side*L*.209;
+          parts.push([eye(parent,x+L*.022,y,z+height*.17,L*.024,side,'#585059',back,true),x,y]);
+        }
+      }
+      if(head==='flowerhorn'){
+        const x=X(.82), forehead=lump(parent,'#e87378',L*.138,width*.82,height*.73,x,0,height*.64,{clearcoat:.4});
+        parts.push([forehead,x,0]);
+      }
+    },
+  });
+}
+
 // everyone in the pool; the later ones are on top
 const R = '#e8401f', K = '#1d1a1c', O = '#f5851f';
-makeSwimmers = (aquarium=false)=>{
+makeSwimmers = (aquarium=false,liveFood=false)=>{
   if(aquarium){
     const pondSeed = seed;
     seed = 37;
-    const group = tankFish.map(aquariumFish);
+    const group = liveFood ? wideWater.map(bigSwimmer) : tankFish.map(aquariumFish);
     seed = pondSeed;
     return group;
   }
