@@ -75,7 +75,7 @@
   });
   function paintAge(selected) {
     const room = robot ? {'3':'Dino Robots','4':'Space Rovers','5':'Bird-Bots'}[selected]
-      : selected==='3' ? 'Aquarium' : null;
+      : {'3':'Aquarium','4':'Big Swimmers'}[selected];
     title.textContent = room || game;
     document.title = room || originalPageTitle;
     for (const button of ageOptions) {
@@ -86,7 +86,7 @@
     if (friends) friends.dispatchEvent(new CustomEvent('robot-age-change',{detail:selected}));
     else {
       document.body.dataset.aquaAge = selected;
-      document.body.classList.toggle('aqua-empty',selected==='4' || selected==='5');
+      document.body.classList.toggle('aqua-empty',selected==='5');
       document.dispatchEvent(new CustomEvent('aqua-age-change',{detail:selected}));
     }
   }
