@@ -117,6 +117,7 @@ body:not(.pond-ready) #aqua-food{visibility:hidden}
   display:block;position:absolute;inset:26% 9% 12%;overflow:hidden;
   clip-path:inset(0 round 5% 5% 23% 23%);pointer-events:none
 }
+#aqua-food.live-food .food-box[aria-pressed="true"] .jar-swimmers{opacity:0}
 .live-food .food-box:first-child,.live-food[data-food="0"],.live-food [data-food="0"]{--food-sprite:url('../assets/live-shrimp.webp')}
 .live-food .food-box:nth-child(3),.live-food[data-food="1"],.live-food [data-food="1"]{--food-sprite:url('../assets/live-worm.webp')}
 .jar-swimmers i{
