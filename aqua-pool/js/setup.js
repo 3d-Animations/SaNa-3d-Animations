@@ -5,7 +5,7 @@ const pondTips = words.textContent;
 const oldDragHelp = $('aqua-drag-help').textContent;
 const ringHelp = $('aqua-ring-help').textContent;
 const aquariumTips = '🐠 Hold and drag one fish. Tap or slide through open water to lead the school. Use different slots to feed separate groups.';
-const liveTips = 'Drag shrimp or worms to Feed here. Tap water to splash, then tap again to gather. Drag or pinch a swimmer.';
+const liveTips = 'Drop shrimp, worms or dried fish into any slot. Tap a swimmer to see its teeth. Tap water to splash, then tap again to gather.';
 const tips = ()=>pool.liveFood ? liveTips : pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
@@ -115,7 +115,13 @@ const AQUARIUM_STEPS = [
     },
   }],
 ];
-const LIVE_STEPS = [...STEPS,['Take worms to the center slot. Watch the jaws open and close.',7,AQUARIUM_STEPS.at(-1)[2]]];
+const LIVE_STEPS = [...STEPS,
+  ['Tap a swimmer to see its teeth',3,{
+    start(d){ const s=friend('baby-great-white-shark'); d.at=[s.x,s.y]; pool.press('demo',...d.at); pool.release('demo'); },
+    run(d,k){ point(d.at); if(k>.3) finger.hidden=true; },
+  }],
+  ['Take worms to a feeding slot. Watch a swimmer catch its food.',7,AQUARIUM_STEPS.at(-1)[2]],
+];
 const demoSteps = ()=>pool.liveFood ? LIVE_STEPS : pool.aquarium ? AQUARIUM_STEPS : STEPS;
 function stopDemo(){
   if(!demo) return;

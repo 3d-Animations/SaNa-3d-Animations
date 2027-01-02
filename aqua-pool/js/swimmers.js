@@ -874,12 +874,12 @@ const wideWater = [
   {name:'moray-eel',len:270,width:.074,height:.090,crest:.044,tail:'ribbon',jaw:.26,head:'eel',colours:['#68441f','#ae854a','#e8c077'],mark:'spots',teeth:7},
   {name:'snakehead',len:218,width:.119,height:.108,crest:.055,tail:'round',jaw:.26,head:'snake',colours:['#403a29','#867452','#c9b178'],mark:'spots',teeth:5},
   {name:'goliath-tigerfish',len:204,width:.115,height:.152,crest:.151,tail:'fork',jaw:.31,head:'short',colours:['#526b77','#96b2bd','#dce3d8'],mark:'lines',teeth:7},
-  {name:'flowerhorn-cichlid',len:182,width:.132,height:.162,crest:.092,tail:'round',jaw:.20,head:'flowerhorn',colours:['#853e55','#dc6272','#f79894'],mark:'flowerhorn',teeth:0},
-  {name:'silver-arowana',len:229,width:.093,height:.125,crest:.064,tail:'round',jaw:.24,head:'slender',colours:['#667275','#a5b3b0','#ece1c7'],mark:'scales',teeth:0},
+  {name:'flowerhorn-cichlid',len:182,width:.132,height:.162,crest:.092,tail:'round',jaw:.20,head:'flowerhorn',colours:['#853e55','#dc6272','#f79894'],mark:'flowerhorn',teeth:4},
+  {name:'silver-arowana',len:229,width:.093,height:.125,crest:.064,tail:'round',jaw:.24,head:'slender',colours:['#667275','#a5b3b0','#ece1c7'],mark:'scales',teeth:5},
 ];
 
 function wideJaw(parent,spec){
-  const {len:L,head,jaw:reach,teeth,colours:[back,middle,belly]} = spec;
+  const {len:L,head,jaw:reach,teeth,colours:[,middle,belly]} = spec;
   const front = L*0.49, hinge = front-L*reach, thickness = L*(head==='gar' ? .027 : .040);
   const breadth = L*spec.width*(head==='whale' ? .62 : .74);
   const jawLine = -L*0.04, span = front-hinge;
@@ -893,26 +893,28 @@ function wideJaw(parent,spec){
   if(lips){
     lump(jaw,belly,thickness*.68,breadth*.69,thickness*.76,span*.97,0,thickness*.27);
   }
-  const cavity = lump(parent,'#482a36',span*.42,breadth*.78,thickness*.28,hinge+span*.49,0,jawLine-thickness*.55);
+  const cavity = lump(parent,'#392332',span*.43,breadth*.80,thickness*.28,hinge+span*.49,0,jawLine-thickness*.55);
   const toothRow = new T.Group(), lowerRow = new T.Group();
-  const tooth = new T.ConeGeometry(L*.008,L*.024,6);
-  const enamel = mat({color:'#fff1d2',roughness:0.51});
+  toothRow.name = 'Upper teeth';
+  lowerRow.name = 'Lower teeth';
+  const tooth = new T.ConeGeometry(L*.010,L*(head==='flowerhorn' ? .031 : .043),8);
+  const enamel = mat({color:'#fff6dc',emissive:'#ffedcf',emissiveIntensity:.13,roughness:.48});
   if(teeth){
     parent.add(toothRow);
     jaw.add(lowerRow);
     for(const side of [-1,1]) for(let i=0;i<teeth;i++){
       const progress = (i+1)/(teeth+1), x = span*(.26+progress*.73);
-      const y = side*breadth*(.50+.33*Math.sin(progress*PI));
+      const y = side*breadth*(.65+.21*Math.sin(progress*PI));
       const top = new T.Mesh(tooth,enamel), bottom = new T.Mesh(tooth,enamel);
-      top.position.set(hinge+x,y,jawLine-thickness*.42);
+      top.position.set(hinge+x,y,jawLine-thickness*.52);
       top.rotation.x = -PI/2;
       bottom.position.set(x,y*.89,thickness*.72);
       bottom.rotation.x = PI/2;
-      bottom.scale.setScalar(.78);
+      bottom.scale.setScalar(.80);
       toothRow.add(top); lowerRow.add(bottom);
     }
   }
-  const opening = head==='whale' ? .60 : head==='flowerhorn' ? .46 : .84;
+  const opening = head==='whale' ? .68 : head==='flowerhorn' ? .64 : .93;
   return amount=>{
     jaw.rotation.y = amount*opening;
     const recess = Math.sin(jaw.rotation.y)*span;

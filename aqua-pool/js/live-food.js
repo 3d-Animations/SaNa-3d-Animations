@@ -52,8 +52,38 @@ const AquaLiveFood = (() => {
     };
   }
 
+  let driedMaterial;
+  const driedShape = new T.PlaneGeometry(24,16);
+  function makeDriedFlake(){
+    const flake = new T.Group();
+    const body = part(flake,2,0,0,0,9,.9,4.2);
+    const skin = part(flake,0,1,0,1.5,6.7,1.05,3.8);
+    if(location.protocol!=='file:'){
+      if(!driedMaterial){
+        driedMaterial = new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,alphaTest:.16});
+        new T.TextureLoader().load('assets/dried-fish-flake.webp',texture=>{
+          texture.encoding = T.sRGBEncoding;
+          driedMaterial.map = texture;
+          driedMaterial.needsUpdate = true;
+        });
+      }
+      const photo = new T.Mesh(driedShape,driedMaterial);
+      photo.rotation.x = Math.PI/2;
+      // Only show the textured face once its artwork has loaded.
+      flake.add(photo);
+      const animate = ()=>{
+        photo.visible = Boolean(driedMaterial.map);
+        body.visible = skin.visible = !photo.visible;
+      };
+      animate();
+      return {mesh:flake,animate};
+    }
+    return {mesh:flake,animate:()=>{}};
+  }
+
   return {
     make(kind){
+      if(kind===2) return makeDriedFlake();
       const mesh = new T.Group();
       const animate = kind===0 ? shrimp(mesh) : worm(mesh);
       animate(0);
