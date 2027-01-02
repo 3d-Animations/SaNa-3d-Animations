@@ -91,7 +91,10 @@ const STEPS = [
 const AQUARIUM_STEPS = [
   ['Hold and drag one fish to move it',STEPS[0][1],STEPS[0][2]],
   ['Tap the water to gather the fish',4,tap(true)],
-  ['Double-tap the water to send fish toward the edges',4,tap(false)],
+  ['Slide through open water to lead the whole school',4,{
+    start(d){ d.at = clear(); pool.press('demo',...d.at); },
+    run(d,k){ const p = [d.at[0]-180*Math.sin(k*Math.PI),d.at[1]+35*Math.sin(2*k*Math.PI)]; pool.slide('demo',...p); point(p); if(k>=1) pool.release('demo'); }
+  }],
   STEPS[3],
   ['Pick up a pinch of grains and drop them into an opening',5,{
     start(d){
@@ -217,7 +220,7 @@ function paintRoom(){
   words.textContent = tips();
   $('pondbg').textContent = aquarium ? '🌿 Aquarium' : '💧 Pond';
   $('aqua-water-tap').textContent = aquarium ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends go to the shore';
-  $('aqua-water-repeat').textContent = aquarium ? '💧 Double-tap to send the fish to the edges. Hold and slide to lead them' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
+  $('aqua-water-repeat').textContent = aquarium ? '💧 Tap another spot to move the school there. Hold and slide to lead it.' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
   $('aqua-food-help').hidden = !aquarium;
   $('aqua-ring-help').textContent = aquarium
     ? '⭕ Ring On: tap a fish to ring it. Hold its ring to see just that fish up close. Lift to return to the tank. Tap its body again to release the ring.'

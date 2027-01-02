@@ -150,7 +150,7 @@ function swimmer(o,build){
   const wave = (x,phase,amp)=>{ const back = 0.5-x/L; return Math.sin(phase-back*4.2)*amp*back*back*L; };
   const bankLimit = o.aquarium ? 0.24 : 0.5;
   let phase = rnd()*6, last = null, bank = 0, tick = 0;
-  return Object.assign(o,{obj:group, real:true, animate(dt,swim,s){
+  return Object.assign(o,{obj:group, real:true, animate(dt,swim,s,measureBounds){
     phase += dt*(o.aquarium ? 4.4+swim*8 : 3+swim*9); water.value += dt/all;
     const amp = (o.aquarium ? 0.078 : 0.06)+swim*0.07;
     if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-bankLimit,Math.min(bankLimit,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
@@ -158,12 +158,14 @@ function swimmer(o,build){
     const p = body.geometry.attributes.position, a = p.array;
     for(let i=0;i<a.length;i+=3) a[i+1] = base[i+1]+wave(base[i],phase,amp);
     p.needsUpdate = true;
+    if(measureBounds) body.geometry.computeBoundingBox();
     for(const m of fins){ const q = m.geometry.attributes.position, v = q.array, b = m.userData.base, uv = m.geometry.attributes.uv.array;
       for(let i=0,k=0;i<v.length;i+=3,k+=2){ const r = uv[k+1];
         v[i+1] = b[i+1]+wave(Math.max(-L*0.75,b[i]),phase,amp)+Math.sin(phase*1.6-uv[k]*5-r*2)*r*r*L*0.018;
         if(o.aquarium && m===fins[0]) v[i+2] = b[i+2]+Math.sin(phase-1.6*r)*r*r*L*0.035;
       }
       q.needsUpdate = true; if(tick%3===0) m.geometry.computeVertexNormals();
+      if(measureBounds) m.geometry.computeBoundingBox();
     }
     tick++;
     for(const [m,x,y] of parts) m.position.y = y+wave(x,phase,amp);
@@ -707,42 +709,24 @@ const tankTails = {
   spear:[[0.50,0.66],[1.04,0.16],[1.11,0],[1.04,-0.16],[0.50,-0.66]],
 };
 const tankFish = [
-  {name:'scarlet-guppy', len:104, depth:0.11, dorsal:0.12, tail:'fan', span:0.57, colors:['#94181a','#ff482e','#ffbb6c','#ff391e'], pattern:'scales'},
-  {name:'leopard-guppy', len:107, depth:0.12, dorsal:0.14, tail:'delta', span:0.55, colors:['#525c30','#ead454','#fff3af','#f8e743'], pattern:'spots'},
   {name:'blue-guppy', len:102, depth:0.132, dorsal:0.16, tail:'fan', span:0.57, thickness:0.132, belly:1.55,
     colors:['#145c70','#209dba','#f0dab0','#ff9b35'],tailColour:'#e97424',tailSpots:true,pattern:'scales'},
   {name:'neon-tetra', len:89, depth:0.08, dorsal:0.07, tail:'fork', span:0.28, colors:['#30324f','#d94354','#f2daca','#afecff'], pattern:'neon'},
-  {name:'zebra-danio', len:110, depth:0.075, dorsal:0.07, tail:'fork', span:0.26, colors:['#4a5677','#e1ddb5','#eaf5d4','#afc1dc'], pattern:'zebra'},
-  {name:'cherry-barb', len:105, depth:0.16, dorsal:0.13, tail:'fork', span:0.32, colors:['#6d2537','#ff7047','#ffd6a6','#e14736'], pattern:'lateral'},
   {name:'harlequin-rasbora', len:109, depth:0.18, dorsal:0.12, tail:'fork', span:0.31, colors:['#923f38','#ec8067','#ffd3aa','#ffdcbf'], pattern:'wedge'},
-  {name:'sunset-platy', len:93, depth:0.20, dorsal:0.10, tail:'round', span:0.32, colors:['#c3551b','#ffaa25','#fff491','#de261d'], pattern:'scales'},
   {name:'green-swordtail', len:119, depth:0.11, dorsal:0.14, tail:'sword', span:0.42, colors:['#477651','#64bf72','#ecf39e','#c4e34d'], pattern:'lateral'},
-  {name:'silver-lyretail-molly', len:116, depth:0.15, dorsal:0.20, tail:'lyre', span:0.42, colors:['#4f6671','#bdced4','#fff7dc','#e8f5ff'], pattern:'spots'},
   {name:'pearl-gourami', len:109, depth:0.20, dorsal:0.15, tail:'round', span:0.30, colors:['#626f86','#b7aace','#fcd6a5','#b998ca'], pattern:'pearls', threads:true},
   {name:'flame-betta', len:111, depth:0.11, dorsal:0.19, tail:'veil', span:0.66, colors:['#40328d','#5375df','#c5a8ff','#ff694e'], pattern:'scales', anal:0.31},
   {name:'marble-angelfish', len:90, depth:0.24, dorsal:0.36, tail:'delta', span:0.34, colors:['#718095','#e3e7db','#fffce7','#aacbe0'], pattern:'bars', threads:true, anal:0.33},
-  {name:'peppered-cory', len:112, depth:0.13, dorsal:0.21, tail:'fork', span:0.28, colors:['#5b5857','#ada490','#f4e3c0','#aa9878'], pattern:'spots', barbel:'#ded0a8'},
-  {name:'honey-gourami', len:94, depth:0.18, dorsal:0.12, tail:'round', span:0.30, colors:['#a66c24','#efb737','#ffe497','#ffad31'], pattern:'scales', threads:true},
-  {name:'snow-endler', len:82, depth:0.075, dorsal:0.10, tail:'round', span:0.30, colors:['#486a83','#92dcd4','#f2f9ed','#e7f8ff'], pattern:'lateral'},
   {name:'fantail-goldfish',len:106,depth:0.30,dorsal:0.22,tail:'fantail',span:0.58,spread:0.44,profile:'egg',thickness:0.215,belly:1.30,
     colors:['#ad4d13','#f38720','#fff0d4','#ffe0ac'],tailColour:'#e67c34',pattern:'scales',eye:0.053},
   {name:'clownfish',len:107,depth:0.19,dorsal:0.19,tail:'paddle',span:0.24,profile:'blunt',colors:['#bd471a','#f27915','#ffd59d','#ff8730'],pattern:'clown'},
   {name:'turquoise-discus',len:88,depth:0.39,dorsal:0.15,anal:0.14,tail:'round',span:0.22,profile:'disc',colors:['#1e8893','#63cdd1','#d1efde','#f0a371'],pattern:'vermiculated',eye:0.043},
   {name:'blue-tang',len:122,depth:0.22,dorsal:0.14,anal:0.15,tail:'delta',span:0.22,spread:0.27,profile:'blade',colors:['#254388','#427ae4','#92c8ff','#e9d842'],tailColour:'#f9e052',pattern:'tang'},
-  {name:'yellow-tang',len:94,depth:0.30,dorsal:0.22,anal:0.17,tail:'crescent',span:0.26,spread:0.21,profile:'snout',colors:['#d6a610','#f4d32d','#ffe894','#ecbd1f'],pattern:'scales'},
   {name:'spotted-puffer',len:85,depth:0.27,dorsal:0.09,anal:0.05,tail:'spear',span:0.22,profile:'puffer',thickness:0.23,colors:['#857a63','#e6d6b0','#fff8e8','#cfbd91'],pattern:'puffer',eye:0.061,pectoral:0.15},
-  {name:'pennant-bannerfish',len:88,depth:0.25,dorsal:0.58,anal:0.18,tail:'delta',span:0.22,spread:0.23,profile:'blade',pennant:true,colors:['#242b36','#ededec','#e6ebeb','#e3bd34'],tailColour:'#f0c83d',pattern:'banner'},
-  {name:'copperband-butterflyfish',len:119,depth:0.26,dorsal:0.18,anal:0.16,tail:'spear',span:0.20,profile:'snout',colors:['#938b7c','#f1eae0','#f9f7db','#d8c4a1'],pattern:'copperband'},
-  {name:'striped-reef-angelfish',len:120,depth:0.25,dorsal:0.22,anal:0.19,tail:'paddle',span:0.25,profile:'disc',colors:['#1b7284','#3e97a9','#89dcd9','#e49748'],pattern:'reef-stripes'},
-  {name:'orange-spotted-hawkfish',len:131,depth:0.13,dorsal:0.16,anal:0.09,tail:'paddle',span:0.29,profile:'blunt',colors:['#9a422e','#df6638','#efad79','#bb5025'],pattern:'halo-spots',pectoral:0.16},
   {name:'royal-gramma',len:84,depth:0.12,dorsal:0.15,tail:'round',span:0.32,profile:'blade',colors:['#452a78','#8a51c3','#e2b3f9','#e4bc26'],tailColour:'#f1cd31',pattern:'two-tone'},
-  {name:'striped-cardinalfish',len:92,depth:0.14,dorsal:0.29,anal:0.21,tail:'lyre',span:0.45,profile:'blade',doubling:true,colors:['#332f2d','#aea28a','#eddec2','#393231'],pattern:'cardinal'},
-  {name:'silver-needlefish',len:161,depth:0.039,dorsal:0.08,anal:0.06,tail:'fork',span:0.12,spread:0.10,profile:'needle',thickness:0.039,colors:['#34675a','#90b6a0','#e6e7d3','#9cb8a7'],pattern:'lateral',eyeAt:0.74,eye:0.026},
   {name:'tiger-barb',len:89,depth:0.245,dorsal:0.20,tail:'fork',span:0.35,profile:'egg',thickness:0.179,belly:1.28,
     colors:['#716352','#bdab92','#f5e5c7','#f07a49'],tailColour:'#e36b48',pattern:'tiger'},
   {name:'sailfin-pleco',len:122,depth:0.15,dorsal:0.39,anal:0.07,tail:'fork',span:0.32,profile:'bottom',thickness:0.14,colors:['#4c3528','#8b704f','#c3a583','#847453'],pattern:'armor',pectoral:0.23},
-  {name:'red-white-koi',len:139,depth:0.15,dorsal:0.16,tail:'fork',span:0.29,profile:'blunt',colors:['#aaa9a1','#f8eddb','#fffbeb','#be9994'],pattern:'calico-koi',barbel:'#d9baa3'},
-  {name:'golden-arowana',len:150,depth:0.106,dorsal:0.065,anal:0.18,tail:'paddle',span:0.21,profile:'blade',colors:['#776338','#b19457','#ede2a3','#b87d54'],pattern:'large-scales',barbel:'#dcba87'},
   {name:'flowerhorn',len:119,depth:0.25,dorsal:0.24,anal:0.17,tail:'round',span:0.26,profile:'hump',thickness:0.14,colors:['#843838','#be5850','#e8a69b','#8ba0aa'],pattern:'flowerhorn'},
 ];
 
