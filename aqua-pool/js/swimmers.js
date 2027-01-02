@@ -76,12 +76,24 @@ function gill(g,b,x,dark){ for(const [c,w,dx] of [[g,9,0],[b,12,0]]){ c.strokeSt
 
 // ---- shapes ----
 // a lofted body: at each place u (0 tail, 1 nose) a half width, height above and depth below the middle line
-function loft(len,{wide,top,bot,mid=()=>0},material,compact=false){
-  const NU = compact ? 36 : 72, NV = compact ? 20 : 40, pos = [], uv = [], index = [];
-  for(let i=0;i<=NU;i++){ const u = i/NU;
-    for(let j=0;j<=NV;j++){ const a = j/NV*PI*2, c = Math.cos(a);
-      pos.push((u-0.5)*len, Math.sin(a)*Math.max(0.2,wide(u)), mid(u)+c*Math.max(0.2,c>=0?top(u):bot(u))); uv.push(u,1-j/NV); } }
-  for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const a = i*(NV+1)+j, b = a+NV+1; index.push(a,a+1,b, b,a+1,b+1); }
+const lowerFlank = (width,fullness,c)=>width*(1+fullness*Math.max(0,-c));
+function loft(len,{wide,top,bot,mid=()=>0,bellyWidth},material,compact=false){
+  const NU = compact ? 36 : 72, NV = compact ? 24 : 40, pos = [], uv = [], index = [];
+  for(let i=0;i<=NU;i++){
+    const u = i/NU, centre = mid(u), width = Math.max(0.2,wide(u));
+    const back = Math.max(0.2,top(u)), underside = Math.max(0.2,bot(u)), fullness = bellyWidth?.(u) ?? 0;
+    for(let j=0;j<=NV;j++){
+      const angle = j/NV*PI*2, c = Math.cos(angle);
+      pos.push((u-0.5)*len,Math.sin(angle)*lowerFlank(width,fullness,c),centre+c*(c>=0?back:underside));
+      uv.push(u,1-j/NV);
+    }
+  }
+  for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){
+    const a = i*(NV+1)+j, b = a+NV+1;
+    // The aquarium hull shows its outer skin with outward-facing normals.
+    if(bellyWidth) index.push(a,b,a+1,b,b+1,a+1);
+    else index.push(a,a+1,b,b,a+1,b+1);
+  }
   const g = new T.BufferGeometry(); g.setIndex(index);
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
@@ -114,15 +126,15 @@ function fin(root,edge,map,opacity=0.93,compact=false){
   return m;
 }
 // a glassy eye looking out of one side: rim, coloured ring, dark middle and two glints
-function eye(parent,x,y,z,r,side,iris,rim){
+function eye(parent,x,y,z,r,side,iris,rim,aquarium=false){
   const e = new T.Group(); e.position.set(x,y,z); e.rotation.z = -side*0.18; parent.add(e);
   const disc = (colour,rad,depth,dx=0,dz=0,o)=>{ const m = new T.Mesh(new T.SphereGeometry(1,28,18),mat(Object.assign({color:colour},o)));
     m.scale.set(rad,rad*0.45,rad); m.position.set(dx,side*depth,dz); e.add(m); return m; };
   const ring = new T.Mesh(new T.TorusGeometry(r*1.0,r*0.09,10,32),mat({color:rim,roughness:0.5,clearcoat:0.2})); ring.rotation.x = PI/2; ring.position.y = side*r*0.12; e.add(ring);
   disc(iris,r,0,0,0,{roughness:0.15,clearcoat:1});
-  disc('#0b0b0d',r*0.6,r*0.22,0,0,{roughness:0.05,clearcoat:1});
+  disc('#0b0b0d',r*(aquarium?0.74:0.6),r*(aquarium?0.30:0.22),0,0,{roughness:aquarium?0.09:0.05,clearcoat:1});
   const glint = (dx,dz,s)=>{ const m = new T.Mesh(new T.SphereGeometry(s,10,8),new T.MeshBasicMaterial({color:'#fff'})); m.position.set(dx,side*r*0.52,dz); e.add(m); };
-  glint(r*0.2,r*0.24,r*0.14); glint(-r*0.2,-r*0.18,r*0.07);
+  glint(r*0.2,r*(aquarium?0.23:0.24),r*(aquarium?0.11:0.14)); glint(-r*0.2,-r*0.18,r*0.07);
   e.userData.side = side; return e;
 }
 const look = new T.Vector3();
@@ -371,15 +383,17 @@ function fish(o){
   return swimmer(rig,inner=>{
     if(!made[o.skin]) made[o.skin] = skins(o.paint,o.fine||1);
     const skin = made[o.skin], finish = {color:'#ffffff',metalness:o.metal??0.1,roughness:0.34};
-    if(o.pearlescent) Object.assign(finish,{roughness:0.26,clearcoat:0.64,emissive:'#ffffff',emissiveMap:skin.map,emissiveIntensity:0.14});
-    const body = loft(L,{wide,top,bot},mat(Object.assign(finish,skin)),compact); inner.add(body);
+    if(o.pearlescent) Object.assign(finish,{roughness:0.34,clearcoat:0.52,emissive:'#ffffff',emissiveMap:skin.map,emissiveIntensity:0.10});
+    const body = loft(L,{wide,top,bot,bellyWidth:o.bellyWidth},mat(Object.assign(finish,skin)),compact); inner.add(body);
     const fins = o.fins({X,top,bot}), parts = [], flaps = [], e = o.eye;
     for(const side of [-1,1]){
-      const u = o.pec||0.68, pec = new T.Group(); pec.position.set(X(u),side*wide(u)*0.9,-bot(u)*0.5);
+      const u = o.pec||0.68, pec = new T.Group();
+      const pectoralWidth = o.bellyWidth ? lowerFlank(wide(u),o.bellyWidth(u),-0.5)*Math.sqrt(0.75) : wide(u)*0.9;
+      pec.position.set(X(u),side*pectoralWidth,-bot(u)*0.5);
       const s = L*(o.pectoral||0.11); pec.add(fin([[s*0.25,0,s*0.2],[0,0,0],[-s*0.25,0,-s*0.3]],[[-s*0.8,side*s*0.45,s*0.3],[-s*1.5,side*s*0.6,-s*0.4],[-s,side*s*0.3,-s*0.9]],o.pale,0.8,compact));
       inner.add(pec); parts.push([pec,X(u),pec.position.y]); flaps.push([pec,side]);
-      const y = side*wide(e.u)*Math.sqrt(Math.max(0.1,1-Math.pow(e.z/top(e.u),2)))*0.93;
-      parts.push([eye(inner,X(e.u),y,e.z,e.r,side,e.iris,e.rim),X(e.u),y]);
+      const y = side*wide(e.u)*Math.sqrt(Math.max(0.1,1-Math.pow(e.z/top(e.u),2)))*(o.aquarium?1:0.93);
+      parts.push([eye(inner,X(e.u),y,e.z,e.r,side,e.iris,e.rim,o.aquarium),X(e.u),y]);
       if(o.barbel){ const b = tube([[X(0.985),side*3,-2],[X(1)+L*0.03,side*L*0.05,-4],[X(1)+L*0.035,side*L*0.085,-9]],L*0.006,o.barbel); inner.add(b); parts.push([b,X(1),0]); }
     }
     if(o.more) o.more(inner,parts,{X,top,bot,wide});
@@ -687,7 +701,7 @@ const tankTails = {
   sword:[[0.57,0.73],[0.69,0.27],[0.61,-0.22],[1.38,-1],[0.78,-0.87],[0.48,-0.73]],
   veil:[[0.37,0.67],[0.89,0.43],[1.04,-0.12],[0.98,-0.69],[0.62,-1.08]],
   lyre:[[1.18,1],[0.66,0.45],[0.40,0],[0.66,-0.45],[1.18,-1]],
-  ribbon:[[0.94,1],[1.34,0.60],[0.64,0.06],[1.29,-0.67],[0.96,-1.04]],
+  fantail:[[0.65,0.92],[1.13,0.94],[1.29,0.67],[1.20,0.38],[0.91,0.12],[1.19,-0.21],[1.30,-0.53],[1.12,-0.82],[0.71,-0.91]],
   paddle:[[0.49,0.59],[0.94,0.78],[1,0.31],[1,-0.31],[0.94,-0.78],[0.49,-0.59]],
   crescent:[[1.14,1],[0.90,0.61],[0.67,0],[0.90,-0.61],[1.14,-1]],
   spear:[[0.50,0.66],[1.04,0.16],[1.11,0],[1.04,-0.16],[0.50,-0.66]],
@@ -695,7 +709,8 @@ const tankTails = {
 const tankFish = [
   {name:'scarlet-guppy', len:104, depth:0.11, dorsal:0.12, tail:'fan', span:0.57, colors:['#94181a','#ff482e','#ffbb6c','#ff391e'], pattern:'scales'},
   {name:'leopard-guppy', len:107, depth:0.12, dorsal:0.14, tail:'delta', span:0.55, colors:['#525c30','#ead454','#fff3af','#f8e743'], pattern:'spots'},
-  {name:'blue-guppy', len:102, depth:0.11, dorsal:0.16, tail:'fan', span:0.57, colors:['#162b79','#168eef','#b1f2ff','#40cbff'], pattern:'spots'},
+  {name:'blue-guppy', len:102, depth:0.132, dorsal:0.16, tail:'fan', span:0.57, thickness:0.132, belly:1.55,
+    colors:['#145c70','#209dba','#f0dab0','#ff9b35'],tailColour:'#e97424',tailSpots:true,pattern:'scales'},
   {name:'neon-tetra', len:89, depth:0.08, dorsal:0.07, tail:'fork', span:0.28, colors:['#30324f','#d94354','#f2daca','#afecff'], pattern:'neon'},
   {name:'zebra-danio', len:110, depth:0.075, dorsal:0.07, tail:'fork', span:0.26, colors:['#4a5677','#e1ddb5','#eaf5d4','#afc1dc'], pattern:'zebra'},
   {name:'cherry-barb', len:105, depth:0.16, dorsal:0.13, tail:'fork', span:0.32, colors:['#6d2537','#ff7047','#ffd6a6','#e14736'], pattern:'lateral'},
@@ -709,7 +724,8 @@ const tankFish = [
   {name:'peppered-cory', len:112, depth:0.13, dorsal:0.21, tail:'fork', span:0.28, colors:['#5b5857','#ada490','#f4e3c0','#aa9878'], pattern:'spots', barbel:'#ded0a8'},
   {name:'honey-gourami', len:94, depth:0.18, dorsal:0.12, tail:'round', span:0.30, colors:['#a66c24','#efb737','#ffe497','#ffad31'], pattern:'scales', threads:true},
   {name:'snow-endler', len:82, depth:0.075, dorsal:0.10, tail:'round', span:0.30, colors:['#486a83','#92dcd4','#f2f9ed','#e7f8ff'], pattern:'lateral'},
-  {name:'fantail-goldfish',len:106,depth:0.27,dorsal:0.22,tail:'ribbon',span:0.58,spread:0.42,profile:'egg',colors:['#ca401a','#f08422','#fff1dd','#fff4dd'],pattern:'calico',eye:0.053},
+  {name:'fantail-goldfish',len:106,depth:0.30,dorsal:0.22,tail:'fantail',span:0.58,spread:0.44,profile:'egg',thickness:0.215,belly:1.30,
+    colors:['#ad4d13','#f38720','#fff0d4','#ffe0ac'],tailColour:'#e67c34',pattern:'scales',eye:0.053},
   {name:'clownfish',len:107,depth:0.19,dorsal:0.19,tail:'paddle',span:0.24,profile:'blunt',colors:['#bd471a','#f27915','#ffd59d','#ff8730'],pattern:'clown'},
   {name:'turquoise-discus',len:88,depth:0.39,dorsal:0.15,anal:0.14,tail:'round',span:0.22,profile:'disc',colors:['#1e8893','#63cdd1','#d1efde','#f0a371'],pattern:'vermiculated',eye:0.043},
   {name:'blue-tang',len:122,depth:0.22,dorsal:0.14,anal:0.15,tail:'delta',span:0.22,spread:0.27,profile:'blade',colors:['#254388','#427ae4','#92c8ff','#e9d842'],tailColour:'#f9e052',pattern:'tang'},
@@ -722,7 +738,8 @@ const tankFish = [
   {name:'royal-gramma',len:84,depth:0.12,dorsal:0.15,tail:'round',span:0.32,profile:'blade',colors:['#452a78','#8a51c3','#e2b3f9','#e4bc26'],tailColour:'#f1cd31',pattern:'two-tone'},
   {name:'striped-cardinalfish',len:92,depth:0.14,dorsal:0.29,anal:0.21,tail:'lyre',span:0.45,profile:'blade',doubling:true,colors:['#332f2d','#aea28a','#eddec2','#393231'],pattern:'cardinal'},
   {name:'silver-needlefish',len:161,depth:0.039,dorsal:0.08,anal:0.06,tail:'fork',span:0.12,spread:0.10,profile:'needle',thickness:0.039,colors:['#34675a','#90b6a0','#e6e7d3','#9cb8a7'],pattern:'lateral',eyeAt:0.74,eye:0.026},
-  {name:'tiger-barb',len:89,depth:0.22,dorsal:0.20,tail:'fork',span:0.35,profile:'egg',colors:['#8c521e','#e3a04e','#ffe093','#dc6632'],pattern:'tiger'},
+  {name:'tiger-barb',len:89,depth:0.245,dorsal:0.20,tail:'fork',span:0.35,profile:'egg',thickness:0.179,belly:1.28,
+    colors:['#716352','#bdab92','#f5e5c7','#f07a49'],tailColour:'#e36b48',pattern:'tiger'},
   {name:'sailfin-pleco',len:122,depth:0.15,dorsal:0.39,anal:0.07,tail:'fork',span:0.32,profile:'bottom',thickness:0.14,colors:['#4c3528','#8b704f','#c3a583','#847453'],pattern:'armor',pectoral:0.23},
   {name:'red-white-koi',len:139,depth:0.15,dorsal:0.16,tail:'fork',span:0.29,profile:'blunt',colors:['#aaa9a1','#f8eddb','#fffbeb','#be9994'],pattern:'calico-koi',barbel:'#d9baa3'},
   {name:'golden-arowana',len:150,depth:0.106,dorsal:0.065,anal:0.18,tail:'paddle',span:0.21,profile:'blade',colors:['#776338','#b19457','#ede2a3','#b87d54'],pattern:'large-scales',barbel:'#dcba87'},
@@ -741,6 +758,10 @@ const tankProfiles = {
   hump:[[0,0.16],[0.2,0.46],[0.5,0.76],[0.72,1],[0.86,1.28],[0.96,0.78],[1,0.18]],
 };
 
+// Fuller below the ribs, with the original taper into the tail and snout.
+const roundedBelly = [[0,0.22],[0.15,0.37],[0.36,0.73],[0.58,1],[0.73,0.96],[0.88,0.64],[1,0.11]];
+const bellyFullness = curve([[0,0],[0.26,0.11],[0.56,0.30],[0.75,0.23],[1,0]]);
+
 function aquariumMarkings(g,pattern,belly){
   const bars = (at,colour,width,lean=0)=>{
     g.beginPath(); g.strokeStyle = colour; g.lineWidth = width;
@@ -756,7 +777,8 @@ function aquariumMarkings(g,pattern,belly){
     oval(g,'#322b25',176,36,36,26);
   }else if(pattern==='tiger' || pattern==='banner' || pattern==='cardinal'){
     const width = {tiger:92,banner:160,cardinal:42}[pattern];
-    bars(pattern==='banner'?[310,706]:[125,405,658,858],'#24262d',width,pattern==='banner'?82:17);
+    const stripes = pattern==='banner' ? [310,706] : pattern==='tiger' ? [218,506,817] : [125,405,658,858];
+    bars(stripes,'#24262d',width,pattern==='banner'?82:17);
     if(pattern==='cardinal') for(let i=0;i<40;i++) oval(g,'#ffffe8',rnd()*900,rnd()*SH,3+rnd()*5,3+rnd()*4);
   }else if(pattern==='puffer' || pattern==='halo-spots' || pattern==='flowerhorn'){
     const shade = {puffer:'#262929','halo-spots':'#6cb6c8',flowerhorn:'#9de4d8'}[pattern];
@@ -791,19 +813,21 @@ function aquariumFish(spec){
   const spotted = pattern==='spots' || pattern==='pearls';
   const ink = pattern==='pearls' ? '#f8efce' : '#272825';
   const finSkin = rays(body,tip,back+'aa',{dots:spotted?ink:undefined,dotSize:pattern==='spots'?1.45:0.85});
-  const tailSkin = tailColour ? rays(tailColour,tailColour,back+'88') : finSkin;
-  const form = shape(len,len*(thickness || (depth>0.16?0.095:0.074)),len*depth);
-  if(profile){
-    form.top = tankProfiles[profile].map(([u,h])=>[u,h*len*depth]);
-    form.bot = tankProfiles[profile==='hump'?'egg':profile].map(([u,h])=>[u,h*len*depth*(profile==='bottom'?0.43:0.89)]);
-  }
+  const tailSkin = tailColour ? rays(tailColour,tip,back+'88',{dots:spotted || spec.tailSpots ? ink : undefined}) : finSkin;
+  const baseWidth = thickness ?? Math.min(0.162,0.077+depth*0.36);
+  const height = len*depth, form = shape(len,len*baseWidth,height);
+  if(profile) form.top = tankProfiles[profile].map(([u,h])=>[u,h*height]);
+  const bellyProfile = profile==='needle' || profile==='bottom' ? tankProfiles[profile] : roundedBelly;
+  const lowerDepth = spec.belly ?? (profile==='bottom'?0.61:profile==='needle'?1.22:depth<0.14?1.39:1.10);
+  form.bot = bellyProfile.map(([u,h])=>[u,h*height*lowerDepth]);
+  form.bellyWidth = bellyFullness;
   return fish({
     name,len,skin:name,reach:len*Math.max(0.27,dorsal*0.76),tilt:1.39,speed:threads?0.92:1.16,aquarium:true,
-    metal:0.18,pearlescent:true,barbel,pectoral,mouth:[body,belly],pale:rays(body,belly,back+'77'),fine:0.75,
+    metal:0.12,pearlescent:true,barbel,pectoral,mouth:[body,belly],pale:rays(body,belly,back+'77'),fine:0.75,
     ...form,
-    eye:{u:eyeAt,z:len*Math.min(depth*0.30,0.030),r:len*sizeEye,iris:'#ddd2aa',rim:belly},
+    eye:{u:eyeAt,z:len*Math.min(depth*0.36,0.066),r:len*sizeEye,iris:'#bb8b4b',rim:back},
     paint(g,b){
-      bands(g,[[0,back],[0.45,body],[0.73,body],[1,belly]]);
+      bands(g,[[0,back],[0.39,body],[0.60,body],[0.89,belly],[1,belly]]);
       glow(g,460,105,390,65,belly+'88');
       if(spotted) for(let i=0;i<42;i++) oval(g,ink,80+rnd()*680,24+rnd()*200,5+rnd()*14,4+rnd()*11);
       if(pattern==='wedge'){
