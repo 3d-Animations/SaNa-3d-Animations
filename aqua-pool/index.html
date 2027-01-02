@@ -19,8 +19,8 @@
 <div id="scene" hidden><canvas id="aqua-tank-art" aria-hidden="true" hidden></canvas></div>
 <canvas id="pool-canvas"></canvas>
 <div id="aqua-food" role="group" aria-label="Aquarium food boxes and feeding slots" hidden>
-  <button type="button" class="food-box" aria-label="Pick up red pellets" aria-pressed="false"></button><button type="button" class="food-slot" aria-label="Drop grains through slot one"></button>
-  <button type="button" class="food-box" aria-label="Pick up green pellets" aria-pressed="false"></button><button type="button" class="food-slot" aria-label="Drop grains through slot two"></button>
+  <button type="button" class="food-box" aria-label="Pick up red pellets" aria-pressed="false"><span class="jar-swimmers" aria-hidden="true"><i></i><i></i><i></i></span><span class="jar-label" aria-hidden="true">Shrimp</span></button><button type="button" class="food-slot" aria-label="Drop grains through slot one"></button>
+  <button type="button" class="food-box" aria-label="Pick up green pellets" aria-pressed="false"><span class="jar-swimmers" aria-hidden="true"><i></i><i></i><i></i></span><span class="jar-label" aria-hidden="true">Worms</span></button><button type="button" class="food-slot" aria-label="Drop grains through slot two"><span class="jar-label" aria-hidden="true">Feed here</span></button>
   <button type="button" class="food-box" aria-label="Pick up golden pellets" aria-pressed="false"></button><button type="button" class="food-slot" aria-label="Drop grains through slot three"></button>
 </div>
 <div id="aqua-food-ghost" aria-hidden="true" hidden></div>
@@ -46,6 +46,7 @@
 <li id="aqua-water-tap">&#128167; Tap the water: free friends go to the shore</li>
 <li id="aqua-water-repeat">&#128167; Tap again: everyone gathers where you tap; hold and slide to lead them all</li>
 <li id="aqua-food-help" hidden>Touch a jar to pick up a pinch of grains. Slide the grains to any opening and let go, or tap a jar and then an opening. Drop more pellets through another opening to feed a separate group of fish.</li>
+<li id="aqua-live-food-help" hidden>Touch the Shrimp or Worms jar. Drag your food to Feed here and let go, or tap the jar and then the slot. Watch a swimmer open its jaws, swallow, and swim away.</li>
 <li>&#129295; Pinch: hold a friend, use a second finger to make it bigger or smaller</li>
 <li id="aqua-speed-help">&#128168; Speed: Slow, Medium, Normal, Fast</li>
 <li>&#10024; New: everyone starts again</li>
@@ -69,6 +70,7 @@
 </header>
 <script defer src="../giant-robot/js/three.min.js"></script>
 <script defer src="js/swimmers.js"></script>
+<script defer src="js/live-food.js"></script>
 <script defer src="js/aquarium.js"></script>
 <script defer src="js/pool.js"></script>
 <script defer src="js/setup.js"></script>
