@@ -87,8 +87,8 @@ body.full #full{flex:0 0 44px;height:44px;opacity:.5;pointer-events:auto}
 /* The feeding hardware is part of one photograph. Buttons only supply hit targets. */
 #scene.aqua-tank-scene{overflow:hidden;background-color:#06485f}
 #aqua-tank-art{display:block;width:100%;height:100%;pointer-events:none}
-body.aqua-shell[data-aqua-age="3"] #pond-opening{background:#06485f}
-body.aqua-shell[data-aqua-age="3"] #pond-opening::before{display:none}
+body.aqua-shell:is([data-aqua-age="3"],[data-aqua-age="4"]) #pond-opening{background:#06485f}
+body.aqua-shell:is([data-aqua-age="3"],[data-aqua-age="4"]) #pond-opening::before{display:none}
 body.aqua-empty{background:#f5fbfb}
 body.aqua-empty :is(#pool-canvas,#pond-opening,#aqua-food,.three-companion,.three-tools,.three-print){display:none!important}
 body.aqua-empty #how li:not(:has(.three-common-help)){display:none}
@@ -112,4 +112,38 @@ body:not(.pond-ready) #aqua-food{visibility:hidden}
   background:radial-gradient(circle at 32% 28%,var(--pellet-light),var(--pellet) 72%);box-shadow:0 .5px .9px #371d17b0
 }
 .aqua-granule:nth-child(even){width:2.1px;height:2.4px}
+.jar-swimmers,.jar-label{display:none}
+#aqua-food.live-food .jar-swimmers{
+  display:block;position:absolute;inset:26% 9% 12%;overflow:hidden;
+  clip-path:inset(0 round 5% 5% 23% 23%);pointer-events:none
+}
+.live-food .food-box:first-child,.live-food[data-food="0"],.live-food [data-food="0"]{--food-sprite:url('../assets/live-shrimp.webp')}
+.live-food .food-box:nth-child(3),.live-food[data-food="1"],.live-food [data-food="1"]{--food-sprite:url('../assets/live-worm.webp')}
+.jar-swimmers i{
+  position:absolute;display:block;width:48%;height:57%;background:var(--food-sprite) 0 center/800% 100% no-repeat;
+  top:12%;left:13%;animation:jar-swim 3.4s ease-in-out infinite alternate,food-paddles .8s steps(7,end) infinite
+}
+.jar-swimmers i:nth-child(2){left:44%;top:26%;animation-delay:-2.3s,-.5s}
+.jar-swimmers i:nth-child(3){left:17%;top:43%;width:40%;animation-delay:-1.1s,-.2s}
+@keyframes jar-swim{
+  0%{transform:translate(-13%,-12%) rotate(-12deg)}
+  36%{transform:translate(4%,-25%) rotate(6deg)}
+  75%{transform:translate(27%,16%) rotate(12deg)}
+  100%{transform:translate(13%,25%) rotate(-5deg)}
+}
+@keyframes food-paddles{to{background-position:100% center}}
+#aqua-food.live-food .jar-label{
+  position:absolute;display:block;left:50%;bottom:-1px;transform:translate(-50%,50%);white-space:nowrap;pointer-events:none;
+  padding:1px 5px;border:1px solid #d6f4f2aa;border-radius:20px;background:#113f4ee8;color:#fff4db;
+  font-size:clamp(10px,1vw,15px);font-weight:800;line-height:1.13
+}
+#aqua-food.live-food .food-slot .jar-label{bottom:-2px}
+.live-food .aqua-granule,.live-food .aqua-granule:nth-child(even){
+  width:clamp(14px,2.1vw,28px);height:clamp(10px,1.3vw,17px);
+  border-radius:0;background:var(--food-sprite) 0 center/800% 100% no-repeat;box-shadow:none;
+  animation:food-paddles .8s steps(7,end) infinite
+}
+#aqua-food-ghost.live-food .aqua-granule:nth-child(n+3){display:none}
+#aqua-food-ghost.live-food .aqua-granule:nth-child(2){margin-left:11px;margin-top:-3px}
+@media(prefers-reduced-motion:reduce){.jar-swimmers i,.live-food .aqua-granule{animation:none}}
 .aqua-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
