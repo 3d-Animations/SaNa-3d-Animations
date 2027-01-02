@@ -481,7 +481,7 @@ function addRing(s, feedback=true) {
 }
 
 function ringAll() {
-  fingers.clear();
+  clearFingers();
   for (const s of all) {
     if (s.guard) s.guard.finger = null;
     addRing(s,false);
@@ -560,9 +560,61 @@ function twist(f,x,y) {
 const isTap = f=>f.far<14 && (f.end??performance.now())-f.at<600; // by the touch's own clock, so a slow device still sees a tap
 // fingers. kind 'lead': one friend follows it. kind 'pinch': resizing. kind 'water': a splash
 const fingers = new Map();
+const CLOSEUP_LAYER = 1, CLOSEUP_HOLD = 600;
+const closeupCamera = new T.OrthographicCamera(-1,1,1,-1,camera.near,camera.far);
+closeupCamera.layers.set(CLOSEUP_LAYER);
+scene.children.filter(o=>o.isLight).forEach(o=>o.layers.enable(CLOSEUP_LAYER));
+let closeup = null;
+
+function clearCloseup(){
+  if(!closeup) return;
+  for(const object of [closeup.finger.s.obj,closeup.guard.m]){
+    object.traverse(mesh=>mesh.layers.disable(CLOSEUP_LAYER));
+  }
+  closeup = null;
+}
+
+function viewDuringHold(now,dt){
+  if(!aquarium) return camera;
+  if(closeup && closeup.finger.s.guard!==closeup.guard) clearCloseup();
+  if(!closeup){
+    const finger = fingers.size===1 ? fingers.values().next().value : null;
+    const guard = finger?.s?.guard;
+    if(finger?.kind!=='ring' || !guard?.r || finger.pinched || finger.far>=14 || now-finger.at<CLOSEUP_HOLD) return camera;
+    closeup = {finger,guard,progress:0};
+    finger.inspected = true;
+    finger.wheel = false;
+    for(const object of [finger.s.obj,guard.m]){
+      object.traverse(mesh=>mesh.layers.enable(CLOSEUP_LAYER));
+    }
+  }
+
+  const {finger,guard} = closeup;
+  const held = !finger.up && guard.finger===finger;
+  closeup.progress = Math.max(0,Math.min(1,closeup.progress+(held?1:-1)*dt/0.24));
+  if(!held && closeup.progress===0){
+    clearCloseup();
+    return camera;
+  }
+
+  // The ring is centered in the water. Use a separate camera so the touch
+  // coordinates and the fish's normal position stay in the original tank.
+  const k = closeup.progress**2*(3-2*closeup.progress);
+  const target = Math.max(1,Math.min(seen.w,seen.h)*0.82/(2*guard.r*RIM));
+  const zoom = 1+(target-1)*k, centre = 1-(1-k)/zoom;
+  closeupCamera.left = camera.left/zoom;
+  closeupCamera.right = camera.right/zoom;
+  closeupCamera.bottom = camera.bottom/zoom;
+  closeupCamera.top = camera.top/zoom;
+  closeupCamera.position.set(guard.x*centre,guard.y*centre,camera.position.z);
+  closeupCamera.updateProjectionMatrix();
+  return closeupCamera;
+}
+
 function clearFingers(){
   fingers.forEach(f=>{ f.up = true; });
   fingers.clear();
+  clearCloseup();
 }
 const tankPointerRay = new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));
 const touchOffsets = [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-0.7,-0.7],[0.7,-0.7],[-0.7,0.7],[0.7,0.7]];
@@ -642,6 +694,7 @@ function gather(f){
   });
 }
 function press(id,x,y){
+  if(closeup && !closeup.finger.up) return;
   const held = ringUnder(x,y);
   if(held){
     const a = [...fingers.values()].find(p=>p.kind==='ring' && p.s===held);
@@ -700,7 +753,7 @@ function release(id,cancelled=false){
   if(f.kind==='ring'){
     for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
     if (f.s.guard) f.s.guard.finger = null;
-    if (ringOn && !cancelled && f.body && !f.pinched && isTap(f)) { dropRing(f.s); bloop(); }
+    if (ringOn && !cancelled && f.body && !f.pinched && !f.inspected && isTap(f)) { dropRing(f.s); bloop(); }
     return;
   }
   if(f.kind!=='lead') return;
@@ -714,6 +767,7 @@ canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); canvas.setPointer
 canvas.addEventListener('pointermove',e=>{ if(fingers.has(e.pointerId)) slide(e.pointerId,...toPool(e)); });
 const lift = e=>{ const f = fingers.get(e.pointerId); if(f) f.end = e.timeStamp; release(e.pointerId,e.type==='pointercancel'); };
 addEventListener('pointerup',lift); addEventListener('pointercancel',lift);
+canvas.addEventListener('lostpointercapture',e=>{ if(aquarium) release(e.pointerId,true); });
 addEventListener('blur',()=>{ for (const id of fingers.keys()) release(id,true); });
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
@@ -997,8 +1051,9 @@ function update(dt){
     if(k>=1){ disposeRipple(r); rings.splice(i,1); } }
 }
 function frame(now){
-  update(Math.min(0.05,(now-last)/1000)); last = now;
-  renderer.render(scene,camera);
+  const elapsed = (now-last)/1000;
+  update(Math.min(0.05,elapsed)); last = now;
+  renderer.render(scene,viewDuringHold(now,elapsed));
   if ((aquarium ? AquaTank.ready : pondReady) && !document.body.classList.contains('pond-ready')) {
     document.body.classList.add('pond-ready');
     document.getElementById('pond-opening').hidden = true;

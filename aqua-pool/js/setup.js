@@ -3,6 +3,7 @@
 const $ = id=>document.getElementById(id), say = $('say'), words = document.querySelector('#words span');
 const pondTips = words.textContent;
 const oldDragHelp = $('aqua-drag-help').textContent;
+const ringHelp = $('aqua-ring-help').textContent;
 const aquariumTips = '🐠 Hold and drag one fish. Tap or slide through open water to lead the school. Use different slots to feed separate groups.';
 const tips = ()=>pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
@@ -218,6 +219,9 @@ function paintRoom(){
   $('aqua-water-tap').textContent = aquarium ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends go to the shore';
   $('aqua-water-repeat').textContent = aquarium ? '💧 Double-tap to send the fish to the edges. Hold and slide to lead them' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
   $('aqua-food-help').hidden = !aquarium;
+  $('aqua-ring-help').textContent = aquarium
+    ? '⭕ Ring On: tap a fish to ring it. Hold its ring to see just that fish up close. Lift to return to the tank. Tap its body again to release the ring.'
+    : ringHelp;
   $('aqua-speed-help').textContent = aquarium ? '💨 Speed: Slow, Normal, Fast' : '💨 Speed: Slow, Medium, Normal, Fast';
   restoreSpeed();
   $('aqua-drag-help').textContent = aquarium
