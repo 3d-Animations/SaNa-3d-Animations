@@ -191,3 +191,11 @@ Layout rule added.
 - V-0.76: Big Swimmers has shrimp, worms and dried fish food in three self-refilling jars. Food can go into any of the left, middle and right slots. Separate groups approach the active slots. Tapping a swimmer briefly opens its jaws to show its teeth and then closes them again.
 - V-0.77: The three Big Swimmers openings use the tank artwork alone, with named controls for screen readers. Each swimmer draws its food through its own 3D mouth, visibly gulps, then closes its jaws and swims away. Allow about two and a half seconds for each bite.
 - V-0.78 preview: Age 4 uses individual ImageGen colour and relief textures on twelve Three.js swimmers. The Flowerhorn follows the Age 2 model's coral, blue pearling and rounded head. Swimmers have separate tooth rows, gums, palates, tongues and recessed throats, with distinct shapes and swimming styles.
+- V-0.79 preview: Age 4 Big Swimmers use softer filmic lighting, moving water light, refreshed skin normals and curved translucent fins. The tank view shows a little more of each swimmer's back. Age 2 remains the visual reference.
+- V-0.80 preview: The first open-water tap gathers the Age 4 swimmers. Tap elsewhere or slide across the water to move the school. The shrimp and worm jars show twelve lively creatures each and refill after a feeding.
+- V-0.81 preview: Age 4 swimmers each reach an assigned spot around the tap, using another route when fish block the way. Big Swimmers uses the Age 2 Flowerhorn model with an animated feeding jaw.
+- V-0.82 preview: All twelve Age 4 swimmers have distinct bright colours. The skin detail and translucent fins carry those colours, with the original Flowerhorn as the reference.
+- V-0.83 preview: The Age 4 dried-fish jar is filled with flakes, and the three feeding openings and their touch targets are wider.
+- V-0.84 preview: Jar labels on small screens sit above the wider feeding openings so the holes stay fully visible.
+- V-0.85 preview: Clear blue tank water is visible through all three wide Age 4 feeding openings. The dried-fish jar is full, and the larger drop areas work with mouse and touch.
+- V-0.86: Bright red rims mark the three wide Age 4 feeding openings while keeping the blue tank water visible inside.

@@ -24,8 +24,9 @@ const AquaTank = (() => {
   const tanks = [
     {file:'acrylic-feeding-tank.webp',lid:{x:66,y:88,width:1548,height:243},feederHeight:166,
       tankFloor:{x:80,y:331,width:1512,height:458},jars:jarPixels,slots:slotPixels},
-    {file:'acrylic-three-feeder-tank.webp',lid:{x:66,y:72,width:1548,height:259},feederHeight:204,
-      tankFloor:{x:80,y:331,width:1512,height:458},jars:[[522,151],[928,151],[1345,151]],slots:[[522,250],[932,250],[1350,250]]},
+    {file:'acrylic-three-feeder-tank.webp',lid:{x:66,y:72,width:1548,height:259},feederHeight:214,
+      tankFloor:{x:80,y:331,width:1512,height:458},jars:[[522,151],[928,151],[1345,151]],
+      slots:[[527,249],[932,249],[1342,249]],slotWidths:[276,276,290],slotHeight:60},
   ];
   for(const tank of tanks){
     tank.photo = new Image();
@@ -113,7 +114,7 @@ const AquaTank = (() => {
       if(!el.hidden) el.setAttribute('aria-label','Pick up '+(live ? foodNames[i] : ['red pellets','green pellets','golden pellets'][i]));
     });
     slots.forEach((el,i)=>{
-      bounds(el,tank.slots[i],live ? 202 : 165,51);
+      bounds(el,tank.slots[i],tank.slotWidths?.[i] ?? 165,tank.slotHeight ?? 51);
       el.setAttribute('aria-label',live ? 'Drop food through the '+directions[i]+' slot' : 'Drop grains through slot '+['one','two','three'][i]);
     });
     return {x:0,y:waterline,width:w,height:h-waterline};
@@ -124,7 +125,7 @@ const AquaTank = (() => {
     boxes.forEach(b=>b.setAttribute('aria-pressed',String(b===box)));
     slots.forEach(slot=>slot.classList.toggle('ready',Boolean(box)));
     if(!box){ ghost.hidden = true; return; }
-    if(live) box.querySelector('.jar-swimmers').getAnimations().forEach(animation=>animation.cancel());
+    if(live) box.querySelector('.jar-swimmers')?.getAnimations().forEach(animation=>animation.cancel());
     ghost.dataset.food = boxes.indexOf(box);
     const b = box.getBoundingClientRect();
     showPinch({x:b.left+b.width/2,y:b.top+b.height*0.24});
@@ -196,8 +197,8 @@ const AquaTank = (() => {
     select(null);
     if(live){
       const jar = boxes[food].querySelector('.jar-swimmers');
-      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        jar.animate([{opacity:0,translate:'0 17%'},{opacity:1,translate:'0 0'}],{duration:420,easing:'ease-out'});
+      if(jar && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        jar.animate([{opacity:0.7},{opacity:1}],{duration:420,easing:'ease-out'});
       }
       status.textContent = 'Dropped '+foodNames[food]+' through the '+directions[i]+' slot. The jar refilled.';
     }else status.textContent = 'Grains dropped through slot '+(i+1)+'.';

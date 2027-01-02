@@ -14,11 +14,22 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 if(T.SRGBColorSpace && 'outputColorSpace' in renderer) renderer.outputColorSpace = T.SRGBColorSpace; else renderer.outputEncoding = T.sRGBEncoding;
 const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,1,3000);
 camera.position.z = 1500;
-const ambient = new T.HemisphereLight('#ffffff','#5f8f9a',liveFood ? .51 : .66);
-const edgeLight = new T.DirectionalLight('#c3eaff',liveFood ? .35 : 0);
+const ambient = new T.HemisphereLight('#ffffff','#5f8f9a',.66);
+const edgeLight = new T.DirectionalLight('#c3eaff',0);
 edgeLight.position.set(-.6,.7,-.85);
 scene.add(ambient,edgeLight);
-const sun = new T.DirectionalLight('#fff6df',0.5); sun.position.set(-0.4,0.7,1); scene.add(sun);
+const sun = new T.DirectionalLight('#fff6df',.50);
+scene.add(sun);
+function setWaterLighting(){
+  ambient.intensity=liveFood ? .57 : .66;
+  edgeLight.intensity=liveFood ? .17 : 0;
+  sun.intensity=liveFood ? .79 : .50;
+  if(liveFood) sun.position.set(-.55,1,.65);
+  else sun.position.set(-.4,.7,1);
+  renderer.toneMapping=liveFood ? T.ACESFilmicToneMapping : T.NoToneMapping;
+  renderer.toneMappingExposure=liveFood ? 1.14 : 1;
+}
+setWaterLighting();
 // real shadows on the pool floor for the finely made friends
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const high = new T.DirectionalLight('#fff6df',0.14); high.position.set(160,320,1000); high.castShadow = !aquarium; scene.add(high);
@@ -189,7 +200,7 @@ const biteTiming = {open:.38,pull:.62,lips:1.24,swallow:1.61,close:1.80,closed:2
 const intakePoint = new T.Vector3();
 const biteEase = t => t*t*(3-2*t);
 let feedingChanged = false, previousEligible = new Set();
-const canFeed = s => !s.finger && !s.guard && !s.departure && !s.jawPulse && !s.flee?.scatter && !(schoolTouch && s.flee?.finger===schoolTouch);
+const canFeed = s => !s.finger && !s.guard && !s.departure && !s.jawPulse && !(schoolTouch && s.flee?.finger===schoolTouch);
 const slotX = batch => (batch.anchor-0.5)*seen.w;
 function removeGrain(index){
   const [grain] = grains.splice(index,1);
@@ -207,7 +218,6 @@ function clearFeeding(){
 }
 function feedAt(clientX,colour,slot,count){
   stopSchool();
-  if(liveFood) for(const swimmer of all){ if(swimmer.flee?.scatter) swimmer.flee = null; }
   feedingChanged = true;
   let batch = feeding.get(slot);
   if(!batch){
@@ -355,7 +365,7 @@ function moveLiveBite(s){
   if(time>=biteTiming.leave){
     s.bite = null;
     s.gulp = 0;
-    if(!s.finger && !s.guard){
+    if(!s.finger && !s.guard && !(schoolTouch && s.flee?.finger===schoolTouch)){
       s.departure = {to:away(s.x,s.y),remaining:3.8,passing:true};
       s.flee = null;
     }
@@ -747,12 +757,12 @@ function clearFingers(){
 const tankPointerRay = new T.Raycaster(new T.Vector3(),new T.Vector3(0,0,-1));
 const touchOffsets = [[0,0],[-1,0],[1,0],[0,-1],[0,1],[-0.7,-0.7],[0.7,-0.7],[-0.7,0.7],[0.7,0.7]];
 function touchedTankFish(x,y){
-  const tolerance = Math.min(18,5/viewScale);
+  const tolerance = liveFood ? 0 : Math.min(18,5/viewScale);
   const nearby = all.filter(s=>!s.guard && Math.hypot(x-s.x,y-s.y)<s.ringRadius*s.size+tolerance+8);
   if(!nearby.length) return null;
   nearby.forEach(s=>s.obj.updateWorldMatrix(true,true));
-  // Prefer the visible fish directly under the touch. A small allowance makes
-  // thin fins easier to pick without turning the whole area into a fish target.
+  // Use only the visible silhouette in Big Swimmers, where a near miss
+  // should still let the child call the school. Keep the allowance for small fish.
   for(const [dx,dy] of touchOffsets){
     tankPointerRay.ray.origin.set(x+dx*tolerance,y+dy*tolerance,1400);
     let picked = null, nearest = Infinity;
@@ -760,7 +770,7 @@ function touchedTankFish(x,y){
       const hit = tankPointerRay.intersectObject(s.obj,true).find(result=>result.object.visible);
       if(hit && hit.distance<nearest){ picked = s; nearest = hit.distance; }
     }
-    if(picked) return picked;
+    if(picked || liveFood) return picked;
   }
   return null;
 }
@@ -808,22 +818,32 @@ function schoolRows(fish,columns){
   }
   return {points,width,height};
 }
-function planSchool(fish){
+function planSchool(fish,touch){
   if(!fish.length) return null;
   fish.sort((a,b)=>a.swimBody.height*a.size-b.swimBody.height*b.size);
-  const preferred = seen.w>seen.h*1.6 ? 6 : 4;
+  const preferred = touch ? 4 : seen.w>seen.h*1.6 ? 6 : 4;
+  const orders = touch ? [fish,fish.slice().sort((a,b)=>a.y-b.y)] : [fish];
+  const area=shore();
   let best, lowest = Infinity;
-  for(let columns=Math.max(1,preferred-2);columns<=preferred+3;columns++){
-    const plan = schoolRows(fish,columns);
-    const xs=plan.points.map(p=>p.x), ys=plan.points.map(p=>p.y);
-    const minX=Math.min(...xs), maxX=Math.max(...xs), minY=Math.min(...ys), maxY=Math.max(...ys);
-    const area=shore();
-    const overflow = Math.max(0,plan.width+24-seen.w)+Math.max(0,plan.height+24-seen.h)
-      +Math.max(0,maxX-minX-2*area.x)+Math.max(0,maxY-minY-2*area.y);
-    const cost=overflow*8+Math.abs(columns-preferred)*11+(plan.width+plan.height)*0.08;
-    if(cost<lowest){
-      best={...plan,minX,maxX,minY,maxY};
-      lowest=cost;
+  for(const order of orders){
+    for(let columns=Math.max(1,preferred-2);columns<=preferred+3;columns++){
+      const plan = schoolRows(order,columns);
+      const xs=plan.points.map(p=>p.x), ys=plan.points.map(p=>p.y);
+      Object.assign(plan,{minX:Math.min(...xs),maxX:Math.max(...xs),minY:Math.min(...ys),maxY:Math.max(...ys)});
+      const overflow = Math.max(0,plan.width+24-seen.w)+Math.max(0,plan.height+24-seen.h)
+        +Math.max(0,plan.maxX-plan.minX-2*area.x)+Math.max(0,plan.maxY-plan.minY-2*area.y);
+      let cost=overflow*8+Math.abs(columns-preferred)*11+(plan.width+plan.height)*0.08;
+      if(touch){
+        const [x,y] = schoolOrigin(plan,touch.x,touch.y);
+        const travel = plan.points.reduce((sum,p)=>sum+Math.hypot(x+p.x-p.s.x,y+p.y-p.s.y),0)/fish.length;
+        // Keep the formation close to the tap and favour assignments that
+        // let the fish approach in the order they are already swimming.
+        cost += Math.hypot(plan.width,plan.height)*.32+Math.hypot(x-touch.x,y-touch.y)*1.6+travel*.52;
+      }
+      if(cost<lowest){
+        best=plan;
+        lowest=cost;
+      }
     }
   }
   return best;
@@ -839,15 +859,18 @@ function schoolOrigin(plan,x,y){
     fit(y,plan.minY,plan.maxY,area.y-Math.min(24,spareY),(seen.h-plan.height)/2-12)];
 }
 function guideSchool(f){
-  if(!f.school) f.school = planSchool(all.filter(s=>!s.finger && !s.guard));
+  if(!f.school) f.school = planSchool(all.filter(s=>!s.finger && !s.guard),liveFood ? f : null);
   if(!f.school) return;
   if(schoolTouch!==f){
     stopSchool();
     for(const {s} of f.school.points){
       s.food = null;
-      if(s.bite) s.bite.grain.eater = null;
-      s.bite = null;
+      if(s.bite && (!liveFood || s.bite.time<biteTiming.lips)){
+        s.bite.grain.eater = null;
+        s.bite = null;
+      }
       s.departure = null;
+      if(liveFood) s.jawPulse = 0;
     }
   }
   schoolTouch = f;
@@ -889,7 +912,7 @@ function finishSchool(dt){
     const atSlot = gaps.filter(gap=>gap<33).length;
     // At a wall, a fish can settle in the clear water beside its slot.
     // Wait for the rest of the school before asking any of them to leave.
-    const allNearby = swimming.every(({s,width})=>swimming.some(other=>{
+    const allNearby = !liveFood && swimming.every(({s,width})=>swimming.some(other=>{
       const [x,y]=other.s.flee.to;
       return Math.hypot(x-s.x,y-s.y)<Math.max(52,width);
     }));
@@ -899,6 +922,7 @@ function finishSchool(dt){
       s.flee.to = [s.x,s.y];
       s.flee.heading = s.h;
       s.flee.route = null;
+      s.flee.passing = false;
     }
     f.wait = 0;
   }
@@ -939,16 +963,15 @@ function press(id,x,y){
   fingers.set(id,f);
   if(s){ s.finger = f; s.flee = null; s.departure = null; s.jawPulse = 0; s.dart = 0; s.lane = 0; s.pass = null; s.hop = 0; hello(s); ripple(s.x,s.y,0.7); return; }
   ripple(x,y,1.6); ripple(x,y,2.6);
-  if(aquarium && !liveFood){
+  if(aquarium){
     f.gather = true;
   }else{
     f.gather = gatherNext; gatherNext = !gatherNext;
   }
   if(f.gather){ bloop(); gather(f); return; }
-  if(liveFood) stopSchool();
   splash();
   all.forEach(o=>{ if(!o.finger && !o.guard){
-    o.flee = {to:outFrom(x,y,o),time:0,stay:1+Math.random()*1.2,scatter:liveFood};
+    o.flee = {to:outFrom(x,y,o),time:0,stay:1+Math.random()*1.2};
     o.departure = null;
     o.hop = 0;
   } });
@@ -1246,11 +1269,12 @@ function guidedGoal(s,goal,follow,dt,traffic,self){
   const area=shore();
   if(s.departure===follow || follow.finger?.wait!==undefined || !self.box) return goal;
   const distance=Math.hypot(goal[0]-s.x,goal[1]-s.y);
+  const gatheringBigSwimmer = liveFood && follow.finger === schoolTouch;
   if(distance<(follow.best??Infinity)-12){
     follow.best=distance;
     follow.stuck=0;
     follow.delayed=0;
-  }else if(distance>46){
+  }else if(distance>(gatheringBigSwimmer ? 33 : 46)){
     follow.stuck=(follow.stuck||0)+dt;
     follow.delayed=(follow.delayed||0)+dt;
   }
@@ -1259,6 +1283,17 @@ function guidedGoal(s,goal,follow,dt,traffic,self){
     // pass behind the others in the deeper water before approaching its food.
     follow.passing = true;
     return onShore(...goal);
+  }
+  if(gatheringBigSwimmer){
+    follow.travel = (follow.travel||0)+dt;
+    follow.startGap ??= distance;
+    const progress = follow.startGap-distance;
+    // Small advances while circling another swimmer can reset the usual
+    // stall timer. Check the whole journey so a straggler still gets through.
+    if(follow.passing || (distance>33 && follow.travel>Math.max(2.1,.9+progress/135))){
+      follow.passing = true;
+      return goal;
+    }
   }
   if((follow.stuck||0)>1.25 && (!follow.route || follow.travelRoute>3.5)){
     follow.route = routeAroundSwimmers(s,goal,traffic,self,area);
@@ -1279,6 +1314,7 @@ function guidedGoal(s,goal,follow,dt,traffic,self){
 const schoolAngles = [0,-0.38,0.38,-0.75,0.75,-1.16,1.16,-1.65,1.65,-2.14,2.14,-2.66,2.66,PI];
 function guidedCourse(s,follow,direct,distance,traffic,self,area){
   const reach = Math.min(142,Math.max(50,distance));
+  const progressWeight = liveFood && follow.finger === schoolTouch ? 1.30 : .75;
   let best = -Infinity, course = direct;
   for(const offset of schoolAngles){
     const angle = direct+offset, ux = Math.cos(angle), uy = Math.sin(angle);
@@ -1290,7 +1326,7 @@ function guidedCourse(s,follow,direct,distance,traffic,self,area){
       if(room===0) break;
     }
     const ahead = Math.cos(offset), continuity = Math.cos(angle-(follow.course??s.h));
-    const score = Math.max(0,room)/reach*1.74+ahead*0.75+continuity*0.28;
+    const score = Math.max(0,room)/reach*1.74+ahead*progressWeight+continuity*0.28;
     if(score>best){
       best = score;
       course = angle;
@@ -1389,7 +1425,8 @@ function move(s,dt,traffic,self,guide){
     look = goal;
   }
   else if(s.flee){ // to the shore or to the finger, a little wait there, then back to its own ways
-    goal = s.flee.to; fast = aquarium && !s.flee.scatter ? 230 : 430; look = s.flee.at || null;
+    goal = s.flee.to; fast = aquarium ? 230 : 430; look = s.flee.at || null;
+    if(liveFood) fast = Math.max(fast,Math.min(295,Math.max(seen.w,seen.h)/8));
     if(!aquarium || !s.flee.finger){
       s.flee.time += dt;
       const held = s.flee.finger && !s.flee.finger.up;
@@ -1456,8 +1493,8 @@ const tankPose = new T.Matrix4();
 function faceInTank(s){
   const rise = Math.sin(s.h), pitch=s.swimRise??TANK_RISE;
   tankForward.set(Math.cos(s.h),rise*pitch,rise*Math.sqrt(1-pitch*pitch));
-  // Show a little of the lower flank while keeping the dorsal side up.
-  tankUp.set(0,1,-0.26);
+  // The Age 4 glass is seen a little from above, with the dorsal side still up.
+  tankUp.set(0,1,liveFood ? .17 : -.26);
   tankUp.addScaledVector(tankForward,-tankUp.dot(tankForward)).normalize();
   tankSide.crossVectors(tankUp,tankForward);
   s.obj.quaternion.setFromRotationMatrix(tankPose.makeBasis(tankForward,tankSide,tankUp));
@@ -1544,7 +1581,7 @@ function update(dt){
     }
     const swim = s.guard ? 0.04 : Math.min(1,s.v/260);
     if(aquarium){
-      const depth = guide?.passing ? -90-i*15 : 0;
+      const depth = guide?.passing ? (guide.finger ? -65-i*6 : -90-i*15) : 0;
       const previousDepth = s.feedDepth ?? 0;
       s.feedDepth = previousDepth+(depth-previousDepth)*(1-Math.exp(-d*4));
     }
@@ -1638,8 +1675,7 @@ function setAge(next){
   rings.splice(0).forEach(disposeRipple);
   age = next;
   liveFood = age==='4';
-  ambient.intensity = liveFood ? .51 : .66;
-  edgeLight.intensity = liveFood ? .35 : 0;
+  setWaterLighting();
   aquarium = age==='3' || liveFood;
   empty = age==='5';
   document.body.classList.remove('pond-ready');

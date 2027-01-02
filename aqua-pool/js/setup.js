@@ -5,7 +5,7 @@ const pondTips = words.textContent;
 const oldDragHelp = $('aqua-drag-help').textContent;
 const ringHelp = $('aqua-ring-help').textContent;
 const aquariumTips = '🐠 Hold and drag one fish. Tap or slide through open water to lead the school. Use different slots to feed separate groups.';
-const liveTips = 'Drop shrimp, worms or dried fish into any slot. Tap a swimmer to see its teeth. Tap water to splash, then tap again to gather.';
+const liveTips = 'Tap open water to gather the swimmers. Tap a swimmer to see its teeth. Drop shrimp, worms or dried fish into any slot.';
 const tips = ()=>pool.liveFood ? liveTips : pool.aquarium ? aquariumTips : pondTips;
 const read = key=>{ try{ return localStorage.getItem(key); }catch(e){ return null; } };
 const keep = (key,value)=>{ try{ localStorage.setItem(key,value); }catch(e){} };
@@ -115,7 +115,7 @@ const AQUARIUM_STEPS = [
     },
   }],
 ];
-const LIVE_STEPS = [...STEPS,
+const LIVE_STEPS = [...AQUARIUM_STEPS.slice(0,-1),
   ['Tap a swimmer to see its teeth',3,{
     start(d){ const s=friend('baby-great-white-shark'); d.at=[s.x,s.y]; pool.press('demo',...d.at); pool.release('demo'); },
     run(d,k){ point(d.at); if(k>.3) finger.hidden=true; },
@@ -227,8 +227,8 @@ function paintRoom(){
   const {aquarium,liveFood} = pool;
   words.textContent = tips();
   $('pondbg').textContent = aquarium ? '🌿 Aquarium' : '💧 Pond';
-  $('aqua-water-tap').textContent = aquarium && !liveFood ? '💧 Tap the water: free fish gather at your tap' : '💧 Tap the water: free friends swim away from the splash';
-  $('aqua-water-repeat').textContent = aquarium && !liveFood ? '💧 Tap another spot to move the school there. Hold and slide to lead it.' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
+  $('aqua-water-tap').textContent = aquarium ? '💧 Tap open water: free fish gather at your tap' : '💧 Tap the water: free friends swim away from the splash';
+  $('aqua-water-repeat').textContent = aquarium ? '💧 Tap another spot to move the school there. Hold and slide to lead it.' : '💧 Tap again: everyone gathers where you tap; hold and slide to lead them all';
   $('aqua-food-help').hidden = !aquarium || liveFood;
   $('aqua-live-food-help').hidden = !liveFood;
   $('aqua-ring-help').textContent = aquarium
