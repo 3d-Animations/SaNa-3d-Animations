@@ -8,7 +8,8 @@ button:disabled{cursor:default}
 a{color:inherit;text-decoration:none}
 button:focus-visible,a:focus-visible{outline:3px solid #f6cb75;outline-offset:3px}
 [hidden]{display:none!important}
-#frame{min-height:100vh;min-height:100dvh;background:radial-gradient(58% 42% at 18% 16%,#ff5fa8 0,transparent 70%),radial-gradient(64% 46% at 84% 24%,#35d9f0 0,transparent 72%),radial-gradient(70% 50% at 26% 88%,#48e0f2 0,transparent 70%),radial-gradient(66% 48% at 88% 84%,#ff3d86 0,transparent 72%),linear-gradient(160deg,#c13fb0,#7e4bd4);display:grid;grid-template-rows:auto minmax(min-content,1fr) auto;padding:25px 4% 8px;isolation:isolate}
+html:has(#frame:not([hidden])),body:has(#frame:not([hidden])){overflow:hidden}
+#frame{height:100vh;height:100dvh;background:radial-gradient(58% 42% at 18% 16%,#ff5fa8 0,transparent 70%),radial-gradient(64% 46% at 84% 24%,#35d9f0 0,transparent 72%),radial-gradient(70% 50% at 26% 88%,#48e0f2 0,transparent 70%),radial-gradient(66% 48% at 88% 84%,#ff3d86 0,transparent 72%),linear-gradient(160deg,#c13fb0,#7e4bd4);display:grid;grid-template-rows:auto minmax(0,1fr) auto;--welcome-pad-top:25px;--welcome-pad-side:4%;--welcome-pad-bottom:8px;padding:max(var(--welcome-pad-top),env(safe-area-inset-top)) max(var(--welcome-pad-side),env(safe-area-inset-right)) max(var(--welcome-pad-bottom),env(safe-area-inset-bottom)) max(var(--welcome-pad-side),env(safe-area-inset-left));isolation:isolate}
 .topline{display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:clamp(14px,1.1vw,18px);font-weight:900;color:#fff5e8}
 .family{display:flex;align-items:center;gap:9px}
 .family img{width:38px;height:38px;object-fit:contain;border-radius:50%}
@@ -27,9 +28,9 @@ button:focus-visible,a:focus-visible{outline:3px solid #f6cb75;outline-offset:3p
 .offline-tip,.parent-note{margin:0;padding:5px 10px;border:1px solid #ffe17a;border-radius:10px;background:transparent;font-size:clamp(16px,1.12vw,20px);font-weight:900;line-height:1.24;color:#fffbea;text-shadow:0 1px 2px #402250;-webkit-text-stroke:1.45px #402250;paint-order:stroke fill}
 .offline-tip{text-align:center}
 .offline-tip strong,.parent-note strong,.parent-note b{color:#ffeb92}
-.hero{min-width:0;display:grid;grid-template-columns:43% 57%;align-items:center;gap:0;width:100%;max-width:1510px;margin:auto}
+.hero{min-width:0;display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);align-items:center;align-self:center;gap:0;width:100%;max-width:1510px;margin:0 auto}
 .mascot-space{position:relative;min-width:0;align-self:stretch;display:grid;place-items:center;padding-right:22px}
-.mascot-art{width:100%;max-width:490px;max-height:100%;overflow:visible;transform:translateX(7%);filter:drop-shadow(0 20px 16px #25175138)}
+.mascot-art{width:100%;max-width:490px;max-height:58dvh;overflow:visible;transform:translateX(7%);filter:drop-shadow(0 20px 16px #25175138)}
 .mascot-float{animation:bob 3.8s ease-in-out infinite;transform-origin:210px 220px}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
 .welcome-dice-orbit{transform-origin:0 0;animation:dice-orbit 6.4s linear infinite}
@@ -105,7 +106,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #f6cb75;outline-offset:3p
 #tip{position:fixed;z-index:30;left:12px;right:12px;top:12px;max-width:420px;margin:auto;background:#fff9eb;color:#271d42;border-radius:16px;padding:14px;box-shadow:0 6px 20px #0004}
 
 @media (orientation:portrait){
-  #frame{padding:12px 12px 10px;gap:10px}
+  #frame{--welcome-pad-top:12px;--welcome-pad-side:12px;--welcome-pad-bottom:10px;gap:10px}
   .topline{flex-direction:column;align-items:center;gap:6px}
   .family{font-size:14px}
   .family img{width:30px;height:30px}
@@ -148,7 +149,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #f6cb75;outline-offset:3p
   .shelf-update,.shelf-guide{font-size:12px;min-height:34px;padding:4px 6px}
 }
 @media (max-height:700px) and (orientation:portrait){
-  #frame{padding-block:8px;gap:6px}
+  #frame{--welcome-pad-top:8px;--welcome-pad-bottom:8px;gap:6px}
   .mascot-space{height:70px}
   .family img{width:27px;height:27px}
   .release-tools{gap:4px}
@@ -161,14 +162,14 @@ button:focus-visible,a:focus-visible{outline:3px solid #f6cb75;outline-offset:3p
   .welcome-books{grid-auto-columns:clamp(62px,17vw,98px)}
 }
 @media (max-height:750px) and (orientation:landscape){
-  #frame{padding-block:12px 8px}
+  #frame{--welcome-pad-top:12px;--welcome-pad-bottom:8px}
   .copy{gap:7px}
   .copy h1{font-size:clamp(34px,4.8vw,66px)}
   .welcome-books{min-height:clamp(83px,14vh,133px)}
   .offline-tip,.parent-note{font-size:clamp(12px,1.2vw,17px)}
 }
-@media (max-height:530px) and (orientation:landscape){
-  #frame{padding:6px 3%}
+@media (max-height:670px) and (orientation:landscape){
+  #frame{--welcome-pad-top:6px;--welcome-pad-side:3%;--welcome-pad-bottom:6px}
   .family{font-size:12px}
   .family img{width:28px;height:28px}
   .welcome-update-info{max-width:74%}
@@ -197,8 +198,50 @@ button:focus-visible,a:focus-visible{outline:3px solid #f6cb75;outline-offset:3p
   .play-button svg,.install-button svg{width:17px;height:17px}
   .bottomline{padding:3px 0 0;font-size:11px}
   .about-button{font-size:11px;min-height:30px;padding:4px 8px}
+}
+@media (max-height:530px) and (orientation:landscape){
   #book .topbar,#book .welcome{min-height:40px}
   #pages{--book-size:clamp(132px,36vh,210px);--book-caption-height:36px}
+}
+@media (orientation:portrait) and (max-height:610px){
+  #frame{--welcome-pad-side:8px;gap:4px}
+  .topline .family{display:none}
+  .release-tools{flex-wrap:nowrap}
+  #frame #print span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .mascot-space{height:clamp(42px,12dvh,68px)}
+  .hero{gap:4px}
+  .copy h1{font-size:clamp(22px,6.8vw,33px)}
+  .welcome-books{grid-auto-columns:clamp(45px,16vw,86px);gap:4px}
+  .parent-note{padding:4px 7px}
+  .parent-note strong{margin-bottom:3px}
+}
+@media (orientation:portrait) and (max-height:470px){
+  .mascot-space{display:none}
+  .offline-tip,.parent-note{font-size:11px}
+  .copy{gap:4px}
+}
+@media (orientation:portrait) and (max-height:380px){
+  #frame{--welcome-pad-top:5px;--welcome-pad-bottom:5px;gap:2px}
+  .offline-tip,.parent-note{padding:3px 6px;line-height:1.1}
+  #lock{height:31px}
+  .welcome-books{grid-auto-columns:clamp(43px,14vw,62px)}
+  .about-button{min-height:32px}
+}
+@media (orientation:landscape) and (max-height:350px){
+  #frame{--welcome-pad-side:9px}
+  .topline{gap:8px}
+  .hero{grid-template-columns:minmax(0,20fr) minmax(0,80fr)}
+  .welcome-books{grid-auto-columns:clamp(37px,7vw,65px)}
+  .parent-note{padding:3px 6px}
+}
+@media (orientation:landscape) and (max-height:315px){
+  .topline .family,.mascot-space{display:none}
+  .welcome-update-info{max-width:none;inline-size:100%;align-items:center;gap:3px}
+  .hero{grid-template-columns:minmax(0,1fr)}
+  .copy{grid-template-columns:minmax(0,46fr) minmax(0,54fr);gap:3px 8px;padding:0}
+  .copy h1{text-align:center;font-size:clamp(23px,3.8vw,30px)}
+  .welcome-books{grid-auto-columns:clamp(37px,6.6vw,54px)}
+  .parent-note{line-height:1.16}
 }
 @media(prefers-reduced-motion:reduce){.mascot-float,.welcome-dice-orbit,.welcome-dice-face,.upd.new{animation:none!important}}
 @media print{.release-tools,.actions,.bottomline button,#tip,#book .topbar{display:none!important}body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
