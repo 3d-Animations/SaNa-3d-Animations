@@ -14,7 +14,10 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 if(T.SRGBColorSpace && 'outputColorSpace' in renderer) renderer.outputColorSpace = T.SRGBColorSpace; else renderer.outputEncoding = T.sRGBEncoding;
 const scene = new T.Scene(), camera = new T.OrthographicCamera(-1,1,1,-1,1,3000);
 camera.position.z = 1500;
-scene.add(new T.HemisphereLight('#ffffff','#5f8f9a',0.66));
+const ambient = new T.HemisphereLight('#ffffff','#5f8f9a',liveFood ? .51 : .66);
+const edgeLight = new T.DirectionalLight('#c3eaff',liveFood ? .35 : 0);
+edgeLight.position.set(-.6,.7,-.85);
+scene.add(ambient,edgeLight);
 const sun = new T.DirectionalLight('#fff6df',0.5); sun.position.set(-0.4,0.7,1); scene.add(sun);
 // real shadows on the pool floor for the finely made friends
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
@@ -1363,7 +1366,7 @@ function move(s,dt,traffic,self,guide){
   if(s.bite){ s.v *= Math.max(0,1-dt*8); return; }
   if(s.jawPulse && !s.finger){
     // Let the child see the teeth from a gentle three-quarter angle.
-    const facing = Math.cos(s.h)>=0 ? .31 : PI-.31;
+    const facing = Math.cos(s.h)>=0 ? .63 : PI-.63;
     s.h += turnAngle(facing,s.h)*Math.min(1,dt*4.5);
     s.v *= Math.exp(-dt*7);
     return;
@@ -1635,6 +1638,8 @@ function setAge(next){
   rings.splice(0).forEach(disposeRipple);
   age = next;
   liveFood = age==='4';
+  ambient.intensity = liveFood ? .51 : .66;
+  edgeLight.intensity = liveFood ? .35 : 0;
   aquarium = age==='3' || liveFood;
   empty = age==='5';
   document.body.classList.remove('pond-ready');

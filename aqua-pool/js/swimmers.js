@@ -27,7 +27,8 @@ function env(){
   sky = tex(c,true); sky.mapping = T.EquirectangularReflectionMapping; return sky;
 }
 function mat(o){
-  const m = new T.MeshPhysicalMaterial(Object.assign({roughness:0.45,metalness:0.06,clearcoat:0.45,clearcoatRoughness:0.22,envMap:env(),envMapIntensity:0.2},o));
+  const {caustics=1,...finish} = o;
+  const m = new T.MeshPhysicalMaterial(Object.assign({roughness:0.45,metalness:0.06,clearcoat:0.45,clearcoatRoughness:0.22,envMap:env(),envMapIntensity:0.2},finish));
   m.onBeforeCompile = s=>{ // bright water lines sliding over the skin
     s.uniforms.uWater = water;
     s.vertexShader = 'varying vec3 vPool;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvPool = (modelMatrix*vec4(transformed,1.0)).xyz;');
@@ -35,8 +36,9 @@ function mat(o){
       vec2 p = vPool.xy*0.045;
       p += vec2(sin(p.y*1.3+uWater),cos(p.x*1.1-uWater*0.8));
       float line = pow(1.0-abs(sin(p.x)+sin(p.y))*0.5,6.0);
-      gl_FragColor.rgb += vec3(0.07,0.09,0.08)*line;`);
+      gl_FragColor.rgb += vec3(0.07,0.09,0.08)*line*${caustics.toFixed(2)};`);
   };
+  m.customProgramCacheKey = ()=>String(caustics);
   return m;
 }
 const shadowed = m=>{ m.castShadow = true; return m; };
@@ -77,14 +79,17 @@ function gill(g,b,x,dark){ for(const [c,w,dx] of [[g,9,0],[b,12,0]]){ c.strokeSt
 // ---- shapes ----
 // a lofted body: at each place u (0 tail, 1 nose) a half width, height above and depth below the middle line
 const lowerFlank = (width,fullness,c)=>width*(1+fullness*Math.max(0,-c));
-function loft(len,{wide,top,bot,mid=()=>0,bellyWidth},material,compact=false){
-  const NU = compact ? 36 : 72, NV = compact ? 24 : 40, pos = [], uv = [], index = [];
+function loft(len,{wide,top,bot,mid=()=>0,bellyWidth},material,compact=false,jawLine=null){
+  const NU = jawLine!==null ? 40 : compact ? 36 : 72, NV = jawLine!==null ? 32 : compact ? 24 : 40, pos = [], uv = [], index = [];
   for(let i=0;i<=NU;i++){
     const u = i/NU, centre = mid(u), width = Math.max(0.2,wide(u));
     const back = Math.max(0.2,top(u)), underside = Math.max(0.2,bot(u)), fullness = bellyWidth?.(u) ?? 0;
     for(let j=0;j<=NV;j++){
       const angle = j/NV*PI*2, c = Math.cos(angle);
-      pos.push((u-0.5)*len,Math.sin(angle)*lowerFlank(width,fullness,c),centre+c*(c>=0?back:underside));
+      const height = centre+c*(c>=0?back:underside);
+      const trim = jawLine===null ? 0 : Math.min(1,Math.max(0,(u-.66)/.16));
+      pos.push((u-0.5)*len,Math.sin(angle)*lowerFlank(width,fullness,c),
+        height+trim*trim*(3-2*trim)*Math.max(0,jawLine-height));
       uv.push(u,1-j/NV);
     }
   }
@@ -93,6 +98,16 @@ function loft(len,{wide,top,bot,mid=()=>0,bellyWidth},material,compact=false){
     // The aquarium hull shows its outer skin with outward-facing normals.
     if(bellyWidth) index.push(a,b,a+1,b,b+1,a+1);
     else index.push(a,a+1,b,b,a+1,b+1);
+  }
+  if(jawLine!==null){
+    for(const u of [0,1]){
+      const center=pos.length/3, ring=u*NU*(NV+1);
+      pos.push((u-.5)*len,0,u===1?Math.max(mid(u),jawLine):mid(u)); uv.push(u,.75);
+      for(let j=0;j<NV;j++){
+        if(u===0) index.push(center,ring+j,ring+j+1);
+        else index.push(center,ring+j+1,ring+j);
+      }
+    }
   }
   const g = new T.BufferGeometry(); g.setIndex(index);
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -112,7 +127,7 @@ function rays(inner,outer,ray,{spiky=0,dots,dotSize=1}={}){
   return tex(c,true);
 }
 // a curved fin between its root and its edge (lists of [x,z] or [x,y,z]); it ripples as it swims
-function fin(root,edge,map,opacity=0.93,compact=false){
+function fin(root,edge,map,opacity=0.93,compact=false,thickness=0){
   const path = list=>new T.CatmullRomCurve3(list.map(p=>p.length===2?new T.Vector3(p[0],0,p[1]):new T.Vector3(...p)));
   const a = path(root), b = path(edge), N = compact ? 16 : 24, M = compact ? 5 : 8, pos = [], uv = [], index = [];
   for(let i=0;i<=N;i++){ const s = i/N, p = a.getPoint(s), q = b.getPoint(s);
@@ -121,9 +136,71 @@ function fin(root,edge,map,opacity=0.93,compact=false){
   const g = new T.BufferGeometry(); g.setIndex(index);
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.computeVertexNormals();
-  const m = shadowed(new T.Mesh(g,mat({map,side:T.DoubleSide,transparent:true,opacity,alphaTest:0.15,roughness:0.45,clearcoat:0.4})));
+  if(thickness) giveFinDepth(g,N,M,thickness);
+  const finish = thickness
+    ? {map,side:T.DoubleSide,roughness:.34,clearcoat:.47,envMapIntensity:.38,caustics:.27}
+    : {map,side:T.DoubleSide,transparent:true,opacity,alphaTest:.15,roughness:.45,clearcoat:.4};
+  const m = shadowed(new T.Mesh(g,mat(finish)));
   m.userData = {base:g.attributes.position.array.slice()};
   return m;
+}
+
+function giveFinDepth(geometry,along,across,thickness){
+  const pos = geometry.attributes.position, norm = geometry.attributes.normal;
+  const uv = geometry.attributes.uv, faces = Array.from(geometry.index.array);
+  const positions=[], uvs=[], indices=faces.slice();
+  for(const sign of [1,-1]){
+    for(let i=0;i<pos.count;i++){
+      const u=uv.getX(i), v=uv.getY(i);
+      // The leading edge is fleshy. The outer edge stays thin and flexible.
+      const round = Math.sin(PI*u)**.7;
+      const offset=sign*thickness*(.09+.91*round)*(1-.89*v)/2;
+      positions.push(pos.getX(i)+norm.getX(i)*offset,pos.getY(i)+norm.getY(i)*offset,pos.getZ(i)+norm.getZ(i)*offset);
+      uvs.push(u,v);
+    }
+  }
+  for(let i=0;i<faces.length;i+=3) indices.push(pos.count+faces[i],pos.count+faces[i+2],pos.count+faces[i+1]);
+  // Boundaries are wound in the direction opposite to the front's shared edges.
+  const stitch=(a,b)=>{ indices.push(a,b,a+pos.count,b,b+pos.count,a+pos.count); };
+  for(let i=0;i<along;i++){
+    const start=i*(across+1), next=start+across+1;
+    stitch(next,start);
+    stitch(start+across,next+across);
+  }
+  for(let j=0;j<across;j++){
+    stitch(j,j+1);
+    const end=along*(across+1)+j;
+    stitch(end+1,end);
+  }
+  geometry.setIndex(indices);
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  geometry.computeVertexNormals();
+}
+// A flipper has a broad root, a swept rounded tip and a curved cross section.
+function flipper(length,thickness,side,map){
+  const along=22, around=18, positions=[],uvs=[],index=[];
+  for(let i=0;i<=along;i++){
+    const t=i/along, chord=Math.max(.012,(.25+.46*Math.sin(PI*t))*(1-t**1.4));
+    const section=Math.max(.012,.98*(1-t)**.8);
+    for(let j=0;j<=around;j++){
+      const a=2*PI*j/around, offset=Math.cos(a)*length*chord;
+      positions.push(length*(.09-.97*t*t)+offset,side*(length*t*1.16-offset*.22),
+        -length*(.01+.63*t*t)+thickness*Math.sin(a)*section*.51);
+      uvs.push(j/around,t);
+    }
+  }
+  for(let i=0;i<along;i++) for(let j=0;j<around;j++){
+    const a=i*(around+1)+j,b=a+around+1;
+    if(side>0) index.push(a,b,a+1,b,b+1,a+1);
+    else index.push(a,a+1,b,b,a+1,b+1);
+  }
+  const geometry=new T.BufferGeometry();
+  geometry.setIndex(index);
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+  geometry.computeVertexNormals();
+  return shadowed(new T.Mesh(geometry,mat({map,roughness:.36,clearcoat:.45,envMapIntensity:.35,caustics:.27})));
 }
 // a glassy eye looking out of one side: rim, coloured ring, dark middle and two glints
 function eye(parent,x,y,z,r,side,iris,rim,aquarium=false){
@@ -151,26 +228,32 @@ function swimmer(o,build){
   const bankLimit = o.aquarium ? 0.24 : 0.5;
   let phase = rnd()*6, last = null, bank = 0, tick = 0;
   return Object.assign(o,{obj:group, real:true, intake, animate(dt,swim,s,measureBounds){
-    phase += dt*(o.aquarium ? 4.4+swim*8 : 3+swim*9); water.value += dt/all;
+    phase += dt*(o.aquarium ? (o.motion?.beats??4.4)+swim*8 : 3+swim*9); water.value += dt/all;
     const amp = ((o.aquarium ? 0.078 : 0.06)+swim*0.07)*(o.bodyWave??1);
     if(s && dt>0){ if(last!==null){ const turn = Math.atan2(Math.sin(s.h-last),Math.cos(s.h-last))/dt; bank += (Math.max(-bankLimit,Math.min(bankLimit,turn*0.18))-bank)*Math.min(1,dt*5); } last = s.h; }
     inner.rotation.x = bank+Math.sin(phase*0.5)*0.05;
     const p = body.geometry.attributes.position, a = p.array;
     const gulp = s?.gulp || 0, swell = Math.sin(PI*gulp)*.24;
     for(let i=0;i<a.length;i+=3){
-      a[i+1] = base[i+1]+wave(base[i],phase,amp);
-      if(intake && base[i+2]<0){
+      const bend=wave(base[i],phase,amp);
+      a[i+1] = base[i+1]+bend*(o.fluke?.31:1);
+      if(intake){
         // A brief bulge travels back along the underside after the food is inside.
-        const neck = Math.max(0,1-Math.abs(base[i]/L-(.30-.26*gulp))/.18);
-        a[i+2] = base[i+2]*(1+swell*neck);
+        const neck = base[i+2]<0 ? Math.max(0,1-Math.abs(base[i]/L-(.30-.26*gulp))/.18) : 0;
+        a[i+2] = base[i+2]*(1+swell*neck)+(o.fluke?bend*.80:0);
       }
     }
     p.needsUpdate = true;
     if(measureBounds) body.geometry.computeBoundingBox();
     for(const m of fins){ const q = m.geometry.attributes.position, v = q.array, b = m.userData.base, uv = m.geometry.attributes.uv.array;
       for(let i=0,k=0;i<v.length;i+=3,k+=2){ const r = uv[k+1];
-        v[i+1] = b[i+1]+wave(Math.max(-L*0.75,b[i]),phase,amp)+Math.sin(phase*1.6-uv[k]*5-r*2)*r*r*L*0.018;
-        if(o.aquarium && m===fins[0]) v[i+2] = b[i+2]+Math.sin(phase-1.6*r)*r*r*L*0.035;
+        const bend=wave(Math.max(-L*.75,b[i]),phase,amp);
+        const flutter=Math.sin(phase*1.6-uv[k]*5-r*2)*r*r*L*.018;
+        v[i+1] = b[i+1]+bend*(o.fluke?.31:1)+flutter;
+        if(o.aquarium){
+          const tailBeat=m===fins[0] ? Math.sin(phase-1.6*r)*r*r*L*(o.fluke?.055:.035) : 0;
+          v[i+2]=b[i+2]+tailBeat+(o.fluke?bend*.80:0);
+        }
       }
       q.needsUpdate = true; if(tick%3===0) m.geometry.computeVertexNormals();
       if(measureBounds) m.geometry.computeBoundingBox();
@@ -178,7 +261,7 @@ function swimmer(o,build){
     tick++;
     for(const [m,x,y] of parts) m.position.y = y+wave(x,phase,amp);
     for(const [m,side] of flaps){
-      const beat = phase*0.9+(o.aquarium ? side*0.38 : 0);
+      const beat = phase*(o.motion?.finBeat??.9)+(o.aquarium ? side*.38 : 0);
       m.rotation.z = side*(0.28+Math.sin(beat)*(o.aquarium ? 0.34 : 0.22));
       if(o.aquarium){
         m.rotation.x = side*(0.12+Math.sin(beat)*0.29);
@@ -388,19 +471,26 @@ const speckle = (g,w,h,colour,n,r)=>{ for(let i=0;i<n;i++) oval(g,colour,rnd()*w
 function fish(o){
   const L = o.len, X = u=>(u-0.5)*L, wide = curve(o.wide), top = curve(o.top), bot = curve(o.bot);
   const compact = Boolean(o.mouth || o.jaw);
-  const rig = {name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed,aquarium:o.aquarium,bodyWave:o.bodyWave};
+  const rig = {name:o.name,len:L,wide:o.reach,tilt:o.tilt,speed:o.speed,aquarium:o.aquarium,bodyWave:o.bodyWave,fluke:o.fluke,motion:o.motion};
   if(compact) rig.mouthReach = o.mouthReach ?? L*0.51;
   return swimmer(rig,inner=>{
-    if(!made[o.skin]) made[o.skin] = skins(o.paint,o.fine||1);
+    if(!made[o.skin]){
+      made[o.skin]=skins(o.paint,o.fine||1);
+      if(o.relief) stampSkinRelief(made[o.skin].bumpMap,o.relief);
+      if(o.skinPanel!==undefined) stampNaturalColour(made[o.skin],o.skinPanel);
+    }
     const skin = made[o.skin], finish = {color:'#ffffff',metalness:o.metal??0.1,roughness:0.34};
     if(o.pearlescent) Object.assign(finish,{roughness:0.34,clearcoat:0.52,emissive:'#ffffff',emissiveMap:skin.map,emissiveIntensity:0.10});
-    const body = loft(L,{wide,top,bot,mid:o.mid,bellyWidth:o.bellyWidth},mat(Object.assign(finish,skin)),compact); inner.add(body);
+    const body = loft(L,{wide,top,bot,mid:o.mid,bellyWidth:o.bellyWidth},mat({...finish,...skin,...o.finish}),compact,o.jawLine); inner.add(body);
     const fins = o.fins({X,top,bot}), parts = [], flaps = [], e = o.eye;
     for(const side of [-1,1]){
       const u = o.pec||0.68, pec = new T.Group();
       const pectoralWidth = o.bellyWidth ? lowerFlank(wide(u),o.bellyWidth(u),-0.5)*Math.sqrt(0.75) : wide(u)*0.9;
       pec.position.set(X(u),side*pectoralWidth,-bot(u)*0.5);
-      const s = L*(o.pectoral||0.11); pec.add(fin([[s*0.25,0,s*0.2],[0,0,0],[-s*0.25,0,-s*0.3]],[[-s*0.8,side*s*0.45,s*0.3],[-s*1.5,side*s*0.6,-s*0.4],[-s,side*s*0.3,-s*0.9]],o.pale,0.8,compact));
+      const length = L*(o.pectoral||0.11);
+      if(o.finThickness) pec.add(flipper(length,o.finThickness,side,o.pale));
+      else pec.add(fin([[length*.25,0,length*.2],[0,0,0],[-length*.25,0,-length*.3]],
+        [[-length*.8,side*length*.45,length*.3],[-length*1.5,side*length*.6,-length*.4],[-length,side*length*.3,-length*.9]],o.pale,.8,compact));
       inner.add(pec); parts.push([pec,X(u),pec.position.y]); flaps.push([pec,side]);
       if(e){
         const y = side*wide(e.u)*Math.sqrt(Math.max(0.1,1-Math.pow(e.z/top(e.u),2)))*(o.aquarium?1:0.93);
@@ -409,7 +499,7 @@ function fish(o){
       if(o.barbel){ const b = tube([[X(0.985),side*3,-2],[X(1)+L*0.03,side*L*0.05,-4],[X(1)+L*0.035,side*L*0.085,-9]],L*0.006,o.barbel); inner.add(b); parts.push([b,X(1),0]); }
     }
     if(o.more) o.more(inner,parts,{X,top,bot,wide});
-    const jaw = o.jaw?.(inner);
+    const jaw = o.jaw?.(inner,wide);
     const poseMouth = jaw?.pose || (o.mouth ? feedingMouth(inner,L,o.mouth) : null);
     inner.add(...fins);
     return {body,parts,fins,flaps,poseMouth,intake:jaw?.intake};
@@ -871,109 +961,375 @@ function aquariumFish(spec){
   });
 }
 
-// Age 4 silhouettes follow the reference's wide proportions and distinct profiles.
-const wideWater = [
-  {name:'baby-great-white-shark',len:233,width:.150,height:.155,crest:.255,tail:'fork',jaw:.27,head:'shark',colours:['#344e64','#7390a0','#eee8da'],teeth:8},
-  {name:'baby-hammerhead-shark',len:220,width:.120,height:.135,crest:.230,tail:'fork',jaw:.22,head:'hammer',colours:['#58696c','#a0a9a0','#f0e9d8'],teeth:6},
-  {name:'baby-orca',len:250,width:.162,height:.178,crest:.258,tail:'fluke',jaw:.25,head:'orca',colours:['#151c25','#29333b','#faf3e6'],teeth:6},
-  {name:'baby-sperm-whale',len:254,width:.158,height:.169,crest:.062,tail:'fluke',jaw:.34,head:'whale',colours:['#3d5267','#7692a7','#b8ced4'],teeth:6},
-  {name:'red-bellied-piranha',len:173,width:.139,height:.218,crest:.128,tail:'round',jaw:.29,head:'short',colours:['#344b58','#637f8e','#ee6844'],mark:'speckled',teeth:7},
-  {name:'alligator-gar',len:251,width:.079,height:.076,crest:.064,tail:'round',jaw:.34,head:'gar',colours:['#475444','#899568','#d8cc99'],mark:'spots',teeth:9},
-  {name:'barracuda',len:227,width:.077,height:.094,crest:.136,tail:'fork',jaw:.24,head:'slender',colours:['#355569','#82abbc','#dce9e7'],mark:'chevrons',teeth:8},
-  {name:'moray-eel',len:270,width:.074,height:.090,crest:.044,tail:'ribbon',jaw:.26,head:'eel',colours:['#68441f','#ae854a','#e8c077'],mark:'spots',teeth:7},
-  {name:'snakehead',len:218,width:.119,height:.108,crest:.055,tail:'round',jaw:.26,head:'snake',colours:['#403a29','#867452','#c9b178'],mark:'spots',teeth:5},
-  {name:'goliath-tigerfish',len:204,width:.115,height:.152,crest:.151,tail:'fork',jaw:.31,head:'short',colours:['#526b77','#96b2bd','#dce3d8'],mark:'lines',teeth:7},
-  {name:'flowerhorn-cichlid',len:182,width:.132,height:.162,crest:.092,tail:'round',jaw:.20,head:'flowerhorn',colours:['#853e55','#dc6272','#f79894'],mark:'flowerhorn',teeth:4},
-  {name:'silver-arowana',len:229,width:.093,height:.125,crest:.064,tail:'round',jaw:.24,head:'slender',colours:['#667275','#a5b3b0','#ece1c7'],mark:'scales',teeth:5},
-];
-
-function wideJaw(parent,spec){
-  const {len:L,head,jaw:reach,teeth,colours:[,middle,belly]} = spec;
-  const front = L*0.49, hinge = front-L*reach, thickness = L*(head==='gar' ? .027 : .040);
-  const breadth = L*spec.width*(head==='whale' ? .62 : .74);
-  const jawLine = -L*0.04, span = front-hinge;
-  lump(parent,middle,span*.54,breadth,thickness,hinge+span*.49,0,jawLine+thickness*.65);
-  const jaw = new T.Group();
-  jaw.name = 'Hinged lower jaw';
-  jaw.position.set(hinge,0,jawLine-thickness*.60);
-  parent.add(jaw);
-  lump(jaw,belly,span*.52,breadth*.89,thickness*.61,span*.48,0,0);
-  const lips = head==='flowerhorn' || head==='slender';
-  if(lips){
-    lump(jaw,belly,thickness*.68,breadth*.69,thickness*.76,span*.97,0,thickness*.27);
+let fineSkinImage, naturalColourImage;
+function stampSkinRelief(bump,type){
+  const source = window.SaNaSwimmerSkin;
+  if(!source) return;
+  if(!fineSkinImage){
+    fineSkinImage = new Image();
+    fineSkinImage.src = source;
   }
-  const cavity = lump(parent,'#392332',span*.43,breadth*.80,thickness*.28,hinge+span*.49,0,jawLine-thickness*.55);
-  const toothRow = new T.Group(), lowerRow = new T.Group();
-  toothRow.name = 'Upper teeth';
-  lowerRow.name = 'Lower teeth';
-  const tooth = new T.ConeGeometry(L*.010,L*(head==='flowerhorn' ? .031 : .043),8);
-  const enamel = mat({color:'#fff6dc',emissive:'#ffedcf',emissiveIntensity:.13,roughness:.48});
-  if(teeth){
-    parent.add(toothRow);
-    jaw.add(lowerRow);
-    for(const side of [-1,1]) for(let i=0;i<teeth;i++){
-      const progress = (i+1)/(teeth+1), x = span*(.26+progress*.73);
-      const y = side*breadth*(.65+.21*Math.sin(progress*PI));
-      const top = new T.Mesh(tooth,enamel), bottom = new T.Mesh(tooth,enamel);
-      top.position.set(hinge+x,y,jawLine-thickness*.52);
-      top.rotation.x = -PI/2;
-      bottom.position.set(x,y*.89,thickness*.72);
-      bottom.rotation.x = PI/2;
-      bottom.scale.setScalar(.80);
-      toothRow.add(top); lowerRow.add(bottom);
+  const apply=()=>{
+    const image = bump.image, brush = image.getContext('2d'), swatch = fineSkinImage;
+    const half = swatch.width/2, sx = (type==='scales' ? half : 0)+half*.045;
+    // The generated plate supplies relief. Existing markings still supply the species' colour.
+    brush.save();
+    brush.globalCompositeOperation='soft-light';
+    brush.globalAlpha=type==='scales'?.66:type==='smooth'?.23:.53;
+    brush.drawImage(swatch,sx,swatch.height*.08,half*.91,swatch.height*.84,0,0,image.width,image.height);
+    brush.restore();
+    bump.needsUpdate=true;
+    bump.userData.age4Relief=type;
+  };
+  if(fineSkinImage.complete && fineSkinImage.naturalWidth) apply();
+  else fineSkinImage.addEventListener('load',apply,{once:true});
+}
+
+function stampNaturalColour({map,bumpMap},panel){
+  const source=window.SaNaSwimmerColour;
+  if(!source) return;
+  if(!naturalColourImage){
+    naturalColourImage=new Image();
+    naturalColourImage.src=source;
+  }
+  const apply=()=>{
+    const image=map.image, brush=image.getContext('2d'), swatch=naturalColourImage;
+    const w=swatch.width/4, h=swatch.height/3;
+    const [layer,detail]=canvas(image.width,image.height/2);
+    detail.drawImage(swatch,w*(panel%4+.045),h*(Math.floor(panel/4)+.065),w*.91,h*.87,0,0,layer.width,layer.height);
+    detail.globalCompositeOperation='destination-in';
+    const fade=detail.createLinearGradient(0,0,layer.width,0);
+    for(const [x,a] of [[0,0],[.15,.84],[.40,1],[.66,.86],[.84,.25],[.96,0]]){
+      fade.addColorStop(x,'rgba(255,255,255,'+a+')');
+    }
+    detail.fillStyle=fade;
+    detail.fillRect(0,0,layer.width,layer.height);
+    const flank=detail.createLinearGradient(0,0,0,layer.height);
+    flank.addColorStop(0,'#ffffff25');
+    flank.addColorStop(.28,'#ffffffd0');
+    flank.addColorStop(.56,'#ffffffff');
+    flank.addColorStop(1,'#ffffff30');
+    detail.fillStyle=flank;
+    detail.fillRect(0,0,layer.width,layer.height);
+    brush.save();
+    brush.globalAlpha=panel===10?.92:panel===2?.29:.74;
+    brush.drawImage(layer,0,0);
+    brush.translate(0,image.height);
+    brush.scale(1,-1);
+    brush.drawImage(layer,0,0);
+    brush.restore();
+    map.needsUpdate=true;
+    map.userData.age4ColourPanel=panel;
+    // The grooves in the coloured image drive relief in the same locations.
+    const relief=bumpMap.image.getContext('2d');
+    relief.save();
+    relief.globalCompositeOperation='soft-light';
+    relief.globalAlpha=.66;
+    relief.filter='grayscale(1) contrast(.82)';
+    relief.drawImage(layer,0,0);
+    relief.translate(0,image.height);
+    relief.scale(1,-1);
+    relief.drawImage(layer,0,0);
+    relief.restore();
+    bumpMap.needsUpdate=true;
+  };
+  if(naturalColourImage.complete && naturalColourImage.naturalWidth) apply();
+  else naturalColourImage.addEventListener('load',apply,{once:true});
+}
+
+function sharkGill(g,b,x,y){
+  for(const [brush,color,width] of [[g,'#254a657c',4],[b,'#525252',7]]){
+    brush.strokeStyle=color; brush.lineWidth=width; brush.lineCap='round';
+    brush.beginPath(); brush.moveTo(x+18,y); brush.bezierCurveTo(x-25,y+27,x-19,y+70,x+9,y+96); brush.stroke();
+  }
+  g.strokeStyle='#e3f4fc56';g.lineWidth=2;
+  g.beginPath();g.moveTo(x+11,y+20);g.quadraticCurveTo(x-15,y+57,x+14,y+88);g.stroke();
+}
+
+let crownMap;
+function flowerhornCrown(){
+  if(crownMap) return crownMap;
+  const [canvasMap,g]=canvas(512,256);
+  bands(g,[[0,'#ff9da7'],[.38,'#ff778c'],[1,'#d75466']],512,256);
+  for(let i=0;i<168;i++){
+    const x=rnd()*512,y=rnd()*256;
+    oval(g,i%3?'#c9eeffbb':'#97cde4ad',x,y,3+rnd()*3,1.4+rnd()*2);
+  }
+  crownMap=tex(canvasMap,true);
+  return crownMap;
+}
+function age4FinSkin(back,middle,marine){
+  const [image,g] = canvas(256,256);
+  const shade = g.createLinearGradient(0,0,0,256);
+  shade.addColorStop(0,back); shade.addColorStop(.38,middle); shade.addColorStop(1,back);
+  g.fillStyle=shade; g.fillRect(0,0,256,256);
+  if(!marine){
+    g.strokeStyle='#e2f5fa1d'; g.lineWidth=1.6;
+    for(let i=0;i<=24;i++){
+      const x=i*256/24;
+      g.beginPath(); g.moveTo(x,256); g.quadraticCurveTo(x-3,136,x+11,0); g.stroke();
     }
   }
-  const opening = head==='whale' ? .68 : head==='flowerhorn' ? .64 : .93;
+  return tex(image,true);
+}
+
+// Age 4 silhouettes follow the reference's wide proportions and distinct profiles.
+const wideWater = [
+  {name:'baby-great-white-shark',motion:{cruise:1.17,wave:0.92,beats:3.8,finBeat:0.82},len:233,width:.150,height:.155,crest:.255,tail:'fork',jaw:.27,head:'shark',colours:['#344e64','#7390a0','#eee8da'],teeth:8},
+  {name:'baby-hammerhead-shark',motion:{cruise:1.08,wave:0.71,beats:4.2,finBeat:0.92},len:220,width:.120,height:.135,crest:.230,tail:'fork',jaw:.22,head:'hammer',colours:['#58696c','#a0a9a0','#f0e9d8'],teeth:6},
+  {name:'baby-orca',motion:{cruise:1.16,wave:0.85,beats:3.2,finBeat:0.66},len:250,width:.162,height:.178,crest:.258,tail:'fluke',jaw:.25,head:'orca',colours:['#151c25','#29333b','#faf3e6'],teeth:6},
+  {name:'baby-sperm-whale',motion:{cruise:0.77,wave:0.68,beats:2.4,finBeat:0.6},len:254,width:.158,height:.169,crest:.062,tail:'fluke',jaw:.34,head:'whale',colours:['#3d5267','#7692a7','#b8ced4'],teeth:6},
+  {name:'red-bellied-piranha',motion:{cruise:1.1,wave:0.64,beats:6.1,finBeat:1.08},len:173,width:.139,height:.218,crest:.128,tail:'round',jaw:.29,head:'short',colours:['#344b58','#637f8e','#ee6844'],mark:'speckled',teeth:7},
+  {name:'alligator-gar',motion:{cruise:0.81,wave:0.58,beats:3.1,finBeat:0.76},len:251,width:.079,height:.076,crest:.064,tail:'round',jaw:.34,head:'gar',colours:['#475444','#899568','#d8cc99'],mark:'spots',teeth:9},
+  {name:'barracuda',motion:{cruise:1.26,wave:0.55,beats:5.2,finBeat:0.92},len:227,width:.077,height:.094,crest:.136,tail:'fork',jaw:.24,head:'slender',colours:['#355569','#82abbc','#dce9e7'],mark:'chevrons',teeth:8},
+  {name:'moray-eel',motion:{cruise:0.88,wave:1.78,beats:4.8,finBeat:0.64},len:270,width:.074,height:.090,crest:.044,tail:'ribbon',jaw:.26,head:'eel',colours:['#68441f','#ae854a','#e8c077'],mark:'spots',teeth:7},
+  {name:'snakehead',motion:{cruise:0.96,wave:1.04,beats:4.1,finBeat:0.97},len:218,width:.119,height:.108,crest:.055,tail:'round',jaw:.26,head:'snake',colours:['#403a29','#867452','#c9b178'],mark:'spots',teeth:5},
+  {name:'goliath-tigerfish',motion:{cruise:1.18,wave:0.83,beats:5.5,finBeat:0.92},len:204,width:.115,height:.152,crest:.151,tail:'fork',jaw:.31,head:'short',colours:['#526b77','#96b2bd','#dce3d8'],mark:'lines',teeth:7},
+  {name:'flowerhorn-cichlid',motion:{cruise:0.89,wave:0.63,beats:4.9,finBeat:1.28},len:182,width:.132,height:.162,crest:.092,tail:'round',jaw:.20,head:'flowerhorn',colours:['#853e55','#dc6272','#f79894'],mark:'flowerhorn',teeth:4},
+  {name:'silver-arowana',motion:{cruise:0.98,wave:0.83,beats:3.3,finBeat:1.12},len:229,width:.093,height:.125,crest:.064,tail:'round',jaw:.24,head:'slender',colours:['#667275','#a5b3b0','#ece1c7'],mark:'scales',teeth:5},
+];
+
+// Smooth concentric rows for the outside of the chin and the inside of the mouth.
+// Positive faces look out of the mouth floor. The palate and chin face the other way.
+function mouthSurface(rim,centre,material,up,edgeColour,insideColour){
+  const sides = 48, rings = 10, vertices = [centre.x,centre.y,centre.z], colors = [], indices = [];
+  const edge = new T.Color(edgeColour), inside = new T.Color(insideColour), colour = new T.Color();
+  colors.push(inside.r,inside.g,inside.b);
+  for(let row=1;row<=rings;row++){
+    const t = row/rings;
+    for(let i=0;i<sides;i++){
+      const point = rim(2*PI*i/sides);
+      vertices.push(centre.x+(point.x-centre.x)*t,point.y*t,point.z+(centre.z-point.z)*Math.sqrt(1-t*t));
+      colour.copy(inside).lerp(edge,t*.73+.27*Math.max(0,Math.cos(2*PI*i/sides)));
+      colors.push(colour.r,colour.g,colour.b);
+      const n = 1+(row-1)*sides+i, next = 1+(row-1)*sides+(i+1)%sides;
+      if(row===1) indices.push(0,n,next);
+      else indices.push(n-sides,n,next,n-sides,next,next-sides);
+    }
+  }
+  if(!up) for(let i=0;i<indices.length;i+=3) [indices[i+1],indices[i+2]]=[indices[i+2],indices[i+1]];
+  const geometry = new T.BufferGeometry();
+  geometry.setIndex(indices);
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geometry.computeVertexNormals();
+  return shadowed(new T.Mesh(geometry,material));
+}
+
+function shapedTooth(){
+  const profile = [[0,.42],[.12,.50],[.30,.42],[.52,.31],[.73,.20],[.91,.083],[1,.008]];
+  const sides = 10, positions=[], index=[];
+  for(const [t,r] of profile){
+    for(let i=0;i<sides;i++){
+      const a = i/sides*2*PI;
+      positions.push(r*Math.cos(a),r*Math.sin(a)*.58+t*t*.27,t);
+    }
+  }
+  for(let i=0;i<profile.length-1;i++) for(let j=0;j<sides;j++){
+    const a=i*sides+j,b=i*sides+(j+1)%sides;
+    index.push(a,b,a+sides,b,b+sides,a+sides);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setIndex(index);
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const age4Tooth = shapedTooth();
+const enamel = new T.MeshPhysicalMaterial({color:'#fff1d8',roughness:.27,clearcoat:.32,envMap:env(),envMapIntensity:.30});
+const gums = new T.MeshPhysicalMaterial({color:'#ac6669',roughness:.39,clearcoat:.38,envMap:env(),envMapIntensity:.22});
+const softTissue = new T.MeshPhysicalMaterial({vertexColors:true,roughness:.49,clearcoat:.27,envMap:env(),envMapIntensity:.16});
+const chinCoat = new T.MeshPhysicalMaterial({vertexColors:true,roughness:.35,clearcoat:.54,envMap:env(),envMapIntensity:.29});
+
+const mouthLine = spec => -spec.len*(spec.head==='shark' ? .056 : .039);
+function wideJaw(parent,spec,wide){
+  const {len:L,head,jaw:reach,teeth,colours:[,middle,belly]} = spec;
+  const front = L*(head==='shark' ? .457 : .485), span = L*reach, hinge = front-span;
+  const jawLine = mouthLine(spec);
+  const breadth = Math.min(L*spec.width*.94,wide(.86)*1.03);
+  const lowerDepth = L*(head==='gar' ? .035 : head==='shark' ? .115 : .079);
+  const upper = new T.Group(), jaw = new T.Group();
+  jaw.name = 'Hinged lower jaw';
+  for(const group of [upper,jaw]){
+    group.position.set(hinge,0,jawLine);
+    parent.add(group);
+  }
+
+  const rimAt = (angle,lower)=>{
+    const tip = Math.cos(angle);
+    const width = breadth*Math.sin(angle)*(1-.18*Math.max(0,tip))*(lower ? .92 : 1);
+    // The lip wraps across the nose and curves up where it meets the cheek.
+    return new T.Vector3(span*(.46+.54*tip)*(lower ? .98 : 1),width,
+      span*.15*(1-tip)*(1-tip)*.5+(lower ? -.85 : .85));
+  };
+  const lowerRim = a=>rimAt(a,true), upperRim = a=>rimAt(a,false);
+  const chinZ = lowerRim(PI/2).z-lowerDepth*.82;
+  const roofDepth = L*(head==='shark' ? .064 : .051);
+  const chin = mouthSurface(lowerRim,new T.Vector3(span*.46,0,chinZ),chinCoat,false,belly,
+    new T.Color(belly).lerp(new T.Color(middle),.31));
+  chin.name = 'Sculpted lower jaw';
+  jaw.add(chin);
+  const floor = mouthSurface(lowerRim,new T.Vector3(span*.46,0,-lowerDepth*.30),softTissue,true,'#b26b6b','#471e24');
+  const roof = mouthSurface(upperRim,new T.Vector3(span*.46,0,roofDepth*.65),softTissue,false,'#79414a','#34151e');
+  floor.name = 'Mouth floor'; roof.name = 'Palate';
+  jaw.add(floor);
+  upper.add(roof);
+  const tongueRoot = span*.53;
+  const tongueRim = angle=>new T.Vector3(tongueRoot+span*.31*Math.cos(angle),breadth*.63*Math.sin(angle),-lowerDepth*.25);
+  const tongue = mouthSurface(tongueRim,new T.Vector3(tongueRoot,0,-lowerDepth*.25+L*.042),softTissue,true,'#aa5c62','#d08b89');
+  tongue.name = 'Tongue';
+  jaw.add(tongue);
+
+  const upperTeeth = new T.Group(), lowerTeeth = new T.Group();
+  upperTeeth.name = 'Upper teeth'; lowerTeeth.name = 'Lower teeth';
+  upper.add(upperTeeth); jaw.add(lowerTeeth);
+  const archAngle = head==='gar' ? 1.82 : 1.75;
+  const toothWidth = Math.min(L*.038, (span+breadth*.74)/(teeth*1.50));
+  const shark = head==='shark'||head==='hammer';
+  const gumCurves = [];
+  for(const [group,row,lower] of [[upper,upperTeeth,false],[jaw,lowerTeeth,true]]){
+    const points = Array.from({length:25},(_,i)=>rimAt(archAngle*(i/12-1),lower));
+    const gum = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(points),40,L*.0075,7,false),gums);
+    group.add(gum);
+    gumCurves.push(gum);
+    const count = teeth*2;
+    for(let i=0;i<count;i++){
+      const a = archAngle*.91*(i/(count-1)*2-1)+(lower?.035:0);
+      const point = rimAt(a,lower);
+      const tangent = rimAt(a+.01,lower).sub(rimAt(a-.01,lower));
+      const tooth = new T.Mesh(age4Tooth,enamel);
+      tooth.position.set(point.x-span*.013,point.y*.96,point.z+(lower?.003:-.003)*L);
+      tooth.rotation.z = Math.atan2(tangent.y,tangent.x);
+      const taper = .71+.29*Math.cos(a*.88);
+      const length = L*(shark?.045:head==='flowerhorn'?.024:.036)*taper*(lower?.82:1);
+      tooth.scale.set(toothWidth*taper,toothWidth*(shark?.62:.87),lower ? length : -length);
+      row.add(tooth);
+    }
+  }
+
+  // The lining spans the complete aperture, with the centre set back inside
+  // the head. It flexes between the palate and the lower jaw as the jaws move.
+  const sides=48, rings=9, recessPositions=[0,0,0], recessColours=[], recessIndices=[];
+  const innerColour=new T.Color('#29131c'), edgeColour=new T.Color('#874953'), colour=new T.Color();
+  recessColours.push(innerColour.r,innerColour.g,innerColour.b);
+  for(let row=1;row<=rings;row++){
+    for(let i=0;i<sides;i++){
+      recessPositions.push(0,0,0);
+      colour.copy(innerColour).lerp(edgeColour,(row/rings)**2.4*.82);
+      recessColours.push(colour.r,colour.g,colour.b);
+      const n=1+(row-1)*sides+i, next=1+(row-1)*sides+(i+1)%sides;
+      if(row===1) recessIndices.push(0,n,next);
+      else recessIndices.push(n-sides,n,next,n-sides,next,next-sides);
+    }
+  }
+  const recessGeometry = new T.BufferGeometry();
+  recessGeometry.setIndex(recessIndices);
+  recessGeometry.setAttribute('position',new T.Float32BufferAttribute(recessPositions,3));
+  recessGeometry.setAttribute('color',new T.Float32BufferAttribute(recessColours,3));
+  const recessMaterial = softTissue.clone();
+  recessMaterial.side = T.DoubleSide;
+  recessMaterial.roughness=.60;
+  const recess = new T.Mesh(recessGeometry,recessMaterial);
+  recess.name = 'Recessed throat';
+  recess.frustumCulled = false;
+  upper.add(recess);
+  const opening = head==='whale' ? .73 : head==='flowerhorn' ? .67 : shark ? .84 : .80;
   const gap = Math.sin(opening)*span;
   const intake = {
     frame:parent,
-    // These are in the same model frame as the upper lip and jaw hinge.
-    entrance:new T.Vector3(front+L*.024,0,jawLine-thickness*.60-gap*.34),
-    throat:new T.Vector3(hinge+span*.43,0,jawLine-thickness*.62-gap*.19),
+    entrance:new T.Vector3(front+L*.024,0,jawLine-gap*.43),
+    throat:new T.Vector3(hinge+span*.32,0,jawLine-gap*.25),
   };
+  let lastAmount;
   function pose(amount){
-    jaw.rotation.y = amount*opening;
-    const recess = Math.sin(jaw.rotation.y)*span;
-    cavity.rotation.y = jaw.rotation.y*.47;
-    cavity.position.z = jawLine-thickness*.60-recess*.26;
-    cavity.scale.z = thickness*.18+recess*.38;
-    cavity.visible = amount>.06;
-    toothRow.visible = lowerRow.visible = amount>.19;
+    if(lastAmount===amount) return;
+    lastAmount = amount;
+    const angle = amount*opening;
+    jaw.rotation.y = angle;
+    upperTeeth.visible = lowerTeeth.visible = amount>.13;
+    for(const piece of [floor,roof,tongue,recess,...gumCurves]) piece.visible = amount>.045;
+    if(!recess.visible) return;
+    const cos=Math.cos(angle), sin=Math.sin(angle), points=recessGeometry.attributes.position;
+    const rearX=span*.11, rearZ=-sin*span*.26;
+    points.setXYZ(0,rearX,0,rearZ);
+    for(let i=0;i<sides;i++){
+      const theta=i/sides*2*PI, vertical=Math.sin(theta);
+      const u=1.64*Math.cos(theta);
+      const topLip=upperRim(u), lowerLip=lowerRim(u);
+      const lowerX=lowerLip.x*cos+lowerLip.z*sin, lowerZ=lowerLip.z*cos-lowerLip.x*sin;
+      const weight=.5+.5*Math.sign(vertical)*Math.sqrt(Math.abs(vertical));
+      const x=lowerX+(topLip.x-lowerX)*weight;
+      const y=lowerLip.y+(topLip.y-lowerLip.y)*weight;
+      const z=lowerZ+(topLip.z-lowerZ)*weight;
+      for(let row=1;row<=rings;row++){
+        const r=row/rings, depth=r**.93;
+        points.setXYZ(1+(row-1)*sides+i,rearX+(x-rearX)*depth-span*.015,y*r*.98,rearZ+(z-rearZ)*r);
+      }
+    }
+    points.needsUpdate=true;
+    recessGeometry.computeVertexNormals();
   }
+  pose(0);
   return {pose,intake};
 }
 
-function bigSwimmer(spec){
-  const {name,len:L,head,tail,mark,crest,colours:[back,middle,belly]} = spec;
+function bigSwimmer(spec,skinPanel){
+  const {name,len:L,head,tail,mark,crest,motion,colours:[back,middle,belly]} = spec;
   const marine = ['shark','hammer','orca','whale'].includes(head);
   const isRibbon = tail==='ribbon';
-  const width = L*spec.width, height = L*spec.height*(['short','flowerhorn','orca','whale'].includes(head)?1.21:1.04);
+  const width = L*spec.width, height = L*spec.height*(['shark','short','flowerhorn','orca','whale'].includes(head)?1.21:1.04);
   const mid = isRibbon ? curve([[0,-32],[.15,-46],[.36,-22],[.55,-4],[.74,2],[1,0]]) : ()=>0;
   const shapeBase = shape(L,width,height);
-  if(head==='whale'){
+  if(head==='shark'){
+    shapeBase.wide = [[0,width*.10],[.20,width*.42],[.43,width*.85],[.65,width],[.81,width*.95],[.94,width*.73],[.985,width*.37],[1,width*.09]];
+    shapeBase.top = [[0,height*.12],[.29,height*.59],[.55,height],[.73,height*.96],[.88,height*.79],[.96,height*.62],[.99,height*.39],[1,height*.13]];
+  }else if(head==='whale'){
     shapeBase.top = [[0,height*.12],[.34,height*.54],[.58,height*.76],[.78,height],[.94,height*.93],[1,height*.36]];
     shapeBase.wide = [[0,width*.08],[.36,width*.59],[.64,width*.86],[.87,width],[.98,width*.83],[1,width*.40]];
   }else if(head==='flowerhorn'){
-    shapeBase.top = tankProfiles.hump.map(([u,factor])=>[u,height*factor]);
+    shapeBase.top = [[0,height*.22],[.30,height*.78],[.52,height],[.73,height*1.07],[.83,height*1.21],[.92,height*.89],[1,height*.11]];
+    shapeBase.wide = [[0,width*.10],[.32,width*.62],[.64,width],[.84,width*.96],[.95,width*.64],[1,width*.12]];
+  }else if(name==='barracuda'){
+    shapeBase.top = [[0,height*.10],[.38,height*.65],[.63,height*.88],[.74,height],[.89,height*.63],[1,height*.16]];
   }else if(head==='gar'){
     shapeBase.top = [[0,height*.19],[.32,height*.77],[.60,height],[.73,height*.72],[.80,height*.31],[.98,height*.23],[1,height*.14]];
   }else if(isRibbon || head==='snake'){
     shapeBase.top = [[0,height*.12],[.23,height*.56],[.46,height*.93],[.73,height],[.92,height*.71],[1,height*.2]];
   }
-  shapeBase.bot = [[0,height*.19],[.34,height*.76],[.59,height*.83],[.72,height*.62],[.86,height*.24],[.96,height*.12],[1,height*.075]];
-  const finSkin = rays(middle,back,back+'80');
-  return fish({name,len:L,reach:L*.35,skin:'age4-'+name,speed:marine?1.13:1.04,tilt:tail==='fluke'?1.04:1.34,aquarium:true,
-    ...shapeBase,mid,bodyWave:isRibbon?1.72:1,bellyWidth:bellyFullness,metal:marine ? .05 : .16,pearlescent:!marine,pale:finSkin,fine:.78,
-    pectoral:marine?.135:isRibbon?.065:.095,pec:head==='whale'?.64:.70,
-    eye:head==='hammer' ? null : {u:head==='gar'?.77:head==='whale'?.80:.86,z:height*(head==='whale'?.22:.37),r:L*(marine?.024:.035),iris:marine?'#53535c':'#bc8d53',rim:back},
-    mouthReach:L*.48,jaw:parent=>wideJaw(parent,spec),barbel:name==='silver-arowana' ? belly : undefined,
+  shapeBase.bot = [[0,height*.19],[.34,height*.82],[.60,height*.96],[.70,height*.79],[.82,height*.27],[.95,height*.18],[1,height*.075]];
+  if(head==='flowerhorn'||head==='short') shapeBase.bot[3][1]=height*.93;
+  const finSkin = age4FinSkin(back,middle,marine), finThickness = L*(marine?.046:isRibbon?.012:.018);
+  return fish({name,len:L,reach:L*.35,skin:'age4-'+name,skinPanel,speed:motion.cruise,tilt:tail==='fluke'?1.04:1.34,aquarium:true,
+    ...shapeBase,mid,bodyWave:motion.wave,motion,fluke:tail==='fluke',bellyWidth:bellyFullness,metal:marine?.02:.08,pale:finSkin,fine:1,finThickness,
+    finish:{roughness:marine?.25:.30,clearcoat:.63,clearcoatRoughness:.19,envMapIntensity:.43,bumpScale:marine?.82:1.10,caustics:.28},
+    relief:head==='shark'||head==='hammer' ? 'denticles' : marine||isRibbon ? 'smooth' : 'scales',
+    pectoral:marine?.154:isRibbon?.065:.104,pec:head==='whale'?.64:.70,
+    eye:head==='hammer' ? null : {u:head==='gar'?.77:head==='whale'?.80:.86,z:height*(head==='whale'?.22:head==='shark'?.47:.37),r:L*(head==='shark'?.039:head==='flowerhorn'?.040:marine?.029:.036),iris:head==='flowerhorn'?'#ca381f':marine?'#466175':'#ad884d',rim:head==='flowerhorn'?'#f68c79':back},
+    mouthReach:L*.48,jawLine:mouthLine(spec),jaw:(parent,wide)=>wideJaw(parent,spec,wide),barbel:name==='silver-arowana' ? belly : undefined,
     paint(g,b){
-      bands(g,[[0,back],[.32,middle],[.53,middle],[.84,belly],[1,belly]]);
+      bands(g,[[0,back],[.26,middle],[.53,middle],[.64,belly],[1,belly]]);
+      glow(g,548,102,440,73,middle+'80');
+      if(head==='shark' || head==='hammer'){
+        // Countershading follows the cheek and belly, with a soft natural edge.
+        g.fillStyle=belly;
+        g.beginPath();
+        g.moveTo(0,177);
+        g.bezierCurveTo(170,182,460,188,650,160);
+        g.bezierCurveTo(798,154,886,149,1024,113);
+        g.lineTo(SW,SH); g.lineTo(0,SH); g.fill();
+        glow(g,850,84,165,48,'#83adc65e');
+      }
       if(head==='orca'){
         bands(g,[[0,back],[.70,middle],[.78,belly],[1,belly]]);
         oval(g,belly,786,106,65,21);
         oval(g,belly,155,192,87,28);
       }
+      // Colour the underside of the snout where it forms the roof of the open mouth.
+      const palate=g.createLinearGradient(0,SH*.79,0,SH);
+      palate.addColorStop(0,'#5d313900'); palate.addColorStop(1,'#5d3139aa');
+      g.fillStyle=palate;
+      g.beginPath(); g.moveTo(SW*.76,SH); g.quadraticCurveTo(SW*.88,SH*.79,SW,SH*.79);
+      g.lineTo(SW,SH); g.fill();
       if(mark==='spots' || mark==='speckled'){
         for(let i=0;i<52;i++) oval(g,mark==='spots'?back+'c0':belly+'bf',50+rnd()*900,26+rnd()*184,4+rnd()*(mark==='spots'?28:9),3+rnd()*9);
       }
@@ -984,9 +1340,21 @@ function bigSwimmer(spec){
         else for(let x=127;x<766;x+=94){ g.moveTo(x,28); g.lineTo(x+37,87); g.lineTo(x+60,103); }
         g.stroke();
       }
-      if(mark==='flowerhorn') aquariumMarkings(g,mark,belly);
-      if(!marine && !isRibbon) scales(g,b,{rx:mark==='scales'?48:28,ry:mark==='scales'?34:16,from:30,to:825,edge:back+'88',shine:belly+'a8'});
-      if(head==='shark' || head==='hammer') for(let i=0;i<4;i++) fishGill(g,b,750-i*23,back);
+      if(mark==='flowerhorn'){
+        // Match the Age 2 Flowerhorn's coral face and blue pearling.
+        for(let i=0;i<142;i++){
+          const x=70+rnd()*685,y=34+rnd()*174;
+          oval(g,i%3?'#d1f6ffe0':'#6dc8f7c7',x,y,3.7+rnd()*2.8,2.2+rnd()*1.8);
+        }
+        for(let x=149,i=0;x<695;x+=52,i++){
+          const y=125+Math.sin(i*1.8)*6;
+          oval(g,'#291724d9',x,y,15,12);
+          oval(g,'#d0edfbd9',x+16,y-3,4,5);
+        }
+        glow(g,876,77,165,73,'#ff616ead');
+      }
+      if(!marine && !isRibbon && mark!=='flowerhorn') scales(g,b,{rx:mark==='scales'?33:19,ry:mark==='scales'?23:12,from:30,to:825,edge:back+'74',shine:belly+'6b'});
+      if(head==='shark' || head==='hammer') for(let i=0;i<5;i++) sharkGill(g,b,735-i*23,101+i*5);
       else if(!marine) fishGill(g,b,775,back);
     },
     fins({X,top,bot}){
@@ -994,21 +1362,29 @@ function bigSwimmer(spec){
       let tailFin;
       if(tail==='fluke'){
         tailFin = fin([[end,-L*.034,0],[end+L*.09,0,0],[end,L*.034,0]],
-          [[end-extension*.66,-L*.32,L*.015],[end-extension*.98,-L*.15,L*.025],[end-extension*.37,0,0],[end-extension*.98,L*.15,-L*.01],[end-extension*.66,L*.32,0]],finSkin,.99,true);
+          [[end-extension*.66,-L*.32,L*.015],[end-extension*.98,-L*.15,L*.025],[end-extension*.37,0,0],[end-extension*.98,L*.15,-L*.01],[end-extension*.66,L*.32,0]],finSkin,.99,true,finThickness);
       }else{
         const edge = tail==='fork' ? [[end-extension,spread],[end-extension*.45,0],[end-extension,-spread*.83]]
           : [[end-extension*.36,mid(0)+spread*.68],[end-extension,mid(0)],[end-extension*.54,mid(0)-spread*.72]];
-        tailFin = fin([[end,mid(0)+top(.05)*.64],[end+2,mid(.01)],[end,mid(0)-bot(.05)*.67]],edge,finSkin,.98,true);
+        tailFin = fin([[end,mid(0)+top(.05)*.64],[end+2,mid(.01)],[end,mid(0)-bot(.05)*.67]],edge,finSkin,.98,true,finThickness);
       }
       const longFin = ['eel','snake','flowerhorn'].includes(head), start = longFin?.08:.27, finish = longFin?.80:.61;
       const dorsal = fin([[X(start),mid(start)+top(start)-1],[X(.42),mid(.42)+top(.42)-1],[X(finish),mid(finish)+top(finish)-1]],
-        [[X(start-.06),mid(start)+top(start)+L*crest*.32],[X(marine?.43:.37),mid(.44)+top(.44)+L*crest],[X(finish-.04),mid(finish)+top(finish)+L*crest*.08]],finSkin,.97,true);
+        [[X(start-.06),mid(start)+top(start)+L*crest*.32],[X(marine?.43:.37),mid(.44)+top(.44)+L*crest],[X(finish-.04),mid(finish)+top(finish)+L*crest*.08]],finSkin,.97,true,finThickness);
       if(marine || isRibbon) return [tailFin,dorsal];
       const anal = fin([[X(.19),-bot(.19)],[X(.34),-bot(.34)],[X(.54),-bot(.54)]],
-        [[X(.10),-bot(.19)-L*.04],[X(.29),-bot(.34)-L*(head==='short'?.11:.065)],[X(.53),-bot(.54)-L*.02]],finSkin,.94,true);
+        [[X(.10),-bot(.19)-L*.04],[X(.29),-bot(.34)-L*(head==='short'?.11:.065)],[X(.53),-bot(.54)-L*.02]],finSkin,.94,true,finThickness);
       return [tailFin,dorsal,anal];
     },
-    more(parent,parts,{X}){
+    more(parent,parts,{X,wide,top}){
+      if(head==='shark'){
+        for(const side of [-1,1]){
+          const u=.948, x=X(u), y=side*wide(u)*.86, z=top(u)*.46;
+          const nostril=lump(parent,'#3b5567',L*.013,L*.004,L*.006,x,y,z,{roughness:.66});
+          nostril.rotation.y=-.32;
+          parts.push([nostril,x,y]);
+        }
+      }
       if(head==='hammer'){
         const x=X(.92), z=height*.24;
         const blade=lump(parent,middle,L*.077,L*.237,height*.38,x,0,z);
@@ -1019,7 +1395,8 @@ function bigSwimmer(spec){
         }
       }
       if(head==='flowerhorn'){
-        const x=X(.82), forehead=lump(parent,'#e87378',L*.138,width*.82,height*.73,x,0,height*.64,{clearcoat:.4});
+        const x=X(.825), forehead=lump(parent,'#ffffff',L*.143,width*.86,height*.62,x,0,height*.75,
+          {map:flowerhornCrown(),clearcoat:.49,roughness:.31,envMapIntensity:.35,caustics:.27});
         parts.push([forehead,x,0]);
       }
     },
