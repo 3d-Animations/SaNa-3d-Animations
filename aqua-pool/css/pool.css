@@ -147,7 +147,6 @@ body:not(.pond-ready) #aqua-food{visibility:hidden}
   padding:1px 5px;border:1px solid #d6f4f2aa;border-radius:20px;background:#113f4ee8;color:#fff4db;
   font-size:clamp(10px,1vw,15px);font-weight:800;line-height:1.13
 }
-#aqua-food.live-food .food-slot .jar-label{bottom:-2px}
 .live-food .aqua-granule,.live-food .aqua-granule:nth-child(even){
   width:clamp(14px,2.1vw,28px);height:clamp(10px,1.3vw,17px);
   border-radius:0;background:var(--food-sprite) 0 center/800% 100% no-repeat;box-shadow:none;

@@ -181,6 +181,10 @@ const sand = (() => {
 let nextBubble = 0, eaten = 0;
 const feeding = new Map();
 const jawPreviewDuration = 1.42;
+// The mouth opens, pauses, draws in food, swallows, and then closes.
+const biteTiming = {open:.38,pull:.62,lips:1.24,swallow:1.61,close:1.80,closed:2.22,leave:2.46};
+const intakePoint = new T.Vector3();
+const biteEase = t => t*t*(3-2*t);
 let feedingChanged = false, previousEligible = new Set();
 const canFeed = s => !s.finger && !s.guard && !s.departure && !s.jawPulse && !s.flee?.scatter && !(schoolTouch && s.flee?.finger===schoolTouch);
 const slotX = batch => (batch.anchor-0.5)*seen.w;
@@ -191,7 +195,7 @@ function removeGrain(index){
 }
 function clearFeeding(){
   for(let i=grains.length-1;i>=0;i--) removeGrain(i);
-  all.forEach(s=>{ s.food = null; s.bite = null; s.mouthOpen = 0; s.jawPulse = 0; s.meal = null; s.departure = null; });
+  all.forEach(s=>{ s.food = null; s.bite = null; s.mouthOpen = 0; s.jawPulse = 0; s.gulp = 0; s.meal = null; s.departure = null; });
   feeding.clear();
   feedingChanged = false;
   previousEligible.clear();
@@ -299,6 +303,71 @@ function showJawPreview(s,dt){
   const elapsed = jawPreviewDuration-s.jawPulse;
   return Math.min(1,elapsed/.19,s.jawPulse/.31);
 }
+function poseLiveBite(s,dt){
+  const bite = s.bite;
+  // A new interaction can interrupt a catch while the food is still outside.
+  // Once it reaches the lips, let that swallow finish.
+  if(bite.time<biteTiming.lips && !canFeed(s)){
+    bite.grain.eater = null;
+    s.bite = null;
+    return;
+  }
+  const time = bite.time+=dt;
+  const open = Math.min(1,time/biteTiming.open);
+  const close = Math.max(0,(biteTiming.closed-time)/(biteTiming.closed-biteTiming.close));
+  s.mouthOpen = biteEase(Math.min(open,close));
+  s.gulp = Math.max(0,Math.min(1,(time-biteTiming.swallow+.12)/.51));
+}
+function moveLiveBite(s){
+  const bite = s.bite, {grain,time} = bite;
+  const {frame,entrance,throat} = s.intake;
+  const mesh = grain.mesh;
+  if(time<biteTiming.pull){
+    if(grain.creature){
+      // A living piece can still wriggle near the open mouth before the pull.
+      const drift = Math.sin(PI*time/biteTiming.pull)*4;
+      mesh.position.copy(bite.start);
+      mesh.position.x += Math.sin(grain.phase+time*8)*drift;
+      mesh.position.y += Math.cos(grain.phase+time*7)*drift;
+    }
+    return;
+  }
+  if(time<biteTiming.lips){
+    const t = (time-biteTiming.pull)/(biteTiming.lips-biteTiming.pull);
+    frame.localToWorld(intakePoint.copy(entrance));
+    mesh.position.lerpVectors(bite.start,intakePoint,t*t);
+  }else if(!bite.swallowed){
+    const t = Math.min(1,(time-biteTiming.lips)/(biteTiming.swallow-biteTiming.lips));
+    frame.localToWorld(intakePoint.copy(entrance).lerp(throat,biteEase(t)));
+    mesh.position.copy(intakePoint);
+    // Keep the entire piece visible outside. It contracts only past the lips.
+    mesh.scale.copy(bite.scale).multiplyScalar(1-.90*t);
+    if(t===1){
+      removeGrain(grains.indexOf(grain));
+      grain.batch.fed.add(s);
+      bite.swallowed = true;
+      eaten++;
+    }
+  }
+  if(time>=biteTiming.leave){
+    s.bite = null;
+    s.gulp = 0;
+    if(!s.finger && !s.guard){
+      s.departure = {to:away(s.x,s.y),remaining:3.8,passing:true};
+      s.flee = null;
+    }
+  }
+}
+function canTakeLiveFood(s,grain,nx,ny){
+  if(grain.age<.42) return false;
+  const {frame,entrance} = s.intake;
+  frame.localToWorld(intakePoint.copy(entrance));
+  const {x,y} = grain.mesh.position;
+  const dx = x-intakePoint.x, dy = y-intakePoint.y;
+  // Match the projected opening and require the food to be ahead of the head.
+  const forward = (x-s.x)*nx+(y-s.y)*ny;
+  return Math.hypot(dx,dy)<53+12*s.size && forward>s.len*s.size*.28;
+}
 function updateFeeding(dt){
   for(let i=grains.length-1;i>=0;i--){
     const g=grains[i], p=g.mesh.position;
@@ -318,13 +387,14 @@ function updateFeeding(dt){
       g.piece.animate(g.age+g.phase);
       g.mesh.rotation.z = Math.sin(g.phase+g.age*2)*(g.creature ? .38 : .68);
     }else g.mesh.rotation.z+=dt*(1+g.phase*0.15);
-    if(g.age>20) removeGrain(i);
+    if(g.age>20 && (!liveFood || !g.eater)) removeGrain(i);
   }
   shareFeeding();
   for(const batch of feeding.values()) reserveGrains(batch);
   all.forEach(s=>{
     s.food = null;
     s.mouthOpen = showJawPreview(s,dt);
+    if(liveFood && s.bite){ poseLiveBite(s,dt); return; }
     if(!canFeed(s)){
       if(s.bite) s.bite.grain.eater = null;
       s.bite = null;
@@ -339,28 +409,23 @@ function updateFeeding(dt){
     if(s.bite){
       const bite = s.bite;
       bite.time += dt;
-      const closeAt = liveFood ? 0.68 : 0.34;
-      const opening = Math.min(bite.time/(liveFood ? 0.20 : 0.12),1,(closeAt-bite.time)/(liveFood ? 0.23 : 0.13));
+      const closeAt = .34;
+      const opening = Math.min(bite.time/.12,1,(closeAt-bite.time)/.13);
       s.mouthOpen = Math.max(0,opening);
       const i = grains.indexOf(bite.grain);
-      if(i>=0 && bite.time>=(liveFood ? 0.16 : 0.08)){
+      if(i>=0 && bite.time>=.08){
         const pellet = bite.grain.mesh.position, suction = Math.min(1,dt*18);
         pellet.x += (mouthX-pellet.x)*suction;
         pellet.y += (mouthY-pellet.y)*suction;
-        if(bite.time>=(liveFood ? 0.32 : 0.16) && Math.hypot(pellet.x-mouthX,pellet.y-mouthY)<5){
+        if(bite.time>=.16 && Math.hypot(pellet.x-mouthX,pellet.y-mouthY)<5){
           ripple(mouthX,mouthY,0.10);
           bite.grain.batch.fed.add(s);
-          bite.swallowed = true;
           removeGrain(i); eaten++;
         }
       }
       if(bite.time>=closeAt){
         bite.grain.eater = null;
         s.bite = null;
-        if(liveFood && bite.swallowed){
-          s.departure = {to:away(s.x,s.y),remaining:3.8,passing:true};
-          s.flee = null;
-        }
       }
       return;
     }
@@ -383,9 +448,15 @@ function updateFeeding(dt){
     }
     const pellet = nearest.mesh.position;
     distance = Math.hypot(pellet.x-mouthX,pellet.y-mouthY);
-    if(distance<(liveFood ? 27 : 16)+s.size*4 && (pellet.x-s.x)*nx+(pellet.y-s.y)*ny>0){
+    const inReach = liveFood ? canTakeLiveFood(s,nearest,nx,ny)
+      : distance<16+s.size*4 && (pellet.x-s.x)*nx+(pellet.y-s.y)*ny>0;
+    if(inReach){
       nearest.eater = s;
       s.bite = {grain:nearest,time:0};
+      if(liveFood){
+        s.bite.start = pellet.clone();
+        s.bite.scale = nearest.mesh.scale.clone();
+      }
     }else s.food = pellet;
   });
 }
@@ -899,14 +970,14 @@ function release(id,cancelled=false){
     for(const [id,p] of fingers) if(p.kind==='pinch' && p.other===f) fingers.delete(id);
     if (f.s.guard) f.s.guard.finger = null;
     if(tapped && f.body && !f.inspected){
-      if(liveFood) f.s.jawPulse = jawPreviewDuration;
+      if(liveFood && !f.s.bite) f.s.jawPulse = jawPreviewDuration;
       if(ringOn){ dropRing(f.s); bloop(); }
     }
     return;
   }
   if(f.kind!=='lead') return;
   const s = f.s;
-  if(liveFood && tapped) s.jawPulse = jawPreviewDuration;
+  if(liveFood && tapped && !s.bite) s.jawPulse = jawPreviewDuration;
   if(ringOn && tapped){ addRing(s); bloop(); return; }
   s.finger = null; s.to = away(f.x,f.y); s.dart = aquarium ? 0.75 : 1.4; s.rest = 2+Math.random()*3;
   if(aquarium) s.v = Math.min(s.v,120);
@@ -1504,6 +1575,7 @@ function update(dt){
     s.shade.position.set(s.x-off*0.45+Math.sin(turn)*off*0.5, s.y-off, -390+i*0.1);
     s.shade.scale.set(s.len*size*(s.world?0.6:1.05), Math.max(s.len*0.34,s.wide*2)*size, 1); s.shade.rotation.z = s.upright?0:s.h;
   });
+  if(liveFood) for(const swimmer of all){ if(swimmer.bite) moveLiveBite(swimmer); }
   if(aquarium) finishSchool(dt*pace);
   // hint rings in the middle of the pool while no one is touching
   idle -= dt; if(!aquarium && idle<=0 && !fingers.size){ ripple(0,0,1); idle = 2.2; }
